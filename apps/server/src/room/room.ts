@@ -22,9 +22,9 @@ import {
   type Step,
 } from '@game/rules';
 import type { ChanceSource, Chances } from './chance.js';
-import { botTurns, deadline, type Seconds, standIns } from './deadline.js';
+import { botTurns, deadline, SECONDS, type Seconds, standIns } from './deadline.js';
 import type { Incoming } from './incoming.js';
-import type { Alarm, Clock, Socket, Sockets, Sql } from './ports.js';
+import type { Alarm, Clock, Report, Socket, Sockets, Sql } from './ports.js';
 import { freeSeat, HOST_SEAT, SEATS, seatTable } from './seating.js';
 import { type Gathering, type NewSeat, type Playing, Store } from './store.js';
 
@@ -56,7 +56,7 @@ export class Room {
     this.ports = ports;
     this.store = new Store(ports.sql);
     // A new instance has no timer: after a restart of the spare, or when the platform gave up retrying an alarm.
-    const until = this.store.deadline();
+    const until = this.rings(this.store.deadline());
     if (until !== null) ports.alarm.set(until);
     // A socket can sleep through a publication, and its page does not say `hello` again.
     for (const socket of ports.sockets.open()) {
@@ -72,6 +72,22 @@ export class Room {
   // Throws when the database cannot be read.
   health() {
     this.ports.sql.run('SELECT name FROM sqlite_master');
+  }
+
+  // What the shell is to tell the counter after a call, until `counted` says that it arrived. A game waits for neither.
+  owed(): Report | null {
+    return this.store.owed();
+  }
+
+  counted(report: Report) {
+    this.store.counted(report);
+  }
+
+  // The one alarm serves the deadline and a report the counter does not have: it rings for whichever is first.
+  private rings(until: number | null): number | null {
+    if (!this.store.owed()) return until;
+    const again = this.ports.clock.now() + (this.ports.seconds ?? SECONDS).report * 1000;
+    return until === null ? again : Math.min(until, again);
   }
 
   // The seat of the host, who holds this token. With friends the table gathers, else the game begins.
@@ -146,12 +162,16 @@ export class Room {
     this.go(game, { away: game.away, was: new Set([...online, seat]), online, to: others });
   }
 
-  // The time is up: the stand-in decides for the actor. It may ring twice, late, or a moment too early.
+  // The time is up: the stand-in decides for the actor. It may ring twice, late, a moment too early, or for a report,
+  // which the shell sends after every call.
   alarm() {
     const game = this.playing();
-    if (!game || game.deadline === null) return;
-    const now = this.ports.clock.now();
-    if (now < game.deadline) return this.ports.alarm.set(game.deadline);
+    if (!game) return;
+    if (game.deadline === null || this.ports.clock.now() < game.deadline) {
+      const until = this.rings(game.deadline);
+      if (until !== null) this.ports.alarm.set(until);
+      return;
+    }
     const to = this.ports.sockets.open();
     const online = onlineOf(to);
     // A restart closes every socket without a word. Then nobody is hurried any more, and `go` drops the deadline.
@@ -284,8 +304,9 @@ export class Room {
       away: state.status === 'finished' ? [] : away,
       deadline: deadline(state, { online, away }, { now, turns, running }, this.ports.seconds),
     };
-    this.store.save(game, next, events, now);
-    if (next.deadline !== game.deadline) this.ports.alarm.set(next.deadline);
+    this.store.save(game, next, events, now, step.events.length > 0);
+    const until = this.rings(next.deadline);
+    if (until !== next.deadline || next.deadline !== game.deadline) this.ports.alarm.set(until);
 
     if (events.length > 0) broadcast(to, { type: 'events', from: game.version, version: next.version, events });
     const told = table(next, online, now);

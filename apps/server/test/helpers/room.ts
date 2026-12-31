@@ -4,10 +4,11 @@ import type { NewGame, ServerMessage } from '@game/protocol';
 import { actor, type Die, type GameState, type Piece, RULES_VERSION, type SeatId } from '@game/rules';
 import { type Chances, chances } from '../../src/room/chance.js';
 import { hashToken, incoming, newToken } from '../../src/room/incoming.js';
-import type { Attachment, Socket } from '../../src/room/ports.js';
+import type { Attachment, Report, Socket } from '../../src/room/ports.js';
 import { Room } from '../../src/room/room.js';
 import type { NewSeat } from '../../src/room/store.js';
 import { nodeSql } from '../../src/shell/sqlite.js';
+import { Counter } from '../../src/stats/counter.js';
 import { choose, view } from './client.js';
 
 export interface TestSocket extends Socket {
@@ -74,11 +75,13 @@ export function rigged(thrown: [Die, Die]) {
 export function makeTestRoom({
   rebuild = false,
   source = chances('test'),
+  db = new DatabaseSync(':memory:'),
 }: {
   rebuild?: boolean;
   source?: Chances;
+  db?: DatabaseSync;
 } = {}) {
-  const db = new DatabaseSync(':memory:');
+  const counter = new Counter(nodeSql(new DatabaseSync(':memory:')));
   const clock = { time: Date.UTC(2027, 0, 1), now: () => clock.time };
   const alarms: (number | null)[] = [];
   const sockets: TestSocket[] = [];
@@ -92,8 +95,23 @@ export function makeTestRoom({
     });
   let built = build();
 
+  // As a shell does after every call.
+  const report = () => {
+    const owed = t.crashes ? null : built.owed();
+    if (!owed) return;
+    try {
+      t.count(owed);
+      built.counted(owed);
+    } catch {
+      // Owed still.
+    }
+  };
+
   const t = {
     db,
+    counter,
+    count: (owed: Report) => counter.add(owed),
+    crashes: false, // the process ends after a call, before its report
     clock,
     alarms,
     get room() {
@@ -112,6 +130,7 @@ export function makeTestRoom({
     async say(socket: TestSocket, message: unknown) {
       const read = await incoming(typeof message === 'string' ? message : JSON.stringify(message));
       t.room.message(socket, read);
+      report();
     },
     async hello(token: string | null = null, after: number | null = null) {
       const socket = t.connect();
@@ -121,6 +140,7 @@ export function makeTestRoom({
     drop(socket: TestSocket) {
       socket.closedWith = 1000;
       t.room.closed(socket);
+      report();
     },
     // The process ends: the sockets are gone and the room has not heard of it.
     restart() {
@@ -134,6 +154,7 @@ export function makeTestRoom({
         clock.time = Math.max(clock.time, at);
         alarms.push(null);
         t.room.alarm();
+        report();
         if (alarms.at(-1) === at) throw new Error('the alarm has changed nothing');
       }
       clock.time = end;

@@ -106,6 +106,21 @@ export class RoomObject extends DurableObject<Env> {
     return this.room.exists();
   }
 
+  // Nobody waits for it. What fails is owed still: the next call or the alarm of the room sends it again.
+  private report() {
+    const send = async () => {
+      try {
+        const owed = this.room.owed();
+        if (!owed) return;
+        await counterOf(this.env).add(owed);
+        this.room.counted(owed);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    this.ctx.waitUntil(send());
+  }
+
   // Only the upgrade of a socket comes here.
   override async fetch() {
     if (!this.room.exists()) return failure(404, 'not_found', 'there is no such game');
@@ -119,6 +134,7 @@ export class RoomObject extends DurableObject<Env> {
     try {
       const message = await incoming(data);
       this.room.message(socketOf(ws), message);
+      this.report();
     } catch (error) {
       console.error(error);
       ws.close(1011);
@@ -127,6 +143,7 @@ export class RoomObject extends DurableObject<Env> {
 
   override webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
     this.room.closed(socketOf(ws));
+    this.report();
     // A line that broke waits for no answer, and its 1006 may not be sent. Neither may 1005: a close without a code.
     if (!wasClean) return;
     if (code === 1005) ws.close();
@@ -135,6 +152,7 @@ export class RoomObject extends DurableObject<Env> {
 
   override webSocketError(ws: WebSocket) {
     this.room.closed(socketOf(ws));
+    this.report();
   }
 
   // Nothing may get out: after six failed tries the platform drops the alarm for good. The deadline stays in the
@@ -145,6 +163,7 @@ export class RoomObject extends DurableObject<Env> {
     } catch (error) {
       console.error(error);
     }
+    this.report();
   }
 }
 

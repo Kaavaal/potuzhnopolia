@@ -88,7 +88,7 @@ describe('how long', () => {
   });
 
   it('takes the times it is given', () => {
-    expect(waits(game(), [0, 2], { turns: 2 }, { decision: 1, bid: 2, watch: 0.5 })).toBe(2);
+    expect(waits(game(), [0, 2], { turns: 2 }, { decision: 1, bid: 2, watch: 0.5, report: 0 })).toBe(2);
   });
 
   it('keeps the deadline a decision already has, while there is one', () => {

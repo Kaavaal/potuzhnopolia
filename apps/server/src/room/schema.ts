@@ -33,6 +33,12 @@ const STEPS: readonly (readonly string[])[] = [
       events  TEXT NOT NULL
     )`,
   ],
+  [
+    'ALTER TABLE room ADD COLUMN acted INTEGER NOT NULL DEFAULT 0 CHECK (acted IN (0, 1))',
+    'ALTER TABLE room ADD COLUMN reported INTEGER NOT NULL DEFAULT 0 CHECK (reported IN (0, 1, 2))',
+    // Before this step nobody noted who had acted. The first decision of a game is a person's.
+    'UPDATE room SET acted = 1 WHERE version > 0',
+  ],
 ];
 
 // A room nobody created has no tables and writes nothing: a guessed address leaves no trace.

@@ -1,5 +1,5 @@
 // The spare (ADR-0007): http, ws, node:sqlite and timers around Room. One file of data per game.
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import sirv from 'sirv';
 import { WebSocket, WebSocketServer } from 'ws';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
-import type { Seconds } from '../room/deadline.js';
+import { SECONDS, type Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
 import type { Alarm, Attachment, Socket } from '../room/ports.js';
 import { Room } from '../room/room.js';
@@ -58,7 +58,10 @@ function open(name: string, make = false): Table {
   // A guessed address leaves no file behind.
   const db = new DatabaseSync(make || existsSync(file) ? file : ':memory:');
   const sockets = new Map<Socket, WebSocket>();
-  const alarm = timer(() => room.alarm());
+  const alarm = timer(() => {
+    room.alarm();
+    report(name, room);
+  });
   const close = () => {
     alarm.set(null);
     db.close();
@@ -110,6 +113,33 @@ function counter<T>(use: (counter: Counter) => T): T {
   }
 }
 
+// The games whose report may not have arrived. A closed game has no alarm here, so the process remembers them.
+const owing = new Set<string>();
+
+function report(name: string, room: Room) {
+  try {
+    const owed = room.owed();
+    if (owed) {
+      owing.add(name);
+      counter((all) => all.add(owed));
+      room.counted(owed);
+    }
+    owing.delete(name);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+function reportAgain() {
+  for (const name of owing) {
+    try {
+      visit(name, false, (room) => report(name, room));
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
 function accept(ws: WebSocket, name: string, table: Table) {
   const { room, sockets } = table;
   let attached: Attachment | null = null;
@@ -137,7 +167,10 @@ function accept(ws: WebSocket, name: string, table: Table) {
     try {
       const message = await incoming(text);
       // It may have closed while its token was hashed, and the database with it.
-      if (ws.readyState === WebSocket.OPEN) room.message(socket, message);
+      if (ws.readyState === WebSocket.OPEN) {
+        room.message(socket, message);
+        report(name, room);
+      }
     } catch (error) {
       broken(error);
     }
@@ -146,6 +179,7 @@ function accept(ws: WebSocket, name: string, table: Table) {
     sockets.delete(socket);
     try {
       room.closed(socket);
+      report(name, room);
     } catch (error) {
       console.error(error);
     }
@@ -231,6 +265,11 @@ server.on('upgrade', async (request, stream, head) => {
 // A test starts the server itself, to wait less for a person.
 export function listen(shorter?: Seconds) {
   seconds = shorter;
+  // The process before this one may have ended between the end of a game and its report.
+  // shortcut: opens the file of every game, under 1 ms each; keep a list of the owing ones when a start takes seconds.
+  for (const file of readdirSync(dataDir)) if (/^[0-9a-f-]{36}\.db$/.test(file)) owing.add(file.slice(0, -3));
+  reportAgain();
+  setInterval(reportAgain, (seconds ?? SECONDS).report * 1000);
   // Every interface, so that a phone in the same Wi-Fi can play.
   server.listen(Number(process.env.PORT ?? 8787), '0.0.0.0', () => {
     console.log(`listening on http://localhost:${(server.address() as AddressInfo).port}`);

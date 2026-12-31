@@ -1,6 +1,6 @@
 // Reads and writes the tables of docs/data-model.md.
 import { type GameEvent, type GameState, type Mode, RULES_VERSION, type SeatId, type Step } from '@game/rules';
-import type { Sql } from './ports.js';
+import type { Report, Sql } from './ports.js';
 import { hasSchema, migrate } from './schema.js';
 import type { Person } from './seating.js';
 
@@ -60,6 +60,23 @@ export class Store {
     return row?.deadline_at ?? null;
   }
 
+  // What the counter has not confirmed yet; null: nothing. A game counts from the first accepted action of a person.
+  owed(): Report | null {
+    if (!this.created) return null;
+    const [row] = this.sql.run<Report>(
+      `SELECT game_id AS gameId, mode, (SELECT COUNT(*) FROM seats) AS people, started_at AS startedAt,
+         finished_at AS finishedAt
+       FROM room WHERE acted = 1 AND reported < CASE status WHEN 'finished' THEN 2 ELSE 1 END`,
+    );
+    return row ?? null;
+  }
+
+  // The counter has this report. A late answer about the start does not undo that about the end.
+  counted({ finishedAt }: Report) {
+    const reported = finishedAt === null ? 1 : 2;
+    this.sql.run('UPDATE room SET reported = ? WHERE reported < ?', reported, reported);
+  }
+
   // In one transaction: the tables, the row, the people and the first step of the game; null: the table gathers.
   create(gameId: string, mode: Mode, people: NewSeat[], first: Step | null, now: number) {
     const at = new Date(now).toISOString();
@@ -101,26 +118,35 @@ export class Store {
     });
   }
 
-  // Only what a call has changed: the host counts written rows.
-  save(was: Playing, is: Playing, events: GameEvent[], now: number) {
+  // Only what a call has changed: the host counts written rows. `acted`: an action of a person was accepted.
+  save(was: Playing, is: Playing, events: GameEvent[], now: number, acted: boolean) {
     const moved = is.deadline !== was.deadline;
     const turned = [...is.away, ...was.away].filter((seat) => is.away.includes(seat) !== was.away.includes(seat));
     this.sql.transaction(() => {
-      if (events.length > 0) this.write(is.version, is.state, is.deadline, events, now);
+      if (events.length > 0) this.write(is.version, is.state, is.deadline, events, now, acted);
       else if (moved) this.sql.run('UPDATE room SET deadline_at = ?', is.deadline);
       for (const seat of turned) this.sql.run('UPDATE seats SET away = 1 - away WHERE seat = ?', seat);
     });
   }
 
-  private write(version: number, state: GameState, deadline: number | null, events: GameEvent[], now: number) {
+  private write(
+    version: number,
+    state: GameState,
+    deadline: number | null,
+    events: GameEvent[],
+    now: number,
+    acted = false,
+  ) {
     this.sql.run(
-      'UPDATE room SET version = ?, rules_version = ?, state = ?, deadline_at = ?, status = ?, finished_at = ?',
+      `UPDATE room SET version = ?, rules_version = ?, state = ?, deadline_at = ?, status = ?, finished_at = ?,
+         acted = max(acted, ?)`,
       version,
       RULES_VERSION,
       JSON.stringify(state),
       deadline,
       state.status,
       state.status === 'finished' ? new Date(now).toISOString() : null,
+      acted ? 1 : 0,
     );
     this.sql.run('INSERT INTO batches (version, events) VALUES (?, ?)', version, JSON.stringify(events));
   }

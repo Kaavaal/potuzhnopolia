@@ -33,7 +33,7 @@ describe.each([
     await t.create();
     expect(t.room.exists()).toBe(true);
     expect(tables(t)).toEqual(['batches', 'room', 'schema_steps', 'seats']);
-    expect(t.db.prepare('SELECT step FROM schema_steps').all()).toEqual([{ step: 0 }]);
+    expect(t.db.prepare('SELECT step FROM schema_steps').all()).toEqual([{ step: 0 }, { step: 1 }]);
   });
 
   // Written, then sent: a batch that was not stored reaches nobody.

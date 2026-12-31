@@ -141,6 +141,17 @@ async function helloTo(address: string, ...[token, after, received]: Said) {
   return client;
 }
 
+// The value of every line of /metrics, by its name and labels.
+async function metricsOf(running: Running): Promise<Record<string, number>> {
+  const response = await fetch(`${running.url}/metrics`);
+  const text = await response.text();
+  inContract('get', '/metrics', response.status, response.headers.get('content-type') ?? '', text);
+  const lines = text.split('\n').filter((line) => line && !line.startsWith('#'));
+  return Object.fromEntries(lines.map((line) => [line.split(' ')[0], Number(line.split(' ')[1])]));
+}
+const games = (mode: string, friends: string, state: string) =>
+  `game_games{mode="${mode}",friends="${friends}",state="${state}"}`;
+
 const addressOf = ({ url }: Running, gameId: string) => `${url.replace('http', 'ws')}/api/games/${gameId}/socket`;
 
 export function shellSuite(name: string, start: Start) {
@@ -257,6 +268,7 @@ export function shellSuite(name: string, start: Start) {
     ] as const)(
       'plays a %s game to its end, killed and started again in the middle (AC-22, AC-23)',
       async (mode, early, later) => {
+        const known = await metricsOf(running);
         const { gameId, playerToken } = await newGame({ mode });
         const history: ServerMessage[] = [];
         let mine = await hello(gameId, playerToken, null, history);
@@ -285,6 +297,19 @@ export function shellSuite(name: string, start: Start) {
         const last = await hello(gameId, null, null);
         expect(view(last.received).state).toEqual(view(history).state);
         for (const client of [mine, fresh, missed, last]) client.socket.close();
+
+        // One game more in the counter, however often it was opened and the server killed (AC-38).
+        const counted = async () => {
+          const now = await metricsOf(running);
+          for (const state of ['started', 'finished']) {
+            expect(now[games(mode, 'no', state)]).toBe((known[games(mode, 'no', state)] ?? 0) + 1);
+          }
+          expect(now[`game_length_median_seconds{mode="${mode}",friends="no"}`]).toBeGreaterThan(0);
+        };
+        await vi.waitFor(counted);
+        await restart();
+        (await hello(gameId, playerToken, null)).socket.close();
+        await counted();
       },
     );
 
@@ -398,6 +423,22 @@ export function alarmSuite(name: string, start: Start) {
       expect(batches(client.received)[0]?.events[0]).toMatchObject({ type: 'rolled', seat: 0 });
       expect(tables(client).at(-1)?.deadline).toBeNull();
     }
+
+    // Two reports are lost, the server is killed, two more are lost, and nobody opens the game again.
+    it('counts a game once when its report was lost with the server (AC-38)', async () => {
+      const { gameId, playerToken } = await createIn(running);
+      const mine = await helloTo(addressOf(running, gameId), playerToken, null);
+      mine.send({ type: 'act', version: 0, action: { type: 'roll' } });
+      await mine.until(() => batches(mine.received).length > 0);
+      expect((await metricsOf(running))[games('long', 'no', 'started')]).toBe(0);
+      await running.kill();
+      running = await start(data);
+      const started = async () => (await metricsOf(running))[games('long', 'no', 'started')];
+      expect(await started()).toBe(0);
+      await vi.waitFor(async () => expect(await started()).toBe(1), { timeout: 15_000, interval: 200 });
+      await setTimeout(SHORT.report * 1500);
+      expect(await started()).toBe(1);
+    });
 
     it('rings when the time is up (AC-52)', async () => {
       const { gameId, one, token } = await begun();

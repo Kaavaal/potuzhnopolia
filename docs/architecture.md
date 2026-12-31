@@ -90,9 +90,10 @@ apps/server/                    @game/server
   src/shell/node.ts             http, ws, node:sqlite and timers around Room
   src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
   ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
-  src/stats/                    the shared counter and /metrics (slice 11)
+  src/stats/counter.ts          the shared counter of all games and the text of /metrics
   test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
-  test/room/, test/http.test.ts, test/start.test.ts
+  test/fixtures/                a room stored by an older version: it must still open
+  test/room/, test/stats/, test/http.test.ts, test/start.test.ts
   test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml. The deadline is
                                 tried on shortWorker.ts and shortNode.ts, the same shells with the times of short.ts
 
@@ -162,7 +163,7 @@ because two shells and the tests stand behind it.
 ```
 apps/web  ->  packages/protocol  <-  apps/server
     \_________  packages/rules  _________/          protocol -> rules (types only)
-inside the server:   shell  ->  http, room;   http  ->  room/incoming;   room  ->  ports, @game/rules, @game/protocol
+inside the server:   shell  ->  http, room, stats;   http  ->  room/incoming;   stats  ->  room/ports;   room  ->  ports, @game/rules, @game/protocol
 inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame  ->  api/client;   i18n is open to all but scene and sound
 ```
 
@@ -209,6 +210,9 @@ early is set again. One that finds nobody else present, after a restart that clo
 
 A `hello` of a seat, `back` and the close of a seat's last socket are steps 4 to 6 without an action: they write and tell only
 what has changed.
+
+After a call the shell sends what the room owes to the shared counter ([data-model.md](data-model.md), "The counter"). The same alarm
+sends a lost report again.
 
 Which seats are passed as `away` follows protocol.md section 5: the away seats while another person is present, none otherwise.
 When every person is bankrupt the actor is always a bot, and the call ends with `gameFinished`. A start runs step 4 as well: when
@@ -484,7 +488,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 - static files are compressed and have a long cache for hashed names
 - a new version does not necessarily close sockets; games stay, and a page with other rules than the room's is told to reload
   ([protocol.md](protocol.md) section 3)
-- `/health` asks a room's database; `/metrics` reads the shared counter (slice 11)
+- `/health` asks a room's database; `/metrics` reads the shared counter
 - Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
 - configuration: `CHANCE_SEED` for tests and demos. `SHORT_GAME_GIFT` (rules.md section 8) is a constant in `room.ts`, not a
   setting. There are no secrets

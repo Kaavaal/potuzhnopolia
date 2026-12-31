@@ -18,6 +18,8 @@ erDiagram
     integer rules_version
     text state
     integer deadline_at
+    integer acted
+    integer reported
   }
   seats {
     integer seat PK
@@ -48,6 +50,8 @@ CREATE TABLE room (
   created_at    TEXT NOT NULL,                         -- ISO 8601 UTC
   started_at    TEXT,
   finished_at   TEXT,
+  acted         INTEGER NOT NULL DEFAULT 0 CHECK (acted IN (0, 1)),          -- step 1: a person's action was accepted
+  reported      INTEGER NOT NULL DEFAULT 0 CHECK (reported IN (0, 1, 2)),    -- step 1: the counter has the start, the end
   CHECK ((status = 'gathering') = (state IS NULL)),
   CHECK ((status = 'gathering') = (started_at IS NULL)),
   CHECK ((status = 'finished') = (finished_at IS NOT NULL)),
@@ -84,6 +88,7 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | the right to act | `seats.token_hash` |
 | who is away, until when the room waits | `seats.away`, `room.deadline_at` and the alarm; not in `state`: they are not rules |
 | who is connected, the seat of a socket, the rules version of its page | the sockets themselves, with the attachment that survives sleep |
+| what the shared counter has not heard yet | `room.acted`, `room.reported` and the status; the alarm |
 | the gift of a short game | the first `state`; there is no event for it, so a new game has `version 0` in both modes |
 | what happened, in order | `batches` |
 | bot speed, waiting, silence, sound, time of day, world events, tour seen, last name and piece, player tokens | the browser's `localStorage`; the room does not know them |
@@ -97,10 +102,22 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | sit down | insert `seats` | yes |
 | start | update `room`: the first state, `status 'active'`, `started_at`, the first deadline | yes, together with setting the alarm |
 | an accepted action, a missed deadline | update `room` (state, version, deadline, on finish the status), insert one `batches` row; `seats.away` when it changes | yes, together with setting the alarm |
+| the counter has a report | `room.reported` | one statement, after the answer of the counter |
 | a person comes, comes back or goes | `room.deadline_at` and `seats.away`, each only when it changes | yes, together with setting the alarm |
 
 One batch is one row on purpose: the host counts written rows, and a batch has about 11 events. The batch
-that finishes a game also sets every `away` back to 0: a finished game is never updated, and the application deletes nothing.
+that finishes a game also sets every `away` back to 0: after it only `reported` changes, and the application deletes nothing.
+
+**Written rows**, an alarm that is set counted as one:
+
+| Moment | Before the counter | With it |
+| --- | --- | --- |
+| an action | 2, or 3 with a deadline | the same |
+| the first action of a person | the same 2 or 3 | 2 more: `reported` and the row in the counter; a third, the alarm, when no deadline sets one |
+| the end | 2 | 3 more: the alarm, `reported`, `finished_at` in the counter |
+
+So the counter costs a game at most 6 rows; a short game of 59 actions wrote 118 without it (measured in the local engine). Creating
+a game writes 16 rows with its tables, 13 before schema step 1. A counter that is away costs a waiting room one row every 10 minutes.
 
 ## Queries
 
@@ -116,11 +133,21 @@ The journal after a reload takes the last batches until 40 events are collected:
 SELECT events FROM batches ORDER BY version DESC LIMIT 40;
 ```
 
-## The counter (slice 11)
+## The counter
 
-One room of another class, the same for all games. A room reports two moments: the first accepted action and the end. It remembers
-in a column of its own (a schema step of slice 11) what it has reported and tries again when it wakes up; the counter ignores a
-repeated report.
+One room of another class, the same for all games; on the spare the file `data/counter.db`. A room reports two moments: the first
+accepted action of a person and the end. A decision of a bot or a stand-in is not an action of a person, so a table that gathers and
+a game in which nobody has decided anything are not counted.
+
+- a report is the row below as the room knows it, so the report of the end alone is enough, and a repeated or late one changes
+  nothing
+- after every call the shell asks the room what it owes (`owed`), sends it and tells the room that it arrived (`counted`). The game
+  does not wait for that and does not fail with it
+- in the call that makes a report due the room also sets its alarm, 10 minutes ahead at most (`REPORT_SECONDS`): a report that was
+  lost, with the process too, is sent again when it rings, also when nobody opens the game any more. The deadline keeps its time: the
+  alarm rings for whichever is first. The spare has no alarm for a closed game: its process keeps the names of the games that owe,
+  and looks through all files when it starts
+- a room of an older version gets both columns in schema step 1. When it has a move it counts as started
 
 ```sql
 CREATE TABLE games (
@@ -129,10 +156,12 @@ CREATE TABLE games (
   people      INTEGER NOT NULL CHECK (people BETWEEN 1 AND 4),
   started_at  TEXT NOT NULL,                           -- of the game; the row appears with the first accepted action
   finished_at TEXT
-);
+) WITHOUT ROWID;                                       -- one written row for a game instead of two
 ```
 
-The completion rate of the idea brief. `:cutoff` is the ISO time one hour ago; `friends` is 1 for a game of two or more people.
+`/metrics` reads this table once for each request and counts in code (`src/stats/counter.ts`): the host counts read rows as well. At
+one request a minute the free 5 million a day last for about 3 400 games. The same by hand, first the completion rate of the idea
+brief: `:cutoff` is the ISO time one hour ago; `friends` is 1 for a game of two or more people.
 
 ```sql
 SELECT mode, people > 1 AS friends, COUNT(*) AS started, COUNT(finished_at) AS finished
@@ -141,7 +170,7 @@ WHERE started_at < :cutoff
 GROUP BY mode, friends;
 ```
 
-The length of finished games in minutes, for the counter-metric (the median is taken in code):
+The length of finished games in minutes, for the counter-metric:
 
 ```sql
 SELECT mode, people > 1 AS friends, (julianday(finished_at) - julianday(started_at)) * 1440 AS minutes
