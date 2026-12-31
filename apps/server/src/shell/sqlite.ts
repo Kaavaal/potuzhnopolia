@@ -12,7 +12,7 @@ export function nodeSql(db: DatabaseSync): Sql {
         db.exec('COMMIT');
         return result;
       } catch (error) {
-        db.exec('ROLLBACK');
+        if (db.isTransaction) db.exec('ROLLBACK');
         throw error;
       }
     },
