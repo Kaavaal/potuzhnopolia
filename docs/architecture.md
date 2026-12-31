@@ -50,6 +50,7 @@ finds an error.
 | `pnpm dev` | Vite with reload, `/api` and its sockets go to a local room |
 | `pnpm check` | format, lint, types, tests, `arch:check`: the gate before a commit |
 | `pnpm test:coverage` | the aimed tests of the rules, without the whole games of the simulation and the saved game, with their coverage floors; CI runs it as a job beside `check` |
+| `pnpm test:game` | builds the page and plays whole games in Chromium against both shells, on the still board (`--project still`, a CI job of its own, it needs no graphics card) and on the 3D one (`--project 3d`) |
 | `pnpm run release` | publishes; needs the owner's Cloudflare account, started by hand. Not `pnpm deploy`: that is a command of pnpm itself |
 
 ## 2. Packages and folders
@@ -131,7 +132,8 @@ apps/web/                       @game/web
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
-                                not in `pnpm check`
+                                not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, a reload, a room
+                                killed and started again, no internet, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -526,7 +528,8 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
 | shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, and one for a room that sleeps until its alarm, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
-| browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
+| size | Vitest over a build in memory | the page begins without `three`; the scene that comes later is within the budget of PRD section 6 |
+| browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result, the pauses shortened by the clock of the test and by no setting of the page; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
 | look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |
 | by hand | a real iPhone and an Android phone, VoiceOver | touch, frame rate, reading order, sound |
 

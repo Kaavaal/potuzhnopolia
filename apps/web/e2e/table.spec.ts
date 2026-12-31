@@ -1,6 +1,6 @@
 // The table in a real Chromium, from the start screen: the HTTP call and the socket are answered by the fake room of
 // the unit tests with the recorded game, so the page runs as built, with no server.
-import type { GameEvent, GameState, SeatId } from '@game/rules';
+import { evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { FakeRoom, recording } from '../test/helpers/room.js';
@@ -764,6 +764,42 @@ test('a long name is not cut when its font comes late or the window changes', as
     await page.setViewportSize({ width, height });
     await expect.poll(cut).toBe(0);
   }
+});
+
+// AC-59: whatever the board does, the rules and the table go on without it.
+async function brokenBoard(page: Page, act: () => unknown) {
+  await page.clock.install();
+  await page.goto('/?recorded');
+  await expect(page.locator('.stage.ready')).toBeVisible();
+  await page.evaluate((source) => {
+    const { scene } = (window as unknown as { opened: { scene: Record<string, unknown> } }).opened;
+    const broken = new Function(`return ${source}`)();
+    const calls = ['roll', 'move', 'jump', 'tow', 'pay', 'raiseFlag', 'sync', 'reset', 'turn', 'day', 'worldEvent'];
+    for (const call of [...calls, 'setFast', 'highlight', 'reveal', 'leave', 'setPad', 'show']) scene[call] = broken;
+  }, act.toString());
+}
+const shownBy = (page: Page) =>
+  page.evaluate(() => (window as unknown as { opened: { view: { shown: unknown } } }).opened.view.shown);
+
+test('a board that throws in every call does not stop the game', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error.stack)));
+  await brokenBoard(page, () => {
+    throw new Error('broken on purpose');
+  });
+  await playToResult(page, (target) => target.click());
+  expect(await shownBy(page)).toEqual(recording.end);
+  expect(errors).toEqual([]);
+});
+
+test('a board that never ends a movement is not waited for', async ({ page }) => {
+  await brokenBoard(page, () => new Promise(() => {}));
+  await expect(async () => {
+    await page.clock.runFor(10_000);
+    await expect(page.locator('.roll')).toHaveText('Кинути кубики', { timeout: 1 });
+  }).toPass();
+  expect(await shownBy(page)).toEqual(recording.batches[0]?.events.reduce(evolve, recording.start));
 });
 
 test('«Back» leaves the game for the start screen, where the next one can be created', async ({ page }) => {

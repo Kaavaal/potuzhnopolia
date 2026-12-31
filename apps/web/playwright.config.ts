@@ -9,6 +9,7 @@ if (existsSync(env)) process.loadEnvFile(env);
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'game/**',
   timeout: 90_000,
   use: {
     baseURL: `http://localhost:${process.env.WEB_TEST_PORT}`,
