@@ -13,6 +13,9 @@
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "COUNTER", "class_name": "CounterObject" }]
   },
+  // For one address, new games and seats together. The same numbers as in src/limit.ts, the reason is in
+  // docs/architecture.md section 15.
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1", "simple": { "limit": 30, "period": 60 } }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["RoomObject"] },
     { "tag": "v2", "new_sqlite_classes": ["CounterObject"] }

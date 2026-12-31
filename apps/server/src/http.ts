@@ -25,6 +25,7 @@ export type Rooms = (name: string, make?: boolean) => RoomApi;
 export interface Ways {
   rooms: Rooms;
   metrics(): string | Promise<string>; // the text of the shared counter
+  allowed(): boolean | Promise<boolean>; // false: too many new games and seats from the address of this request
 }
 
 // Lower case only: the same id in capitals is another room, and on some disks the same file.
@@ -39,6 +40,11 @@ export function socketGame(pathname: string): string | null {
 const json = (status: number, body: unknown) => Response.json(body, { status });
 export const failure = (status: number, code: ErrorCode, message: string) => json(status, { error: { code, message } });
 const invalid = () => failure(400, 'invalid', 'the request does not match the contract');
+const tooMany = () => {
+  const refused = failure(429, 'too_many_requests', 'too many requests from this address');
+  refused.headers.set('retry-after', '60');
+  return refused;
+};
 const notFound = () => failure(404, 'not_found', 'there is nothing at this address');
 
 const NO_SEAT: Record<Exclude<SeatRefusal, 'not_found'>, string> = {
@@ -82,11 +88,12 @@ function newGame(body: unknown): NewGame | null {
   return who && mode && typeof body.friends === 'boolean' ? { ...who, mode, friends: body.friends } : null;
 }
 
-async function route(request: Request, { rooms, metrics }: Ways): Promise<Response> {
+async function route(request: Request, { rooms, metrics, allowed }: Ways): Promise<Response> {
   const { pathname } = new URL(request.url);
   const call = `${request.method} ${pathname}`;
 
   if (call === 'POST /api/games') {
+    if (!(await allowed())) return tooMany();
     const game = newGame(await bodyOf(request));
     if (!game) return invalid();
     const gameId = crypto.randomUUID();
@@ -99,6 +106,7 @@ async function route(request: Request, { rooms, metrics }: Ways): Promise<Respon
 
   const [, gameId, part] = GAME.exec(pathname) ?? [];
   if (gameId && part === 'seats' && request.method === 'POST') {
+    if (!(await allowed())) return tooMany();
     const body = await bodyOf(request);
     const who = hasFields(body, ['name', 'piece']) ? person(body) : null;
     if (!who) return invalid();
