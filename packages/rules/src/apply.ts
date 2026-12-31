@@ -2,7 +2,7 @@ import { passBid, placeBid, startAuction } from './auction.js';
 import { JAIL_FINE, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
 import { advance, land } from './landing.js';
-import { legalActions, priceOf } from './queries.js';
+import { buildable, floorCostOf, legalActions, priceOf } from './queries.js';
 import { afterLanding, endTurn } from './turn.js';
 import {
   type Action,
@@ -90,9 +90,11 @@ const HANDLERS: { [T in Action['type']]: Handler<Extract<Action, { type: T }>> }
     passBid(run, seat);
     afterLanding(run);
   },
-  // floors, slice 3
-  build: notYet,
-  endTurn: notYet,
+  build(run, seat, { space }) {
+    run.emit({ type: 'floorBuilt', seat, space, cost: floorCostOf(space) });
+    if (buildable(run.state, seat).length === 0) endTurn(run);
+  },
+  endTurn,
   // trade, slice 8
   proposeTrade: notYet,
   acceptTrade: notYet,
