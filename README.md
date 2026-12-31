@@ -23,7 +23,7 @@ pnpm install
 pnpm start       # сервер на http://localhost:8787 у локальному рушії Durable Objects
 pnpm start:node  # той самий сервер одним процесом Node, ігри лежать у data/
 pnpm dev         # Vite з перезавантаженням, /api іде до локального сервера, сцена: /dev/scene.html, записана гра: /?recorded
-pnpm check       # формат, типи, тести, правила імпортів
+pnpm check       # перевірки перед комітом, їхній перелік у docs/architecture.md, розділ 1
 pnpm lint:api    # контракт openapi.yaml
 ```
 
