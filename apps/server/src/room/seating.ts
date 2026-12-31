@@ -2,6 +2,7 @@
 import { PIECES, sameName } from '@game/protocol';
 import type { BotProfile, Piece, SeatId, SeatSetup } from '@game/rules';
 
+export const SEATS: readonly SeatId[] = [0, 1, 2, 3];
 // The person who creates a game.
 export const HOST_SEAT: SeatId = 0;
 
@@ -22,7 +23,7 @@ export function seatTable(people: readonly Person[], random: () => number): Seat
   const profiles: BotProfile[] = ['cautious', 'steady', 'bold'];
   const pieces = PIECES.filter((piece) => !people.some((person) => person.piece === piece));
   let bots = 0;
-  return ([0, 1, 2, 3] as const).map((seat) => {
+  return SEATS.map((seat) => {
     const person = people.find((each) => each.seat === seat);
     if (person) return { kind: 'human', name: person.name, piece: person.piece };
     const bot = profiles[bots] as BotProfile;

@@ -1,7 +1,8 @@
-import { CARDS } from '@game/rules';
+import { PIECES } from '@game/protocol';
+import { CARDS, type Piece } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { chances, source } from '../../src/room/chance.js';
-import { BOT_NAMES, seatTable } from '../../src/room/seating.js';
+import { BOT_NAMES, SEATS, seatTable } from '../../src/room/seating.js';
 
 describe('seating', () => {
   it('gives the bots names and pieces no person has, without regard to case', () => {
@@ -15,6 +16,25 @@ describe('seating', () => {
     ]);
     expect(seats.map((seat) => seat.name)).toEqual(['Гречка', 'Бублик', 'КОПІЙКА', 'Перчик']);
     expect(seats.map((seat) => seat.piece)).toEqual(['varenyk', 'mug', 'melon', 'corn']);
+  });
+
+  // Seats 0 to 3 as the bits of a number, at least one of them a person's.
+  it.each(Array.from({ length: 15 }, (_, i) => i + 1))('leaves nobody a double, people at %b', (bits) => {
+    const taken = SEATS.filter((seat) => bits & (1 << seat));
+    // Names of bots, and the pieces the bots would take first.
+    const people = taken.map((seat, i) => ({
+      seat,
+      name: (['КОПІЙКА', 'бублик', 'Перчик', 'Гречка'] as const)[i] as string,
+      piece: PIECES[i] as Piece,
+    }));
+    for (const random of [0, 0.5, 0.999]) {
+      const seats = seatTable(people, () => random);
+      expect(new Set(seats.map(({ name }) => name.toLocaleLowerCase('uk'))).size).toBe(4);
+      expect(new Set(seats.map(({ piece }) => piece)).size).toBe(4);
+      for (const { seat, name, piece } of people) expect(seats[seat]).toEqual({ kind: 'human', name, piece });
+      const bots = seats.flatMap((seat) => (seat.kind === 'bot' ? [seat.bot] : []));
+      expect(bots).toEqual(['cautious', 'steady', 'bold'].slice(0, 4 - people.length));
+    }
   });
 
   it('draws every name of a profile', () => {
