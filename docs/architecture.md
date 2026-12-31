@@ -48,7 +48,8 @@ finds an error.
 | `pnpm start` | builds the web and starts the game at `http://localhost:8787` in the local engine of Durable Objects. No account, no internet after `pnpm install`. Phones in the same Wi-Fi can open it too |
 | `pnpm start:node` | the same game on the spare: one Node process, one SQLite file per game in `data/` |
 | `pnpm dev` | Vite with reload, `/api` and its sockets go to a local room |
-| `pnpm check` | format, lint, types, tests with the coverage of the rules, `arch:check`: the gate before a commit |
+| `pnpm check` | format, lint, types, tests, `arch:check`: the gate before a commit |
+| `pnpm test:coverage` | the tests of the rules without the simulation, with their coverage floors; CI runs it as a job beside `check` |
 | `pnpm run release` | publishes; needs the owner's Cloudflare account, started by hand. Not `pnpm deploy`: that is a command of pnpm itself |
 
 ## 2. Packages and folders
@@ -494,7 +495,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 
 | Level | Tool | What it proves |
 | --- | --- | --- |
-| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode. `pnpm check` also counts coverage of `packages/rules/src`: at least 97% of lines and 90% of branches, no floor for `apps/`. A committed game saved mid-auction is finished by today's engine: a change that breaks it needs a new `RULES_VERSION` and an upgrade of that state |
+| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode. `pnpm test:coverage` counts the coverage of `packages/rules/src` without the simulation: at least 97% of lines and 90% of branches, no floor for `apps/`. A committed game saved mid-auction is finished by today's engine: a change that breaks it needs a new `RULES_VERSION` and an upgrade of that state |
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
 | shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
