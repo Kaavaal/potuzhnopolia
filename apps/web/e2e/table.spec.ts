@@ -76,6 +76,9 @@ async function playToResult(page: Page, press: (target: Locator) => Promise<unkn
       const rows = () => page.locator('.seat').evaluateAll((seats) => seats.map((s) => s.getAttribute('aria-label')));
       await page.clock.runFor(3000);
       const before = await rows();
+      // «Back» of a phone asks the browser to close it: it stays, only its button lets the game go on.
+      await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
+      await expect(sale).toBeVisible();
       await page.clock.runFor(30_000);
       expect(await rows()).toEqual(before);
       held++;
@@ -348,6 +351,58 @@ test('both answers of the pound are off until the room replies', async ({ page }
   await wait.click();
   await expect(pay).toBeDisabled();
   await expect(wait).toBeDisabled();
+});
+
+test('the main button has the dice on it only when it throws them', async ({ page }) => {
+  const state = { ...crowded(), phase: 'roll' as const };
+  await showing(page, state);
+  const main = page.locator('.roll');
+  await expect(main).toHaveText('Кинути кубики');
+  await expect(main.locator('.dice')).toBeVisible();
+  const seats = state.seats.map((seat, i) => (i === 0 ? { ...seat, inJail: true, cash: 500_000 } : seat));
+  await showing(page, { ...state, seats });
+  await expect(main).toHaveText('Перечекати хід');
+  await expect(main.locator('.dice')).toHaveCount(0);
+});
+
+// Plates in a row above the board, then the rail of a phone on its side.
+for (const [width, height] of [
+  [868, 1070],
+  [667, 375],
+] as const) {
+  test(`what is told of a row covers no row at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await showing(page, { ...crowded(), phase: 'roll' });
+    for (const row of await page.locator('.seat').all()) {
+      await row.hover();
+      await expect(page.locator('.tip')).toBeVisible();
+      const covered = await page.evaluate(() => {
+        const tip = (document.querySelector('.tip') as Element).getBoundingClientRect();
+        return [...document.querySelectorAll('.seat')].filter((seat) => {
+          const at = seat.getBoundingClientRect();
+          return tip.left < at.right && tip.right > at.left && tip.top < at.bottom && tip.bottom > at.top;
+        }).length;
+      });
+      expect(covered).toBe(0);
+    }
+  });
+}
+
+// Chrome on Android closes a window by the system «Back», with no key pressed.
+test('a window the browser closes is closed for the page too', async ({ page }) => {
+  await showing(page, recording.end);
+  const back = () => page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.requestClose());
+  await expect(page.locator('#result-title')).toBeVisible();
+  await back();
+  await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
+
+  for (let time = 0; time < 2; time++) {
+    await page.getByRole('button', { name: 'Меню' }).click();
+    await page.getByRole('menuitem', { name: /Журнал/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Журнал' })).toBeVisible();
+    await back();
+    await expect(page.locator('dialog')).toHaveCount(0);
+  }
 });
 
 test('a long name is not cut when its font comes late or the window changes', async ({ page }) => {

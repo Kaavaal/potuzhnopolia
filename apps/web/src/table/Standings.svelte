@@ -43,18 +43,20 @@ const delta = $derived(flash ? `${flash > 0 ? '+' : '−'}${bare(Math.abs(flash)
 
 let open = $state(false);
 // The row whose places are told beside it, and where it stands.
-let tip = $state<{ seat: SeatId; x: number; y: number; bottom: boolean } | null>(null);
+let tip = $state<{ seat: SeatId; x: number; y: number } | null>(null);
 const told = $derived(rows.find((row) => row.seat === tip?.seat));
+
+// Where the styles make the table a rail.
+const RAIL = '(min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px)';
 
 function tell(event: Event, row: StandingRow) {
   const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
   // Beside a rail, under a row of plates.
-  const beside = at.width < innerWidth / 3 && at.left < 40;
+  const beside = matchMedia(RAIL).matches;
   tip = {
     seat: row.seat,
     x: beside ? at.right / zoom + 10 : Math.max(8, Math.min(at.left / zoom, innerWidth / zoom - 310)),
     y: beside ? at.top / zoom : at.bottom / zoom + 6,
-    bottom: !beside,
   };
 }
 
