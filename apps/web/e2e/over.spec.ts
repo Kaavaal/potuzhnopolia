@@ -1,6 +1,10 @@
 // The layer over the board in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
+import type { BotProfile } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/over.js';
+import { money } from '../src/i18n/money.js';
+import { uk } from '../src/i18n/uk.js';
+import { PIECE_TALK, REPLIES, TALK } from '../src/talk/talk.js';
 
 declare const dev: typeof Dev;
 
@@ -398,4 +402,121 @@ test('ten mounts leave no nodes, listeners or timers behind', async ({ page }) =
     for (let i = 0; i < 10; i++) dev.remount();
   });
   expect(await count()).toEqual(once);
+});
+
+// The longest line a voice can say, with the longest name of a place and a long sum in it.
+function longest(bot: BotProfile) {
+  const places = Object.keys(uk.spaces).map((id) => uk.spaceShort(id));
+  const place = places.sort((a, b) => b.length - a.length)[0] as string;
+  const jokes = Object.values(PIECE_TALK).flatMap((piece) => Object.values(piece).flat());
+  const lines = [...Object.values(TALK[bot]).flat(), ...Object.values(REPLIES[bot]).flat(), ...jokes].map((line) =>
+    line.replace('{place}', place).replace('{sum}', money(12_340_000)).replace('{player}', 'Пампушко'),
+  );
+  return lines.sort((a, b) => b.length - a.length)[0] as string;
+}
+
+const VOICES = [
+  [1, 'cautious'],
+  [2, 'steady'],
+  [3, 'bold'],
+] as const;
+
+// What the bubble on the screen lies on, if it is seen: prices, buttons, the card, rows of the standings.
+async function underBubble(page: Page) {
+  const said = await page.locator('.over-say').evaluate((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    const hit = (selector: string) =>
+      [...document.querySelectorAll(selector)].some((other) => {
+        const box = other.getBoundingClientRect();
+        return box.width > 0 && left < box.right && box.left < right && top < box.bottom && box.top < bottom;
+      });
+    const quad: [number, number][] = [
+      [left, top],
+      [right, top],
+      [right, bottom],
+      [left, bottom],
+    ];
+    return {
+      seen: getComputedStyle(node).visibility === 'visible',
+      tail: !node.classList.contains('loose'),
+      quad,
+      on: [
+        ...(hit('button') ? ['a button'] : []),
+        ...(hit('.table .card') ? ['the card'] : []),
+        ...(hit('.table li[data-seat], .table .order [data-seat]') ? ['a row'] : []),
+        ...(left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight ? [] : ['the edge']),
+      ],
+    };
+  });
+  if (!said.seen) return { ...said, on: [] };
+  const prices = (await words(page)).filter((word) => depth(word.quad, said.quad) > AIR);
+  return { ...said, on: [...said.on, ...prices.map((word) => `space ${word.space}`)] };
+}
+
+for (const size of SIZES) {
+  for (const query of ['?page', '?page=buy']) {
+    test(`at ${size.join('x')} ${query}: a bot's longest line lies on no price, button or card`, async ({ page }) => {
+      await open(page, query, size);
+      await expect(page.locator('.table .card')).toHaveCount(query === '?page' ? 0 : 1);
+      const wrong: string[] = [];
+      const silent: string[] = [];
+      for (const [seat, bot] of VOICES) {
+        for (const space of ALL) {
+          await page.evaluate(
+            ([seat, space, text]) => {
+              void dev.scene?.jump(seat, space);
+              dev.over.show(dev.state, 0);
+              dev.say(seat, text);
+            },
+            [seat, space, longest(bot)] as const,
+          );
+          const { seen, on } = await underBubble(page);
+          if (!seen) silent.push(`${bot} at ${space}`);
+          for (const what of on) wrong.push(`${bot} at ${space} on ${what}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+      expect(silent).toEqual([]);
+    });
+  }
+}
+
+test('one bubble at a time, no press is caught, and hush takes it away', async ({ page }) => {
+  await open(page, '?page');
+  await page.evaluate(() => {
+    dev.say(1, 'Перший.');
+    dev.say(2, 'Другий.');
+  });
+  const bubble = page.locator('.over-say');
+  await expect(bubble).toHaveCount(1);
+  await expect(bubble).toHaveText('БорщикДругий.');
+  await expect(bubble).toHaveAttribute('aria-hidden', 'true');
+  await expect(bubble).toHaveCSS('pointer-events', 'none');
+  // Reduced motion, as these tests run.
+  await expect(bubble).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.over-said')).toHaveText('Борщик: Другий.');
+  await page.evaluate(() => dev.over.hush());
+  await expect(bubble).toBeHidden();
+});
+
+test('a window that asks has no bubble over it, the line is still said', async ({ page }) => {
+  await open(page, '?page');
+  await page.evaluate(() => {
+    const asking = document.createElement('dialog');
+    document.body.append(asking);
+    asking.showModal();
+    dev.say(1, 'Перший.');
+  });
+  await expect(page.locator('.over-say')).toBeHidden();
+  await expect(page.locator('.over-said')).toHaveText('Пампушка: Перший.');
+  await page.evaluate(() => document.querySelector('dialog')?.close());
+  await expect(page.locator('.over-say')).toBeVisible();
+});
+
+test('the name of a speaker with a tag is text', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => dev.say(1, 'Перший.', '<b id=x>'));
+  await expect(page.locator('.over-say')).toHaveText('<b id=x>Перший.');
+  await expect(page.locator('.over-said')).toHaveText('<b id=x>: Перший.');
+  await expect(page.locator('#x')).toHaveCount(0);
 });
