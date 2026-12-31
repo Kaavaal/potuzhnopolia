@@ -1,5 +1,5 @@
-/* The families of the look (public/fonts, with their licences). The scene draws the signs of the buildings with
-   Oswald and Unbounded. */
+/* The families of the look (public/fonts, with their licences), for the page and for the scene, which draws the signs
+   of the buildings with Oswald and Unbounded. */
 @font-face {
   font-family: "unbounded";
   src: url(/fonts/unbounded-cyrillic-ext-wght-normal.woff2) format("woff2");

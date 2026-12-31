@@ -1,5 +1,6 @@
 // The entry of the page: picks the screen by the path, "/" or "/g/{gameId}". The screens themselves are the
 // components of table/, which are mounted here.
+import './fonts.css';
 import './tokens.css';
 import { tokenFor } from './api/client.js';
 import { createSession, type SessionOptions } from './game/session.js';

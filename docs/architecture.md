@@ -128,6 +128,7 @@ apps/web/                       @game/web
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
   src/tokens.css                palette and roles from the look
+  src/fonts.css                 the @font-face rules of public/fonts, imported once by the page and by dev/
 
 openapi.yaml, redocly.yaml      the HTTP contract and its lint rules
 docs/                           these documents
