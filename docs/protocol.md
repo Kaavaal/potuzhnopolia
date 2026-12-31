@@ -10,7 +10,7 @@ The contract of the socket. The types and the check of incoming messages live in
 | --- | --- | --- |
 | create | `POST /api/games` with `mode`, `name`, `piece`, `friends` | 201: `gameId`, `seat`, `playerToken`. Without friends the game has started, with friends the table is gathering |
 | sit down | `POST /api/games/{gameId}/seats` with `name`, `piece` | 201: `gameId`, `seat`, `playerToken`. Only while gathering |
-| connect | `GET /api/games/{gameId}/socket`, a WebSocket | nothing is sent until `hello`. 404 when there is no such game |
+| connect | `GET /api/games/{gameId}/socket`, a WebSocket | the first message is `hello` (section 2). 404 when there is no such game |
 
 The page stores `playerToken` in `localStorage` under the game id. A page without a token connects in the same way and is a viewer.
 
