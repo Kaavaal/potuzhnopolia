@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   BOARD,
   type BotProfile,
@@ -100,6 +101,24 @@ describe('talk texts', () => {
       }
       expect(lines.join()).not.toContain('{player}');
     }
+  });
+
+  // design-spec.md section 1: a level is «поверх», a property is «місце». The keys of the town's house are a home.
+  it('never say дім or вулиця for a floor or a district', () => {
+    const HOME = 'Ключі вдома. А дім удома в ключах.';
+    const word = /(?<![\p{L}’'])(дім|дом(у|а|ом|і|и|ів|ам|ами|ах)?|вулиц\p{L}*)(?![\p{L}’'])/giu;
+    const found = ['i18n', 'talk'].flatMap((dir) => {
+      const root = new URL(`../src/${dir}/`, import.meta.url);
+      return readdirSync(root)
+        .filter((file) => /\.(js|ts)$/.test(file))
+        .flatMap((file) => {
+          const text = readFileSync(new URL(file, root), 'utf8')
+            .replace(HOME, '')
+            .replace(/^\s*\/\/.*$/gm, '');
+          return (text.match(word) ?? []).map((one) => `${dir}/${file}: ${one}`);
+        });
+    });
+    expect(found).toEqual([]);
   });
 
   it('add the jokes about the piece a bot got and the call to the piece of the person', () => {
