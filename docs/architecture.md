@@ -276,15 +276,15 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `auctionStarted` | `highlight(space)`, `reveal(space)` | the auction window | open |
 | `bidAsked` | | the seat is marked; for me the two buttons wake up | for me: your turn |
 | `bidPlaced`, `bidPassed` | | the state of the seat in the window | tap |
-| `auctionWon` | `raiseFlag`, `worldEvent('buy')` | stamp «Продано!», label, recap | purchase; a whole district |
+| `auctionWon` | `raiseFlag` | stamp «Продано!», label, recap | purchase; a whole district |
 | `auctionUnsold` | `highlight(null)` | «Ніхто не взяв» | |
-| `deedBought` | `raiseFlag`, `worldEvent('buy')` | stamp for me, toast, label | purchase; a whole district |
+| `deedBought` | `raiseFlag` | stamp for me, toast, label | purchase; a whole district |
 | `rentPaid` | `pay(seat, to)` | toast in the owner's colour | coins out, coins in, or softer |
 | `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |
 | `cardDrawn` | | the card with its text: a window for me, a toast for others | |
-| `sentToJail` | `tow(seat, speed)` from space 30, else `jump(seat, 10)` | toast | the tow truck |
+| `sentToJail` | `jump(seat, 10, speed)`: from space 30 it is the tow | toast | the tow truck |
 | `jailWaited`, `buildStarted` | | toast for others; the build controls for me | |
-| `floorBuilt` | `sync`, `worldEvent('floor')` | toast, label | purchase |
+| `floorBuilt` | `sync` | toast, label | purchase |
 | `floorSold`, `deedSold` | `sync` | collected into one toast: a window for me, a recap line for others | coins in |
 | `tradeProposed` | | the offer window for `trade.to`; for others a toast | a proposal |
 | `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
