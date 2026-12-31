@@ -1,7 +1,7 @@
 # Spec of «Потужнополія»
 
 The one source of truth for the game, brought up to date on 2026-12-31. It lives in this repository: a change of the game is a
-change here first. No code of the game exists yet.
+change here first.
 
 | Read | For |
 | --- | --- |
