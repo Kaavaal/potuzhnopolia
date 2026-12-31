@@ -467,9 +467,9 @@ counts it. Prices, base rents, transport, connection and fees are the look's. Th
 | `to-post` | moveTo | space 5, salary when Start is passed | Прийшла посилка. Паспорт узяли, номер забули. Ідемо на пошту. * |
 | `to-pound` | jail | | Аварійка блимала чесно. Не допомогло. * |
 
-\* A proposal of this file; the first four are the look's (`talk/places.js`). Names and texts are not part of
-`packages/rules`: they live in `apps/web/src/i18n/uk.ts`, keyed by `id`. Never by the Ukrainian name: a renamed place must not lose
-its line.
+\* A proposal of this file; the first four are the look's. Names and texts are not part of `packages/rules`: names live in
+`apps/web/src/i18n/uk.ts`, the lines of places, cards and fees in `apps/web/src/talk/places.js`, all keyed by `id`. Never by
+the Ukrainian name: a renamed place must not lose its line.
 
 ## 10. Rent
 
