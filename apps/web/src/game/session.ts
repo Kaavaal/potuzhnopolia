@@ -1,17 +1,34 @@
-// One game in this browser: the connection feeds the store, playback empties it, buttons send actions back.
-import type { Action } from '@game/rules';
+// One game in this browser: the connection feeds the store, playback empties it, the store sends actions back.
+import { RULES_VERSION } from '@game/rules';
 import { type ConnectionOptions, connect } from '../api/connection.js';
 import { createPlayback, Pace } from './playback.js';
 import { Store } from './store.svelte.js';
 import type { Subscriber } from './subscribers.js';
+import type { BoardView, GameView } from './view.js';
 
 export interface SessionOptions extends Pick<ConnectionOptions, 'url' | 'open' | 'status'> {
   token(): string | null;
   subscribers(store: Store, pace: Pace): Subscriber[];
   hidden?(): boolean;
+  reload?(): void;
 }
 
-export function createSession({ url, open, status, token, subscribers, hidden }: SessionOptions) {
+const RELOADED = 'reloadedForRules';
+
+// The room has newer rules than this page. One reload for one version of the page: when that did not bring the new
+// code, the page stays and says so.
+function reloadOnce(reload: () => void) {
+  try {
+    if (sessionStorage.getItem(RELOADED) === String(RULES_VERSION)) return;
+    sessionStorage.setItem(RELOADED, String(RULES_VERSION));
+  } catch {
+    // Without a memory of it a reload could repeat for ever.
+    return;
+  }
+  reload();
+}
+
+export function createSession({ url, open, status, token, subscribers, hidden, reload }: SessionOptions) {
   const store = new Store();
   const pace = new Pace();
   const list = subscribers(store, pace);
@@ -22,25 +39,23 @@ export function createSession({ url, open, status, token, subscribers, hidden }:
     ...(open && { open }),
     ...(status && { status }),
     hello: () => ({ token: token(), after: store.version }),
-    state: (state) => store.setConnection(state),
+    state(state) {
+      store.setConnection(state);
+      if (state === 'outdated') reloadOnce(reload ?? (() => location.reload()));
+    },
     message(message) {
       if (store.receive(message) === 'gap') return connection.reconnect();
       if (message.type === 'refused') for (const subscriber of list) subscriber.refused?.(message.code);
       playback.update();
     },
   });
+  store.send = connection.send;
 
   return {
     store,
+    // What components, and over/ with the scene, are given.
+    view: store as GameView & BoardView,
     pace,
-    // Sends a decision made at the version on the screen; nothing when it is not this person's to make now.
-    act(action: Action) {
-      const { version } = store;
-      if (version === null || !store.actions().some((legal) => legal.type === action.type)) return;
-      store.waiting = connection.send({ type: 'act', version, action });
-    },
-    start: () => void connection.send({ type: 'start' }),
-    back: () => void connection.send({ type: 'back' }),
     wake: () => connection.wake(),
     // The tab was hidden or seen again.
     visibility() {

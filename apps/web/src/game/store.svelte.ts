@@ -1,39 +1,23 @@
 // What the page knows: the state on the screen, the batches still to be shown, and what the subscribers have written
-// for the components (docs/architecture.md section 8).
-import type { ServerMessage } from '@game/protocol';
+// for the components (docs/architecture.md section 8). Components see it as view.ts says.
+import type { ClientMessage, ServerMessage } from '@game/protocol';
 import { type Action, type GameEvent, type GameState, legalActions, type SeatId } from '@game/rules';
-import type { ConnectionState } from '../api/connection.js';
+import type { BoardView, ConnectionState, GameView, RecapRow, Sale, Toast } from './view.js';
 
-export interface Toast {
-  title: string;
-  note?: string;
-  // Whose colour it takes.
-  seat?: SeatId;
-  at: 'board' | 'dice';
-}
+export class Store implements GameView, BoardView {
+  #shown = $state.raw<GameState | null>(null);
+  // The same value outside the rune, for over/ and the scene.
+  board: GameState | null = null;
 
-// What happened to the others since the person's turn. `sum` is what it was to the person: got, lost or 0.
-export interface RecapRow {
-  seat: SeatId;
-  text: string;
-  sum: number;
-}
-
-// The window after a forced sale, or after the person's own bankruptcy (design-spec.md section 10).
-export interface Sale {
-  rows: { space: number; amount: number }[];
-  paid: number;
-  missing: number;
-  left: number;
-  // The round of the bankruptcy.
-  bankrupt: number | null;
-}
-
-type Message<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
-
-export class Store {
   // Changed only by `evolve`, in playback, or replaced by a snapshot.
-  shown = $state.raw<GameState | null>(null);
+  get shown() {
+    return this.#shown;
+  }
+  set shown(state: GameState | null) {
+    this.board = state;
+    this.#shown = state;
+  }
+
   yourSeat = $state.raw<SeatId | null>(null);
   host = $state.raw<SeatId | null>(null);
   connection = $state.raw<ConnectionState>('connecting');
@@ -41,14 +25,12 @@ export class Store {
   queue = $state.raw<GameEvent[][]>([]);
   // An action is on its way.
   waiting = $state.raw(false);
-  gathering = $state.raw<Message<'gathering'> | null>(null);
-  table = $state.raw<Message<'table'> | null>(null);
+  gathering = $state.raw<GameView['gathering']>(null);
+  table = $state.raw<GameView['table']>(null);
 
   // Written by listen/.
   toast = $state.raw<Toast | null>(null);
-  // The polite live region.
   heard = $state.raw('');
-  // Newest first.
   journal = $state.raw<string[]>([]);
   recap = $state.raw<RecapRow[] | null>(null);
   sale = $state.raw<Sale | null>(null);
@@ -58,6 +40,8 @@ export class Store {
   // Grows with every snapshot: what was being played is dropped.
   epoch = 0;
   recent: GameEvent[] = [];
+  // Given by the session; false when there is no line.
+  send: (message: ClientMessage) => boolean = () => false;
 
   // Answers 'gap' when batches were missed.
   receive(message: ServerMessage): 'gap' | undefined {
@@ -98,11 +82,38 @@ export class Store {
     if (state !== 'live') this.waiting = false;
   }
 
-  // What the person's buttons may do now.
-  actions(): Action[] {
+  get playing() {
+    return this.queue.length > 0;
+  }
+
+  get ready() {
+    return this.connection === 'live' && !this.waiting;
+  }
+
+  choices(): Action[] {
     const { shown, yourSeat } = this;
-    if (!shown || yourSeat === null) return [];
-    if (this.connection !== 'live' || this.waiting || this.queue.length > 0) return [];
-    return legalActions(shown, yourSeat);
+    return !shown || yourSeat === null || this.playing ? [] : legalActions(shown, yourSeat);
+  }
+
+  act(action: Action) {
+    const { version } = this;
+    if (version === null || !this.ready || !this.choices().some((choice) => choice.type === action.type)) return;
+    this.waiting = this.send({ type: 'act', version, action });
+  }
+
+  start() {
+    this.send({ type: 'start' });
+  }
+
+  back() {
+    this.send({ type: 'back' });
+  }
+
+  closeRecap() {
+    this.recap = null;
+  }
+
+  closeSale() {
+    this.sale = null;
   }
 }

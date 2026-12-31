@@ -15,6 +15,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -211,27 +212,64 @@ describe('playback', () => {
     expect(store.queue).toEqual([]);
   });
 
-  it('wakes the buttons only when everything is shown, and sends at the version on the screen', async () => {
-    const { room, store, session, played } = page();
+  it('asks only when everything is shown, and sends at the version on the screen', async () => {
+    const { room, store, played } = page();
     room.accept();
     room.publish();
-    expect(store.actions()).toEqual([]);
-    session.act({ type: 'roll' });
+    expect([store.playing, store.choices()]).toEqual([true, []]);
+    store.act({ type: 'roll' });
     expect(room.socket.sent).toHaveLength(1);
     await played();
     expect(store.shown?.turn).toBe(recording.yourSeat);
-    expect(store.actions()).toEqual([{ type: 'roll' }]);
-    session.act({ type: 'roll' });
+    expect([store.playing, store.ready, store.choices()]).toEqual([false, true, [{ type: 'roll' }]]);
+    // Not what the engine offers: nothing is sent.
+    store.act({ type: 'buy' });
+    store.act({ type: 'roll' });
     const act: ClientMessage = { type: 'act', version: room.version(), action: { type: 'roll' } };
     expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toEqual(act);
     // A second press sends nothing.
-    session.act({ type: 'roll' });
+    store.act({ type: 'roll' });
     expect(room.socket.sent.filter((text) => text.includes('"act"'))).toHaveLength(1);
+    expect(store.ready).toBe(false);
     const refused: ServerMessage = { type: 'refused', code: 'conflict', message: 'old version' };
     room.socket.receive(refused);
-    expect(store.actions()).toEqual([{ type: 'roll' }]);
+    expect(store.ready).toBe(true);
+    // Over a lost line the question stays and the buttons are off.
     room.socket.drop();
-    expect(store.actions()).toEqual([]);
+    expect([store.ready, store.choices()]).toEqual([false, [{ type: 'roll' }]]);
+  });
+
+  it('keeps a plain copy of `shown` for the frame loop', async () => {
+    const { room, store, played } = page();
+    expect(store.board).toBeNull();
+    room.accept();
+    expect(store.board).toBe(store.shown);
+    room.publish();
+    await played();
+    expect(store.board).toBe(store.shown);
+  });
+
+  it('reloads a page that is older than the game once, and not again for the same version', () => {
+    const memory = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => memory.set(key, value),
+    });
+    const reload = vi.fn();
+    for (const _load of [1, 2]) {
+      const room = new FakeRoom();
+      const session = createSession({
+        url: 'ws://host/api/games/one/socket',
+        open: room.open,
+        token: () => null,
+        subscribers: () => [],
+        reload,
+      });
+      room.socket.open();
+      room.socket.receive({ type: 'refused', code: 'outdated', message: 'reload' });
+      expect(session.view.connection).toBe('outdated');
+    }
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('plays the whole recorded game to the state of the engine', async () => {

@@ -1,8 +1,9 @@
 // One line of the journal for every event, newest first and with sums in full, and the recap of what the others did
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
 import type { GameEvent, GameState, SeatId } from '@game/rules';
-import type { RecapRow, Store } from '../game/store.svelte.js';
+import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
+import type { RecapRow } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
