@@ -14,7 +14,7 @@ The contract of the socket. The types and the check of incoming messages live in
 
 The page stores `playerToken` in `localStorage` under the game id. A page without a token connects in the same way and is a viewer.
 
-**Name.** The server takes the string, brings it to NFC, turns every run of control characters and white space into one space,
+**Name.** The server takes the string, brings it to NFC, turns every run of control characters, lone surrogates and white space into one space,
 trims, and wants 1 to 12 code points. A name another seat of the game has (compared without case) is refused with `name_taken`, a
 piece with `piece_taken`. A name is any text, `<b>x</b>` too: it is never put into HTML, SQL or a log line, and the page shows it
 as text only.
