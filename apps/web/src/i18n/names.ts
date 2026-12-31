@@ -24,6 +24,9 @@ export interface Who {
   of: string;
 }
 
+// What one bot calls another by.
+export const vocative = (name: string): string => FORMS.find((forms) => forms[0] === name)?.[3] ?? name;
+
 export function who(seat: Seat, yourSeat: SeatId | null): Who {
   if (seat.id === yourSeat) return { you: true, name: 'Ви', to: 'вам', of: 'вас' };
   const forms = seat.kind === 'bot' ? FORMS.find(([name]) => name === seat.name) : undefined;
