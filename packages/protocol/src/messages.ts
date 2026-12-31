@@ -6,6 +6,7 @@ export const MODES: readonly Mode[] = ['long', 'short'];
 export const MAX_MESSAGE = 4096;
 
 export type ClientMessage =
+  // `rules` is the RULES_VERSION the page was built with.
   | { type: 'hello'; token: string | null; after: number | null; rules: number }
   | { type: 'start' }
   | { type: 'act'; version: number; action: Action }

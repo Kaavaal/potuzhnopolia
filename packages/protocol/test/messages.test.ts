@@ -8,7 +8,7 @@ const side = { deeds: [1, 3], cash: 100_000 };
 describe('parseClientMessage', () => {
   it.each([
     { type: 'hello', token: null, after: null, rules: 1 },
-    { type: 'hello', token: 'abc', after: 0, rules: 1 },
+    { type: 'hello', token: 'abc', after: 0, rules: 2 },
     { type: 'start' },
     { type: 'back' },
     act({ type: 'roll' }, 41),
@@ -40,7 +40,8 @@ describe('parseClientMessage', () => {
     { type: 'hello', token: 1, after: null, rules: 1 },
     { type: 'hello', token: null, after: -1, rules: 1 },
     { type: 'hello', token: null, after: 1.5, rules: 1 },
-    { type: 'hello', token: null, after: null, seat: 0, rules: 1 },
+    { type: 'hello', token: null, after: null, rules: '1' },
+    { type: 'hello', token: null, after: null, rules: 1, seat: 0 },
     { type: 'act', version: 0 },
     { ...act({ type: 'roll' }), seat: 0 },
     act({ type: 'roll' }, '0'),
