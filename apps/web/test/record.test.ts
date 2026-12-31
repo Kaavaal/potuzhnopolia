@@ -2,7 +2,7 @@ import { evolve } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { print, record } from './helpers/record.js';
 
-const game = record(134);
+const game = record(362);
 
 describe('the recorded game', () => {
   it('is the one of the engine', async () => {
@@ -21,7 +21,7 @@ describe('the recorded game', () => {
     expect(state.status).toBe('finished');
   });
 
-  it('shows every event of slice 1 that a full game brings, a sale of the person among them', () => {
+  it('shows every event that a full game brings by now, a sale of the person among them', () => {
     const events = game.batches.flatMap((batch) => batch.events);
     expect(new Set(events.map((event) => event.type))).toEqual(
       new Set([
@@ -31,6 +31,11 @@ describe('the recorded game', () => {
         'purchaseOffered',
         'purchaseDeclined',
         'cannotAfford',
+        'auctionStarted',
+        'bidAsked',
+        'bidPlaced',
+        'bidPassed',
+        'auctionWon',
         'deedBought',
         'rentPaid',
         'taxPaid',

@@ -19,6 +19,9 @@ const concernsMe = (event: GameEvent) =>
   ('to' in event && event.type === 'rentPaid' && event.to === ME) ||
   (event.type === 'gameFinished' && event.winner === ME);
 
+// Seen in the auction window, not in the journal.
+const BIDDING = ['auctionStarted', 'bidAsked', 'bidPlaced', 'bidPassed'];
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -53,6 +56,10 @@ describe('texts for seat 2', () => {
     for (const event of events) {
       state = evolve(state, event);
       const line = journalLine(event, state, ME);
+      if (BIDDING.includes(event.type)) {
+        expect(line).toBeNull();
+        continue;
+      }
       expect(line, event.type).toBeTruthy();
       expect([line, toYou(line ?? '')]).toEqual([line, concernsMe(event)]);
     }
@@ -99,6 +106,27 @@ describe('toasts', () => {
     expect(read).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(read).toHaveBeenCalled();
+  });
+
+  it('tells how an auction opens and ends', () => {
+    const { start } = recording;
+    const said = (event: GameEvent, state = start) => plain(JSON.stringify(toastFor(event, state, ME, money)));
+    const short = { ...start, seats: start.seats.map((seat) => ({ ...seat, cash: 500_000 })) };
+    expect(said({ type: 'cannotAfford', seat: ME, space: 5, price: 2_000_000 }, short)).toContain(
+      'Вам бракує 1,5 млн ₴ до ціни банку.',
+    );
+    expect(said({ type: 'purchaseDeclined', seat: 1, space: 5 })).toBe(
+      '{"title":"Бублик не бере","note":"Хто дасть більше?"}',
+    );
+    expect(said({ type: 'auctionWon', seat: ME, space: 5, amount: 1_100_000 })).toBe(
+      '{"title":"Укрпошта ваше за 1,1 млн ₴","seat":2}',
+    );
+    expect(said({ type: 'auctionWon', seat: 1, space: 3, amount: 400_000 })).toBe(
+      '{"title":"Бублик забирає Аврору за 400 тис ₴","seat":1}',
+    );
+    expect(said({ type: 'auctionUnsold', space: 3 })).toBe(
+      '{"title":"Ніхто не взяв","note":"Аврора лишається в банку"}',
+    );
   });
 
   it('says when a district is whole', () => {
@@ -206,6 +234,8 @@ describe('journal', () => {
       { type: 'deedBought', seat: ME, space: 5, price: 2_000_000 },
       { type: 'rentPaid', seat: 3, to: ME, space: 5, amount: 250_000 },
       { type: 'deedBought', seat: 0, space: 6, price: 1_000_000 },
+      { type: 'auctionStarted', space: 3, in: [0, 1, 2, 3] },
+      { type: 'auctionWon', seat: 0, space: 3, amount: 400_000 },
       { type: 'deedSold', seat: 1, space: 1, amount: 300_000 },
       { type: 'deedSold', seat: 1, space: 3, amount: 400_000 },
       { type: 'rentPaid', seat: 3, to: 0, space: 6, amount: 60_000 },
@@ -216,6 +246,7 @@ describe('journal', () => {
     expect(store.recap?.map((row) => ({ ...row, text: plain(row.text) }))).toEqual([
       { seat: 3, text: 'Калач платить вам за Укрпошту', sum: 250_000 },
       { seat: 0, text: 'Гречка купує Aroma Kava за 1 млн ₴', sum: 0 },
+      { seat: 0, text: 'Гречка забирає Аврору за 400 тис ₴', sum: 0 },
       { seat: 1, text: 'Бублик продає банку майно на 700 тис ₴', sum: 0 },
       { seat: 1, text: 'Бублик вибуває з гри', sum: 0 },
     ]);
