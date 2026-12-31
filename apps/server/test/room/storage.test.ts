@@ -1,4 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { nodeSql } from '../../src/shell/sqlite.js';
 import { batches, view } from '../helpers/client.js';
 import { makeTestRoom } from '../helpers/room.js';
 
@@ -59,4 +64,26 @@ describe.each([
     t.room.exists();
     expect(t.alarms).toEqual([1234]);
   });
+});
+
+it('says that the disk is full, stores nothing of that write and goes on', () => {
+  const data = mkdtempSync(join(tmpdir(), 'full-'));
+  const db = new DatabaseSync(join(data, 'game.db'));
+  try {
+    const sql = nodeSql(db);
+    sql.run('CREATE TABLE notes (text TEXT)');
+    db.exec('PRAGMA max_page_count = 4');
+    expect(() =>
+      sql.transaction(() => {
+        sql.run('INSERT INTO notes VALUES (?)', 'small');
+        sql.run('INSERT INTO notes VALUES (?)', 'x'.repeat(100_000));
+      }),
+    ).toThrow('database or disk is full');
+    expect(sql.run('SELECT text FROM notes')).toEqual([]);
+    sql.transaction(() => sql.run('INSERT INTO notes VALUES (?)', 'after'));
+    expect(sql.run('SELECT text FROM notes')).toEqual([{ text: 'after' }]);
+  } finally {
+    db.close();
+    rmSync(data, { recursive: true, force: true });
+  }
 });
