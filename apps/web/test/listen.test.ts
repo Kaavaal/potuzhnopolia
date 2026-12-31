@@ -123,6 +123,38 @@ describe('toasts', () => {
     expect(store.toast).toBeNull();
   });
 
+  it.each<[string, GameEvent[]]>([
+    [
+      'a bid',
+      [
+        { type: 'purchaseDeclined', seat: ME, space: 5 },
+        { type: 'auctionStarted', space: 5, in: [ME, 3, 0, 1] },
+        { type: 'bidAsked', seat: ME },
+      ],
+    ],
+    [
+      'the roll of a friend',
+      [
+        { type: 'taxPaid', seat: 0, space: 4, amount: 1_500_000 },
+        { type: 'turnStarted', seat: 1, round: 1 },
+      ],
+    ],
+    [
+      'a purchase of a friend',
+      [
+        { type: 'salaryPaid', seat: 1, amount: 2_000_000 },
+        { type: 'purchaseOffered', seat: 1, space: 5, price: 2_000_000 },
+      ],
+    ],
+  ])('leaves no toast when the page waits for %s', async (_what, list) => {
+    const { store, toasts } = page();
+    const { start } = recording;
+    const seats = start.seats.map((seat) => (seat.id === 1 ? { ...seat, kind: 'human' as const, bot: null } : seat));
+    await play(toasts, list, { ...start, seats }, () => {});
+    expect(store.heard).not.toBe('');
+    expect(store.toast).toBeNull();
+  });
+
   it('keeps the sum over the dice while the piece walks', async () => {
     const { store, toasts } = page();
     const seen: (string | undefined)[] = [];
@@ -296,6 +328,48 @@ describe('toasts', () => {
     toasts.refused?.('conflict');
     toasts.snapshot?.(recording.start, []);
     expect([store.toast, store.heard]).toEqual([null, '']);
+  });
+});
+
+describe('a conflict while the missed batch is played', () => {
+  const CONFLICT = 'Хід уже зроблено, можливо в іншій вкладці';
+  const rolled: GameEvent = { type: 'rolled', seat: ME, dice: [2, 3] };
+  const rent: GameEvent = { type: 'rentPaid', seat: ME, to: 1, space: 5, amount: 250_000 };
+  const turn: GameEvent = { type: 'turnStarted', seat: 3, round: 1 };
+  const salary: GameEvent = { type: 'salaryPaid', seat: 3, amount: 2_000_000 };
+
+  function refusedAfterRoll() {
+    const { start } = recording;
+    const all = page();
+    void all.toasts.hear(rolled, start, evolve(start, rolled));
+    all.toasts.refused?.('conflict');
+    const hear = (event: GameEvent) => void all.toasts.hear(event, start, evolve(start, event));
+    return { ...all, hear };
+  }
+
+  it('is read for its whole time, whatever is played under it', async () => {
+    const { store, hear } = refusedAfterRoll();
+    await vi.advanceTimersByTimeAsync(250);
+    hear(rent);
+    expect([store.toast?.title, store.heard]).toEqual([CONFLICT, CONFLICT]);
+    await vi.advanceTimersByTimeAsync(900);
+    hear(turn);
+    await vi.advanceTimersByTimeAsync(49);
+    expect([store.toast?.title, store.heard]).toEqual([CONFLICT, CONFLICT]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.toast).toBeNull();
+    hear(salary);
+    expect(plain(store.toast?.title ?? '')).toBe('Калач: зарплата +2 млн ₴');
+  });
+
+  it('gives way to a snapshot, and its time does not touch a later toast', async () => {
+    const { store, toasts, hear } = refusedAfterRoll();
+    await vi.advanceTimersByTimeAsync(1000);
+    toasts.snapshot?.(recording.start, []);
+    expect(store.toast).toBeNull();
+    hear(rent);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(plain(store.toast?.title ?? '')).toBe('Ви платите 250 тис ₴');
   });
 });
 
