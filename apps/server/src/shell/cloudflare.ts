@@ -94,8 +94,12 @@ export class RoomObject extends DurableObject<Env> {
     }
   }
 
-  override webSocketClose(ws: WebSocket) {
+  override webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
     this.room.closed(socketOf(ws));
+    // A line that broke waits for no answer, and its 1006 may not be sent. Neither may 1005: a close without a code.
+    if (!wasClean) return;
+    if (code === 1005) ws.close();
+    else ws.close(code, reason);
   }
 
   override webSocketError(ws: WebSocket) {

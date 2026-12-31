@@ -217,6 +217,19 @@ export function shellSuite(name: string, start: Start) {
       viewer.socket.close();
     });
 
+    // 1005: the answer to a close without a code has none either (RFC 6455, 7.1.5). A cut line would give 1006.
+    it.each([
+      [undefined, 1005],
+      [1000, 1000],
+      [3001, 3001],
+    ])('answers the close of a browser, code %s', async (code, answered) => {
+      const { gameId, playerToken } = await newGame();
+      const { socket } = await hello(gameId, playerToken, null);
+      const closed = once(socket, 'close');
+      socket.close(code);
+      expect((await closed)[0]).toBe(answered);
+    });
+
     it('plays a long game to its end, killed and started again in the middle (AC-22, AC-23)', async () => {
       const { gameId, playerToken } = await newGame();
       const history: ServerMessage[] = [];
