@@ -18,7 +18,7 @@
     "format:check": "biome ci .",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
-    "test:coverage": "vitest run --project node --coverage --exclude '**/simulation.test.ts' packages/rules/test",
+    "test:coverage": "vitest run --project node --coverage --exclude '**/simulation.test.ts' --exclude '**/saved.test.ts' packages/rules/test",
     "arch:check": "depcruise --config .dependency-cruiser.cjs apps packages",
     "lint:api": "redocly lint --config redocly.yaml openapi.yaml",
     "check": "pnpm format:check && pnpm typecheck && pnpm test && pnpm arch:check"
