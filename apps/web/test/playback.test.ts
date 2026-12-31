@@ -152,6 +152,19 @@ describe('playback', () => {
     expect(store.shown).toEqual(room.state());
   });
 
+  it('plays to the end of the queue at once when the person skips, and paces the next batch again', async () => {
+    const { room, session, store, heard } = page();
+    room.accept();
+    room.publish();
+    session.view.skip();
+    await flush();
+    expect(store.shown).toEqual(room.state());
+    expect(heard).toEqual(events(0));
+    room.publish();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(store.shown).toEqual(room.state(1));
+  });
+
   it('shows a snapshot at once, without playing it', () => {
     const { room, store, heard, drawn } = page({ head: 3 });
     room.accept();
