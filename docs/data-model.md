@@ -82,7 +82,7 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | who gathers | `seats`, until the start copies names and pieces into the first state |
 | the right to act | `seats.token_hash` |
 | who is away, until when the room waits | `seats.away`, `room.deadline_at` and the alarm; not in `state`: they are not rules |
-| who is connected, the seat and the version of a socket | the sockets themselves, with the attachment that survives sleep |
+| who is connected, the seat of a socket, the rules version of its page | the sockets themselves, with the attachment that survives sleep |
 | the gift of a short game | the first `state`; there is no event for it, so a new game has `version 0` in both modes |
 | what happened, in order | `batches` |
 | bot speed, waiting, silence, sound, time of day, world events, tour seen, last name and piece, player tokens | the browser's `localStorage`; the room does not know them |

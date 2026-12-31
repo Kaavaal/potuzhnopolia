@@ -9,6 +9,8 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
+    // Node runs the server by stripping the types: no syntax that needs more.
+    "erasableSyntaxOnly": true,
     "noEmit": true,
     "skipLibCheck": true
   }
