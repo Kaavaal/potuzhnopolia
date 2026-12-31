@@ -64,8 +64,8 @@ export function connect(options: ConnectionOptions) {
   }
 
   function sendPing() {
-    socket?.send('ping');
     expectAnswer();
+    socket?.send('ping');
   }
 
   async function checkGone() {

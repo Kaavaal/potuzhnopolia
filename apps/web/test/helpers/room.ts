@@ -13,6 +13,8 @@ export const recording = JSON.parse(
 export class FakeSocket implements Socket {
   sent: string[] = [];
   closed = false;
+  // A silent room is a dead line: protocol.md answers `ping` with `pong`.
+  silent = false;
   onopen: Socket['onopen'] = null;
   onmessage: Socket['onmessage'] = null;
   onclose: Socket['onclose'] = null;
@@ -21,6 +23,7 @@ export class FakeSocket implements Socket {
 
   send(text: string) {
     this.sent.push(text);
+    if (text === 'ping' && !this.silent) this.receive('pong');
   }
   close() {
     this.closed = true;

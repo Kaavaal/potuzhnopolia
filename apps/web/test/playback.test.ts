@@ -1,0 +1,277 @@
+// Playback with a fake clock, fake subscribers and a room that follows protocol.md.
+import type { ClientMessage, ServerMessage } from '@game/protocol';
+import { evolve, type GameEvent, type GameState } from '@game/rules';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPlayback, Pace } from '../src/game/playback.js';
+import { createSession } from '../src/game/session.js';
+import { Store } from '../src/game/store.svelte.js';
+import type { Subscriber } from '../src/game/subscribers.js';
+import { FakeRoom, recording } from './helpers/room.js';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const flush = () => vi.advanceTimersByTimeAsync(0);
+const events = (batch: number) => recording.batches[batch]?.events ?? [];
+
+// Hears everything and takes a second of the pace for each event, as an animation would.
+function watcher(pace: () => Pace, heard: GameEvent[] = []) {
+  const hear = (event: GameEvent) => {
+    heard.push(event);
+    return pace().sleep(1000);
+  };
+  return { name: 'watcher', hear };
+}
+
+function page({ head = 0, others = [] as Subscriber[], hidden = (): boolean => false } = {}) {
+  const room = new FakeRoom();
+  room.head = head;
+  const heard: GameEvent[] = [];
+  const drawn: GameState[] = [];
+  const session = createSession({
+    url: 'ws://host/api/games/one/socket',
+    open: room.open,
+    status: async () => 426,
+    token: () => 'secret',
+    hidden,
+    subscribers: (_store, pace) => [
+      ...others,
+      { ...watcher(() => pace, heard), snapshot: (state) => drawn.push(state) },
+    ],
+  });
+  const { store } = session;
+  // Lets the clock run until everything received is shown.
+  const played = async () => {
+    do await vi.advanceTimersByTimeAsync(1000);
+    while (store.queue.length > 0);
+  };
+  return { room, session, store, heard, drawn, played };
+}
+
+describe('playback', () => {
+  it('shows one event at a time, in order, and changes `shown` only by evolve', async () => {
+    const { room, store, heard } = page();
+    room.accept();
+    room.publish();
+    let expected = recording.start;
+    for (const [index, event] of events(0).entries()) {
+      expect(heard).toHaveLength(index + 1);
+      expect(store.shown).toEqual(expected);
+      expected = evolve(expected, event);
+      await vi.advanceTimersByTimeAsync(1800);
+      expect(store.shown).toEqual(expected);
+    }
+    expect(heard).toEqual(events(0));
+    expect(store.queue).toEqual([]);
+  });
+
+  it('applies an event even when a subscriber throws or its promise fails', async () => {
+    const throws = {
+      name: 'throws',
+      hear: () => {
+        throw new Error('broken');
+      },
+    };
+    const rejects = { name: 'rejects', hear: () => Promise.reject(new Error('broken')) };
+    const { room, store, heard, played } = page({ others: [throws, rejects] });
+    room.accept();
+    room.publish();
+    await played();
+    expect(heard).toEqual(events(0));
+    expect(store.shown).toEqual(room.state());
+  });
+
+  it('drops a subscriber that never answers after 10 seconds', async () => {
+    const hangs = { name: 'hangs', hear: () => new Promise(() => {}) };
+    const { room, store } = page({ others: [hangs] });
+    room.accept();
+    room.publish();
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(store.shown).toEqual(recording.start);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.shown).toEqual(evolve(recording.start, events(0)[0] as GameEvent));
+  });
+
+  it('shows a snapshot at once, without playing it', () => {
+    const { room, store, heard, drawn } = page({ head: 3 });
+    room.accept();
+    expect(store.shown).toEqual(room.state());
+    expect(store.version).toBe(room.version());
+    expect(drawn).toEqual([room.state()]);
+    expect(heard).toEqual([]);
+  });
+
+  it('drops what it was playing when a snapshot comes', async () => {
+    const { room, store, heard, played } = page();
+    room.accept();
+    room.publish();
+    const before = heard.length;
+    room.head = 4;
+    room.socket.receive({
+      type: 'snapshot',
+      yourSeat: recording.yourSeat,
+      host: recording.yourSeat,
+      version: room.version(),
+      state: room.state(),
+      recent: [],
+    });
+    await played();
+    expect(heard).toHaveLength(before);
+    expect(store.shown).toEqual(room.state());
+    room.publish();
+    await played();
+    expect(store.shown).toEqual(room.state());
+  });
+
+  it('finishes an older batch at once when a new one comes', async () => {
+    const hurried = vi.fn();
+    const { room, store, heard } = page({ others: [{ name: 'scene', hear: () => {}, hurry: hurried }] });
+    room.accept();
+    room.publish();
+    expect(heard).toHaveLength(1);
+    room.publish();
+    await flush();
+    // The whole first batch is shown, the second plays at its own pace again.
+    expect(store.shown).toEqual(room.state(1));
+    expect(heard).toHaveLength(events(0).length + 1);
+    expect(hurried).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(store.shown).toEqual(room.state(1));
+  });
+
+  it('plays the batches it missed, the older ones at once', async () => {
+    const { room, store, heard, drawn, played } = page({ head: 2 });
+    room.accept();
+    room.socket.drop();
+    room.head = 4;
+    await vi.advanceTimersByTimeAsync(500);
+    room.accept();
+    await flush();
+    expect(JSON.parse(room.socket.sent[0] ?? '')).toMatchObject({ type: 'hello', after: room.version(2) });
+    expect(store.shown).toEqual(room.state(3));
+    expect(heard).toEqual([...events(2), events(3)[0]]);
+    await played();
+    expect(store.shown).toEqual(room.state());
+    expect(drawn).toHaveLength(1);
+  });
+
+  it('says hello again when a batch does not start where the queue ends', async () => {
+    const { room, store, played } = page({ head: 1 });
+    room.accept();
+    room.head = 3;
+    room.socket.receive(room.batch(2));
+    expect(store.connection).toBe('lost');
+    expect(store.queue).toEqual([]);
+    await vi.advanceTimersByTimeAsync(500);
+    room.accept();
+    expect(JSON.parse(room.socket.sent[0] ?? '')).toMatchObject({ after: room.version(1) });
+    await played();
+    expect(store.shown).toEqual(room.state());
+  });
+
+  it('does not pace what comes while the tab is hidden', async () => {
+    let hidden = false;
+    const { room, store, session } = page({ hidden: () => hidden });
+    room.accept();
+    room.publish();
+    hidden = true;
+    session.visibility();
+    await flush();
+    expect(store.shown).toEqual(room.state());
+    room.publish();
+    await flush();
+    expect(store.shown).toEqual(room.state());
+  });
+
+  it('plays the game out at once after the last person went bankrupt', async () => {
+    const store = new Store();
+    const pace = new Pace();
+    const playback = createPlayback(store, [watcher(() => pace)], pace, () => false);
+    const bankrupt: GameEvent = { type: 'wentBankrupt', seat: recording.yourSeat, creditor: null, place: 4 };
+    const state = recording.start;
+    store.receive({
+      type: 'snapshot',
+      yourSeat: recording.yourSeat,
+      host: recording.yourSeat,
+      version: 0,
+      state,
+      recent: [],
+    });
+    store.receive({ type: 'events', from: 0, version: 3, events: [bankrupt, ...events(0).slice(0, 2)] });
+    playback.update();
+    // The person sees their own bankruptcy, the rest follows at once.
+    expect(store.shown).toEqual(state);
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(store.queue).toEqual([]);
+  });
+
+  it('wakes the buttons only when everything is shown, and sends at the version on the screen', async () => {
+    const { room, store, session, played } = page();
+    room.accept();
+    room.publish();
+    expect(store.actions()).toEqual([]);
+    session.act({ type: 'roll' });
+    expect(room.socket.sent).toHaveLength(1);
+    await played();
+    expect(store.shown?.turn).toBe(recording.yourSeat);
+    expect(store.actions()).toEqual([{ type: 'roll' }]);
+    session.act({ type: 'roll' });
+    const act: ClientMessage = { type: 'act', version: room.version(), action: { type: 'roll' } };
+    expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toEqual(act);
+    // A second press sends nothing.
+    session.act({ type: 'roll' });
+    expect(room.socket.sent.filter((text) => text.includes('"act"'))).toHaveLength(1);
+    const refused: ServerMessage = { type: 'refused', code: 'conflict', message: 'old version' };
+    room.socket.receive(refused);
+    expect(store.actions()).toEqual([{ type: 'roll' }]);
+    room.socket.drop();
+    expect(store.actions()).toEqual([]);
+  });
+
+  it('plays the whole recorded game to the state of the engine', async () => {
+    const { room, store, heard, played } = page();
+    room.accept();
+    for (const _ of recording.batches) {
+      room.publish();
+      await played();
+    }
+    expect(heard).toEqual(recording.batches.flatMap((batch) => batch.events));
+    expect(store.shown).toEqual(recording.end);
+  });
+});
+
+describe('pace', () => {
+  it('has one pace for a person and the pace of «Звичайно» for a bot', async () => {
+    const pace = new Pace();
+    for (const [botsTurn, walk, ms] of [
+      [false, 1.15, 1000],
+      [true, 1.65, 1800],
+    ] as const) {
+      pace.botsTurn = botsTurn;
+      expect(pace.walk).toBe(walk);
+      const done = vi.fn();
+      void pace.sleep(1000).then(done);
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalled();
+    }
+  });
+
+  it('gives a long message of a bot more time', async () => {
+    const pace = new Pace();
+    pace.botsTurn = true;
+    const done = vi.fn();
+    void pace.read(100, 'x'.repeat(100)).then(done);
+    await vi.advanceTimersByTimeAsync(4499);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
+  });
+});
