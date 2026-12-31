@@ -113,9 +113,10 @@ apps/web/                       @game/web
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import
   src/scene/lookInput.ts        the look's inputs from the board and the state, the map of space types
   src/scene/still.ts            the still board without WebGL
-  dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the sound alone
-                                (/dev/sound.html), pictures.mjs
-  e2e/                          the scene and the sound in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
+  dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
+                                over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
+  e2e/                          the scene, the layer and the sound in Chromium: `pnpm --filter @game/web test:browser`, not in
+                                `pnpm check`
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full

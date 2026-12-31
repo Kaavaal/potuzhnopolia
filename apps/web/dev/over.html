@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Layer over the board, development page</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #a9b985;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      .row,
+      .card {
+        position: fixed;
+        box-sizing: border-box;
+        border: 2px solid #14262d;
+        border-radius: 12px;
+        background: #fffdf7;
+        font: 600 15px sans-serif;
+      }
+      .row {
+        left: 8px;
+        width: 260px;
+        height: 52px;
+        padding: 16px;
+        z-index: 2;
+      }
+      .card {
+        left: calc(50% - 160px);
+        top: 30%;
+        width: 320px;
+        height: 240px;
+        z-index: 2;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script type="module" src="./over.ts"></script>
+  </body>
+</html>
