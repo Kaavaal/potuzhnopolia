@@ -200,7 +200,7 @@ describe('seeded long games', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 1000; seed++) play(seed, BOTS, count);
     expect(count.get('gameFinished')).toBe(1000);
-    expect(count.get('auctionStarted')).toBeGreaterThan(0);
+    for (const happened of ['auctionWon', 'bidPassed']) expect(count.get(happened), happened).toBeGreaterThan(0);
   }, 30_000);
 
   // Without floors (slice 3) a game from 15 000 000 seldom ends in a bankruptcy, so poor tables force it.
