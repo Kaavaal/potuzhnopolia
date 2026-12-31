@@ -1,0 +1,101 @@
+/* The two layers of docs/design/design-system.md. Components use the roles, never the palette. */
+
+:root {
+  /* palette */
+  --c-ink: #14262d;
+  --c-ink-soft: #4a5f66;
+  --c-paper: #fffdf7;
+  --c-cream: #f7f1e3;
+  --c-white: #ffffff;
+  --c-land: #a9b985;
+  --c-red-dark: #a92b16;
+  --c-sun: #ffce2e;
+  --c-sun-light: #ffdc65;
+  --c-mist: #e8e6dc;
+  --c-mist-line: #dcd8cb;
+  --c-green: #0b6b3a;
+  --c-seat-0: #dc321a;
+  --c-seat-1: #1747d1;
+  --c-seat-2: #c4148a;
+  --c-seat-3: #14191e;
+  --c-group-0: #4f4238;
+  --c-group-1: #5fd3ee;
+  --c-group-2: #9d48d2;
+  --c-group-3: #eb9c4c;
+  --c-group-4: #821d04;
+  --c-group-5: #fbe338;
+  --c-group-6: #377c60;
+  --c-group-7: #1b2a82;
+  --c-transport: #c9dbe0;
+  --c-connection: #d3d8d4;
+
+  /* roles */
+  --color-page: var(--c-land);
+  --color-surface: var(--c-paper);
+  --color-text: var(--c-ink);
+  --color-text-muted: var(--c-ink-soft);
+  --color-border: var(--c-ink);
+  --color-action: var(--c-sun);
+  --color-action-hover: var(--c-sun-light);
+  --color-accent: var(--c-sun);
+  --color-disabled: var(--c-mist);
+  --color-divider: var(--c-mist-line);
+  --color-hover: var(--c-mist);
+  --color-gain: var(--c-green);
+  --color-loss: var(--c-red-dark);
+  --color-on-seat: var(--c-white);
+  --color-focus-ring: var(--c-white);
+
+  --font-display: "unbounded", system-ui, sans-serif;
+  --font-text: "golos-text", system-ui, sans-serif;
+  --font-label: "oswald", system-ui, sans-serif;
+
+  --radius-tile: 11px;
+  --radius-plate: 14px;
+  --radius-dialog: 20px;
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+/* --color-seat and --color-group are set on the element that names its seat or group. */
+[data-seat="0"] {
+  --color-seat: var(--c-seat-0);
+}
+[data-seat="1"] {
+  --color-seat: var(--c-seat-1);
+}
+[data-seat="2"] {
+  --color-seat: var(--c-seat-2);
+}
+[data-seat="3"] {
+  --color-seat: var(--c-seat-3);
+}
+[data-group="0"] {
+  --color-group: var(--c-group-0);
+}
+[data-group="1"] {
+  --color-group: var(--c-group-1);
+}
+[data-group="2"] {
+  --color-group: var(--c-group-2);
+}
+[data-group="3"] {
+  --color-group: var(--c-group-3);
+}
+[data-group="4"] {
+  --color-group: var(--c-group-4);
+}
+[data-group="5"] {
+  --color-group: var(--c-group-5);
+}
+[data-group="6"] {
+  --color-group: var(--c-group-6);
+}
+[data-group="7"] {
+  --color-group: var(--c-group-7);
+}
+[data-group="transport"] {
+  --color-group: var(--c-transport);
+}
+[data-group="connection"] {
+  --color-group: var(--c-connection);
+}
