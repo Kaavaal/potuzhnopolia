@@ -27,7 +27,7 @@ draft pull request with screenshots at 1440x900 and 390x844 when a screen change
 
 **Complete from slice 1:** all types, events and actions of rules.md (trade too), all messages of protocol.md, `openapi.yaml`, the
 tables of a room. Later slices add behaviour, not fields. What is not built yet is refused: `friends: true` with 400 `invalid`
-until slice 6 (so `POST .../seats` finds only started games), `proposeTrade` with `conflict` until slice 8 (`canOffer` is false).
+until slice 6 (so `POST .../seats` finds only started games).
 
 ## Slice 1. Playable table
 
