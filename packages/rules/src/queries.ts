@@ -1,4 +1,4 @@
-import { BOARD, GROUPS, JAIL_FINE } from './board.js';
+import { BOARD, GROUPS, JAIL_FINE, MAX_FLOORS } from './board.js';
 import { seatOf } from './evolve.js';
 import type { Action, GameState, SeatId, Space, Standing } from './types.js';
 
@@ -22,6 +22,21 @@ export const floorsAt = (state: GameState, space: number) => state.deeds[space]?
 export const holdsDistrict = (state: GameState, seat: SeatId, space: number): boolean =>
   spaceAt(space).type === 'street' && groupOf(space).every((other) => state.deeds[other]?.owner === seat);
 
+// The streets where the build rule of rules.md section 5 holds, ascending.
+export function buildable(state: GameState, seat: SeatId): number[] {
+  const { cash } = seatOf(state, seat);
+  return deedsOf(state, seat).filter((space) => {
+    const floors = floorsAt(state, space);
+    return (
+      holdsDistrict(state, seat, space) &&
+      floors < MAX_FLOORS &&
+      cash >= floorCostOf(space) &&
+      // evenly: no street of the district is behind this one
+      groupOf(space).every((other) => floorsAt(state, other) >= floors)
+    );
+  });
+}
+
 export const actor = (state: GameState): SeatId => state.trade?.to ?? state.auction?.seat ?? state.turn;
 
 export function legalActions(state: GameState, seat: SeatId): Action[] {
@@ -36,7 +51,8 @@ export function legalActions(state: GameState, seat: SeatId): Action[] {
     const bid: Action[] = seatOf(state, seat).cash >= nextBid(state) ? [{ type: 'bid' }] : [];
     return [...bid, { type: 'pass' }];
   }
-  return [];
+  const builds = buildable(state, seat).map((space): Action => ({ type: 'build', space }));
+  return [...builds, { type: 'endTurn' }];
 }
 
 // The only sum that can be bid now: half the list price first, then a step higher (rules.md section 7).
