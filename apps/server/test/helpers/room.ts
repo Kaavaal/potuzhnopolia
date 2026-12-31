@@ -1,7 +1,7 @@
 // A Room with a database in memory, fake sockets and a fake clock.
 import { DatabaseSync } from 'node:sqlite';
 import type { NewGame, ServerMessage } from '@game/protocol';
-import { actor, type GameState, RULES_VERSION, type SeatId } from '@game/rules';
+import { actor, type Die, type GameState, RULES_VERSION, type SeatId } from '@game/rules';
 import { type Chances, chances } from '../../src/room/chance.js';
 import { hashToken, incoming, newToken } from '../../src/room/incoming.js';
 import type { Attachment, Socket } from '../../src/room/ports.js';
@@ -47,6 +47,27 @@ export function peopleAt(seats: readonly SeatId[], tokens: readonly string[]): P
       return { seat, name: `Особа ${i}`, piece: pieces[i] ?? 'corn', tokenHash };
     }),
   );
+}
+
+// Seeded chance, but the next decision after `rig` rolls these dice.
+export function rigged(thrown: [Die, Die]) {
+  let dice: [Die, Die] | null = null;
+  const source: Chances = (version) => {
+    const seeded = chances('test')(version);
+    return {
+      random: seeded.random,
+      next() {
+        const next = seeded.next();
+        const rolled = dice ? { ...next, dice } : next;
+        dice = null;
+        return rolled;
+      },
+    };
+  };
+  const rig = () => {
+    dice = thrown;
+  };
+  return { source, rig };
 }
 
 // `rebuild`: every message meets a room that has just woken up and remembers nothing.

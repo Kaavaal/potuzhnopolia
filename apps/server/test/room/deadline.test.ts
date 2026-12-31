@@ -15,6 +15,10 @@ const game = (change: Partial<GameState> = {}): GameState => ({
   ...createGame({ mode: 'long', deal: null, seats: seatTable(people, () => 0) }),
   ...change,
 });
+const bankrupt = (...gone: SeatId[]) => {
+  const state = game();
+  return { ...state, seats: state.seats.map((seat) => ({ ...seat, bankrupt: gone.includes(seat.id) })) } as GameState;
+};
 const auction = (seat: SeatId) => ({
   phase: 'auction' as const,
   auction: { space: 1, price: 0, leader: null, seat, in: [0, 1, 2, 3] as SeatId[] },
@@ -44,10 +48,11 @@ describe('when there is a deadline', () => {
     expect(waits(game(), [...online], { away: [...away] })).toBe(seconds);
   });
 
-  it('a bankrupt person who watches is present', () => {
-    const state = game();
-    Object.assign(state.seats[2] as object, { bankrupt: true });
-    expect(waits(state, [0, 2])).toBe(45);
+  it('a bankrupt person who watches is not another one present', () => {
+    const state = bankrupt(2);
+    expect(waits(state, [0, 2])).toBeNull();
+    expect(waits(state, [2])).toBeNull();
+    expect(waits(state, [0, 2, 3])).toBe(45);
   });
 
   it('never for a bot, nor in a finished game', () => {
@@ -96,9 +101,15 @@ describe('how long', () => {
 
 describe('the stand-in', () => {
   it('plays for those who are away while another person is present', () => {
-    expect(standIns({ online: new Set([2]), away: [0, 3] })).toEqual([0, 3]);
-    expect(standIns({ online: new Set([0, 2]), away: [0] })).toEqual([0]);
-    expect(standIns({ online: new Set([0]), away: [0] })).toEqual([]);
-    expect(standIns({ online: new Set(), away: [0] })).toEqual([]);
+    expect(standIns(game(), { online: new Set([2]), away: [0, 3] })).toEqual([0, 3]);
+    expect(standIns(game(), { online: new Set([0, 2]), away: [0] })).toEqual([0]);
+    expect(standIns(game(), { online: new Set([0]), away: [0] })).toEqual([]);
+    expect(standIns(game(), { online: new Set(), away: [0] })).toEqual([]);
+  });
+
+  it('plays for nobody while only bankrupt people watch', () => {
+    expect(standIns(bankrupt(2), { online: new Set([0, 2]), away: [0] })).toEqual([]);
+    expect(standIns(bankrupt(2), { online: new Set([2]), away: [0, 3] })).toEqual([]);
+    expect(standIns(bankrupt(2), { online: new Set([2, 3]), away: [0] })).toEqual([0]);
   });
 });

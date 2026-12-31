@@ -212,7 +212,7 @@ export class Room {
     step: Step = { state: game.state, events: [] },
     chance: ChanceSource = this.ports.chances(game.version),
   ): Playing {
-    const rest = runBots(step.state, chance.next, standIns({ online, away }));
+    const rest = runBots(step.state, chance.next, standIns(step.state, { online, away }));
     const { state } = rest;
     const events = [...step.events, ...rest.events];
     const now = this.ports.clock.now();

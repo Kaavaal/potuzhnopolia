@@ -15,7 +15,7 @@ One word per thing, the same in code, API, events and documents. The UI word is 
 | **Room** | The place on the server where one game lives: its state, its store, its sockets, its alarm. One room, one game, one link. | The game itself. | кімната |
 | **Gathering** | The time before the start of a game with friends: people take seats, the host starts. No game state exists yet. | A phase of the game. | збираємося |
 | **Host** | The person who created the game. They alone can start it, nothing else. | | господар столу |
-| **Present**, **away** | A person is present while their browser is connected and they answer in time; away after a missed deadline. | Bankrupt. | грає бот |
+| **Present**, **away** | A person still in the game is present while their browser is connected and they answer in time; away after a missed deadline. | Bankrupt. | грає бот |
 | **Stand-in** | The bot rule (`steady`) that decides for a person who is away. The seat stays `human`. | A bot: it holds its own seat. | бот грає за … |
 | **Deadline** | The moment the room stops waiting for a person. It exists only while another person is present. | A rule of the game: the engine has no clock. | час на хід |
 | **Actor** | The seat that must decide now. Usually the seat in turn; in an auction the seat that is asked; in a trade the seat that got the offer. | The seat in turn. | |

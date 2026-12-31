@@ -180,7 +180,8 @@ that closes each one is in tasks.md. Numbers are never reused.
   it runs out the stand-in decides, the seat is away and is played at once from then on; `hello` or `back` gives it back from the
   next decision.
 - AC-53 `[room]` In a game of one person there is never a deadline. When nobody else is present the deadline is dropped and
-  nothing is played, however long it takes.
+  nothing is played, however long it takes. A bankrupt person who watches does not count: the game waits for the last person still
+  in it as a game of one does.
 - AC-54 `[ui]` Two browsers play one short game to the result: each sees its own «ви», the other's name, the countdown of the one
   who must decide. One of them goes offline for a minute in the middle and comes back into the same game.
 
