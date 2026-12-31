@@ -469,7 +469,8 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 - `/health` asks a room's database; `/metrics` reads the shared counter (slice 11)
 - Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
 - configuration: `CHANCE_SEED` for tests and demos, `SHORT_GAME_GIFT` (rules.md section 8). There are no secrets
-- the spare: `pnpm start:node` behind any proxy with TLS, `PORT` and `DATA_DIR`
+- the spare: `pnpm start:node` behind any proxy with TLS, `PORT` and `DATA_DIR`. It reads the built page from the disk on every
+  request and sends it uncompressed with `no-cache`: compression and a long cache are the proxy's part
 
 ## 16. Tests
 
