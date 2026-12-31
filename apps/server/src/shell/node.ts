@@ -162,19 +162,21 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
 }
 
 // The built page, with index.html for every address of the game.
-const files = existsSync(page) ? sirv(page, { single: true }) : null;
+const files = sirv(page, { single: true, dev: true, etag: true });
 const address = (request: IncomingMessage) => new URL(request.url ?? '/', 'http://localhost');
 
 const server = createServer((request, response) => {
   const bad = (error: unknown) => {
     console.error(error);
-    response.writeHead(400).end();
+    if (response.headersSent) response.destroy();
+    else response.writeHead(400).end();
   };
+  response.on('pipe', (file) => file.on('error', bad));
+  delete request.headers.range;
   try {
     const url = address(request);
     if (/^\/(api\/|health$|metrics$)/.test(url.pathname)) answer(request, response, url).catch(bad);
-    else if (files) files(request, response);
-    else response.writeHead(404).end();
+    else files(request, response);
   } catch (error) {
     bad(error);
   }
