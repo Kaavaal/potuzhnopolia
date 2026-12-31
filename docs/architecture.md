@@ -135,7 +135,7 @@ apps/web/                       @game/web
 
 openapi.yaml, redocly.yaml      the HTTP contract and its lint rules
 docs/                           these documents
-monitoring/                     Prometheus and Grafana files (slice 11)
+monitoring/                     compose.yaml with Prometheus and Grafana, the dashboard of the adoption metric
 ```
 
 `Room` has no layers inside: a class of a few hundred lines over a store and the engine. The seam that earns its place is `ports.ts`,
