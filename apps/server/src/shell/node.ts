@@ -25,6 +25,7 @@ interface Table {
   sockets: Map<Socket, WebSocket>;
   alarm: Alarm;
 }
+// shortcut: a game nobody connected to stays open until the process stops; close idle ones if the spare gets traffic.
 const tables = new Map<string, Table>();
 
 function timer(ring: () => void): Alarm {
