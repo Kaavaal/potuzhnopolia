@@ -1,3 +1,4 @@
+export { apply, createGame } from './apply.js';
 export {
   BOARD,
   BOT_OFFER_EVERY,
@@ -14,5 +15,7 @@ export {
   TRADE_MARGIN,
   TRADE_STEP,
 } from './board.js';
+export { evolve } from './evolve.js';
+export { actor, canOffer, legalActions, netWorth, rentFor, standings } from './queries.js';
 export type * from './types.js';
 export { IllegalAction } from './types.js';

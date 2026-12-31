@@ -1,0 +1,50 @@
+// rules.md section 10, without floors (slice 3).
+import { describe, expect, it } from 'vitest';
+import { rentFor, type SeatId } from '../src/index.js';
+import { game, roll } from './table.js';
+
+const owns = (...spaces: number[]) => game({ owns: Object.fromEntries(spaces.map((space) => [space, 1 as SeatId])) });
+
+describe('rent', () => {
+  it('of a street is its base rent', () => {
+    expect(rentFor(owns(16), 16, 7)).toBe(150_000);
+    expect(rentFor(owns(16, 18), 16, 7)).toBe(150_000);
+    expect(rentFor(owns(39), 39, 7)).toBe(380_000);
+  });
+
+  it('is doubled by the whole district', () => {
+    expect(rentFor(owns(16, 18, 19), 16, 7)).toBe(300_000);
+    expect(rentFor(owns(16, 18, 19), 19, 7)).toBe(340_000);
+    expect(rentFor(owns(1, 3), 1, 7)).toBe(40_000);
+  });
+
+  it('is not doubled by a district of two owners', () => {
+    expect(rentFor(game({ owns: { 1: 1, 3: 2 } }), 1, 7)).toBe(20_000);
+  });
+
+  it.each([
+    [[5], 250_000],
+    [[5, 15], 500_000],
+    [[5, 15, 25], 1_000_000],
+    [[5, 15, 25, 35], 2_000_000],
+  ])('of transport counts the places %j', (spaces, rent) => {
+    expect(rentFor(owns(...spaces), 5, 7)).toBe(rent);
+  });
+
+  it('of connection is the dice sum times 40 or 100 thousand', () => {
+    expect(rentFor(owns(12), 12, 7)).toBe(280_000);
+    expect(rentFor(owns(12, 28), 28, 7)).toBe(700_000);
+  });
+
+  it('of a place of the bank is nothing', () => {
+    expect(rentFor(game(), 16, 7)).toBe(0);
+    expect(rentFor(game(), 0, 7)).toBe(0);
+  });
+
+  it('goes to the owner, also from the pound', () => {
+    const state = game({ seats: { 1: { inJail: true, position: 10 } }, owns: { 12: 1 } });
+    const { state: after, events } = roll(state, 6, 6);
+    expect(events).toContainEqual({ type: 'rentPaid', seat: 0, to: 1, space: 12, amount: 480_000 });
+    expect(after.seats.map((seat) => seat.cash)).toEqual([14_520_000, 15_480_000, 15_000_000, 15_000_000]);
+  });
+});

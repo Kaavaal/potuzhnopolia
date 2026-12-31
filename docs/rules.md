@@ -480,7 +480,8 @@ its line.
 | transport | 250 000, 500 000, 1 000 000, 2 000 000 for 1, 2, 3, 4 places of the owner |
 | connection | dice sum x 40 000 with one place, x 100 000 with both |
 
-A connection place is reached only by a roll, so the dice sum is the roll of this turn.
+A connection place is reached only by a roll, so the dice sum is the roll of this turn. `rentFor` is 0 while
+the bank holds the space.
 
 ## 11. Bots
 
