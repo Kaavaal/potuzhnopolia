@@ -1,7 +1,7 @@
 // The 8 cards, each with the numbers of its row in rules.md section 9 (PRD AC-08).
 import { describe, expect, it } from 'vitest';
-import { type CardId, type GameState, legalActions, type SeatId } from '../src/index.js';
-import { game, roll } from './table.js';
+import { actor, apply, type CardId, type GameState, legalActions, type SeatId } from '../src/index.js';
+import { chance, game, roll } from './table.js';
 
 // Seat 0 stands two spaces before a card space and throws 1+1.
 const draw = (card: CardId, space = 7, cash = 15_000_000, owns: Record<number, SeatId> = {}) =>
@@ -142,5 +142,41 @@ describe('a card that moves', () => {
     const step = draw('to-pound', 36);
     expect(after(step)).toEqual([{ type: 'sentToJail', seat: 0 }]);
     expect(step.state.seats[0]).toMatchObject({ position: 10, inJail: true, cash: 15_000_000 });
+  });
+});
+
+describe('a card that moves to a place too dear', () => {
+  // Seat 0 is sent from space 2 to «Укрпошта», 2 000 000, with 1 500 000 and no salary on the way.
+  const dealt = () => draw('to-post', 2, 1_500_000);
+  const then = (...types: ('bid' | 'pass')[]) =>
+    types.reduce(
+      (step, type) => {
+        const next = apply(step.state, actor(step.state), { type }, chance(1, 1));
+        return { state: next.state, events: [...step.events, ...next.events] };
+      },
+      { state: dealt().state, events: dealt().events },
+    );
+
+  it('starts an auction in the turn of the seat that drew the card', () => {
+    const { state, events } = dealt();
+    expect(events.slice(3)).toEqual([
+      { type: 'moved', seat: 0, from: 2, to: 5 },
+      { type: 'cannotAfford', seat: 0, space: 5, price: 2_000_000 },
+      { type: 'auctionStarted', space: 5, in: [1, 2, 3, 0] },
+      { type: 'bidAsked', seat: 1 },
+    ]);
+    expect(state).toMatchObject({ phase: 'auction', turn: 0 });
+  });
+
+  it.each([
+    ['the seat that drew it', ['bid', 'pass', 'pass', 'bid', 'pass'], 0, 1_200_000],
+    ['another seat', ['pass', 'bid', 'pass', 'pass'], 2, 1_000_000],
+  ] as const)('goes on from the seat in turn when %s wins', (_name, types, winner, amount) => {
+    const { state, events } = then(...types);
+    expect(events.slice(-2)).toEqual([
+      { type: 'auctionWon', seat: winner, space: 5, amount },
+      { type: 'turnStarted', seat: 1, round: 1 },
+    ]);
+    expect(state).toMatchObject({ phase: 'roll', turn: 1, auction: null });
   });
 });

@@ -271,8 +271,11 @@ function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?:
     const step = apply(state, seat, action, next);
     must(step.events.length > 0, 'an action emits', { seed, action });
     state = followed(state, step);
+    const emitted = new Set(step.events.map((event) => event.type));
+    if (emitted.has('cardDrawn') && emitted.has('auctionStarted')) add(count, 'cardAuction');
     for (const event of step.events) {
       add(count, event.type);
+      if (event.type === 'bidPlaced' && state.seats[event.seat]?.inJail) add(count, 'bidFromPound');
       if (event.type === 'cardDrawn') add(count, event.card);
     }
   }
@@ -287,7 +290,8 @@ describe('seeded long games', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 1000; seed++) play(seed, BOTS, count);
     expect(count.get('gameFinished')).toBe(1000);
-    for (const happened of ['auctionWon', 'bidPassed']) expect(count.get(happened), happened).toBeGreaterThan(0);
+    for (const happened of ['auctionWon', 'bidPassed', 'bidFromPound'])
+      expect(count.get(happened), happened).toBeGreaterThan(0);
     for (const happened of [...CARD_IDS, 'sentToJail', 'finePaid', 'jailWaited']) {
       expect(count.get(happened), happened).toBeGreaterThan(0);
     }
@@ -297,7 +301,14 @@ describe('seeded long games', () => {
   it('from 500 000 a seat keep the invariants through sales, bankruptcies and both endings', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 300; seed++) play(seed, BOTS, count, 500_000);
-    for (const happened of ['deedSold', 'wentBankrupt', 'last_standing', 'round_limit', 'auctionUnsold']) {
+    for (const happened of [
+      'deedSold',
+      'wentBankrupt',
+      'last_standing',
+      'round_limit',
+      'auctionUnsold',
+      'cardAuction',
+    ]) {
       expect(count.get(happened), happened).toBeGreaterThan(0);
     }
   });

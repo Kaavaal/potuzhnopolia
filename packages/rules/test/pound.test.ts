@@ -4,6 +4,7 @@ import {
   actor,
   apply,
   botAction,
+  type Die,
   type GameState,
   IllegalAction,
   legalActions,
@@ -114,5 +115,41 @@ describe('a bot in the pound', () => {
       { type: 'rolled', seat: 0, dice: [1, 2] },
     ]);
     expect(actor(after)).toBe(1);
+  });
+});
+
+describe('the pound and the auction', () => {
+  const act = (state: GameState, type: 'roll' | 'payFine' | 'wait' | 'bid' | 'pass', a: Die = 1, b: Die = 2) =>
+    apply(state, actor(state), { type }, chance(a, b));
+  const run = (state: GameState, ...types: ('bid' | 'pass' | 'wait')[]) =>
+    types.reduce((now, type) => act(now, type).state, state);
+
+  it('has a seat in the pound bid, win and stay where it is', () => {
+    // seat 0 cannot afford «Аврора», seat 2 in the pound outbids nobody and takes it
+    const poor = game({ seats: { 0: { cash: 500_000 }, 2: { inJail: true, position: 10 } } });
+    const asked = run(act(poor, 'roll').state, 'pass');
+    expect(actor(asked)).toBe(2);
+    expect(legalActions(asked, 2)).toEqual([{ type: 'bid' }, { type: 'pass' }]);
+    expect(botAction(asked, chance(1, 1))).toEqual({ type: 'bid' });
+    const after = run(asked, 'bid', 'pass', 'pass');
+    expect(after.deeds[3]).toEqual({ owner: 2, floors: 0 });
+    expect(after.seats[2]).toMatchObject({ inJail: true, position: 10, cash: 14_600_000 });
+    expect(after).toMatchObject({ turn: 1, phase: 'roll' });
+  });
+
+  it('happen in one round', () => {
+    // seat 0 pays the fine, throws to «Фора» and declines; seat 1, in the pound, wins it and then waits
+    const start = game({ seats: { 0: { inJail: true, position: 10 }, 1: { inJail: true, position: 10 } } });
+    const paid = act(start, 'payFine').state;
+    expect(paid).toMatchObject({ turn: 0, phase: 'roll' });
+    const offered = act(paid, 'roll', 3, 3).state;
+    const declined = apply(offered, 0, { type: 'decline' }, chance(1, 1)).state;
+    const won = run(declined, 'bid', 'pass', 'pass', 'pass');
+    expect(won.deeds[16]).toEqual({ owner: 1, floors: 0 });
+    expect(won).toMatchObject({ turn: 1, round: 1, phase: 'roll' });
+    expect(won.seats[1]?.inJail).toBe(true);
+    const freed = run(won, 'wait');
+    expect(freed).toMatchObject({ turn: 2, round: 1 });
+    expect(freed.seats.map((seat) => seat.inJail)).toEqual([false, false, false, false]);
   });
 });
