@@ -1,0 +1,62 @@
+<!-- After a forced sale, or after the person's own bankruptcy: it waits for a press (design-spec.md section 10). -->
+<script lang="ts">
+import type { GameState } from '@game/rules';
+import type { GameView, Sale } from '../game/view.js';
+import { money } from '../i18n/money.js';
+import { uk } from '../i18n/uk.js';
+import { placeName } from './places.js';
+import { settling } from './press.js';
+import Window from './Window.svelte';
+
+let { view, shown, sale }: { view: GameView; shown: GameState; sale: Sale } = $props();
+
+const others = $derived(
+  shown.status === 'active' &&
+    shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt && seat.id !== view.yourSeat),
+);
+</script>
+
+<Window labelledby="sale-title">
+  <div class="sale">
+    <h2 id="sale-title">
+      {sale.bankrupt === null ? uk.sale.title : uk.sale.bankruptTitle(sale.bankrupt)}
+    </h2>
+    <p>{sale.bankrupt === null ? uk.sale.missing(money(sale.missing)) : uk.sale.notEnough}</p>
+    {#if sale.rows.length}
+      <ul>
+        {#each sale.rows as row}
+          <li><span>{placeName(row.space)}</span><b>+{money(row.amount)}</b></li>
+        {/each}
+      </ul>
+    {/if}
+    {#if sale.bankrupt === null}<p>{uk.sale.paid(money(sale.paid), money(sale.left))}</p>{/if}
+    <button class="primary" type="button" data-focus onclick={() => view.closeSale()} {@attach settling()}>
+      {sale.bankrupt === null ? uk.sale.ok : others ? uk.sale.watch : uk.sale.toResult}
+    </button>
+  </div>
+</Window>
+
+<style>
+  .sale {
+    display: grid;
+    gap: 12px;
+    padding: 20px 20px 22px;
+    font-size: 16px;
+  }
+  h2 {
+    font:
+      700 21px/1.2 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--color-divider);
+  }
+  b {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

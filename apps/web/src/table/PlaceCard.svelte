@@ -1,0 +1,620 @@
+<!-- One card for reading a space and for buying it (design-spec.md section 3). While it asks, Tab stays in it and Esc
+     does not refuse. -->
+<script lang="ts">
+import { type GameState, SALARY } from '@game/rules';
+import type { GameView } from '../game/view.js';
+import { bare, money } from '../i18n/money.js';
+import { uk } from '../i18n/uk.js';
+import { PLACE_TEXT } from '../talk/places.js';
+import { cardFacts } from './card.js';
+import { placeName } from './places.js';
+import { settling } from './press.js';
+import Token from './Token.svelte';
+
+let {
+  view,
+  shown,
+  space,
+  buying = false,
+  sold = false,
+  onbuy,
+  onclose,
+}: {
+  view: GameView;
+  shown: GameState;
+  space: number;
+  buying?: boolean;
+  sold?: boolean;
+  onbuy?: () => void;
+  onclose?: () => void;
+} = $props();
+
+const facts = $derived(cardFacts(shown, space, buying ? view.yourSeat : null));
+const { type, id, price, fee, floorCost } = $derived(facts.space);
+const owner = $derived(facts.owner === null ? undefined : shown.seats[facts.owner]);
+const name = $derived(placeName(space));
+const dice = $derived(type === 'connection');
+// A connection place: what one point of the dice costs.
+const rent = $derived(dice ? money(facts.rent).replace('₴', '×') : money(facts.rent, true));
+
+const about = $derived.by(() => {
+  const words = uk.card.about;
+  if (type === 'start') return words.start(money(SALARY, true));
+  if (type === 'tax') return words.tax(money(fee ?? 0, true));
+  return type === 'cashback' || type === 'notice' || type === 'jail' || type === 'rest' || type === 'gojail'
+    ? words[type]
+    : undefined;
+});
+
+const whose = $derived.by(() => {
+  const { group, held } = facts;
+  if (!group) return '';
+  if (!buying)
+    return owner ? (owner.id === view.yourSeat ? uk.card.yours(held, group.size) : owner.name) : uk.card.free;
+  if (held === 1) return uk.card.firstOfGroup;
+  const have = uk.card.haveOfGroup(held - 1, group.size);
+  return held === group.size ? `${have}, ${uk.card.lastOfGroup}` : have;
+});
+
+const holders = $derived(
+  [
+    ...facts.holders.map(({ seat, count }) => `${shown.seats[seat]?.name} ${count}`),
+    ...(facts.free ? [uk.card.freeCount(facts.free)] : []),
+  ].join(', '),
+);
+
+const stepsTitle = $derived(
+  type === 'street' ? uk.card.rentByFloors : dice ? uk.card.rentByDice : uk.card.rentByPlaces,
+);
+
+// One long word, as «Укрзалізниця», gets smaller instead of being cut.
+const fit = (_name: string) => (title: HTMLElement) => {
+  title.style.fontSize = '';
+  const over = title.clientWidth / title.scrollWidth;
+  if (over < 1) title.style.fontSize = `${Math.floor(Number.parseFloat(getComputedStyle(title).fontSize) * over)}px`;
+};
+
+let card = $state<HTMLElement>();
+
+function key(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !buying && !event.defaultPrevented) return onclose?.();
+  if (event.key !== 'Tab' || !buying || document.querySelector('dialog[open]')) return;
+  const buttons = [...(card?.querySelectorAll<HTMLButtonElement>('.act button:enabled') ?? [])];
+  if (buttons.length === 0) return;
+  event.preventDefault();
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  buttons[(at + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
+}
+</script>
+
+<svelte:window onkeydown={key} />
+
+{#snippet tower(floors: number)}
+  <svg viewBox="0 0 34 46" aria-hidden="true">
+    {#each { length: floors } as _, k}
+      <path class="wall" d="M6 {37 - k * 7}h22v7.5H6z" />
+      <path class="panes" d="M10 {39.2 - k * 7}h3.5v3.5H10zM15.25 {39.2 - k * 7}h3.5v3.5h-3.5zM20.5 {39.2 - k * 7}H24v3.5h-3.5z" />
+    {/each}
+    <path class={['roof', { gold: floors === 5 }]} d="M3.5 {44 - floors * 7}h27l-4-6h-19z" />
+    <path class="wall" d="M1 45h32" />
+  </svg>
+{/snippet}
+
+<section
+  bind:this={card}
+  class={['card', 'plate', { place: price, deal: buying }]}
+  role={buying ? 'dialog' : 'region'}
+  aria-labelledby="card-title"
+  data-group={facts.group?.key}
+>
+  <div class="show">
+    <span class="pic" style:background-position="{((space % 8) / 7) * 100}% {(Math.floor(space / 8) / 4) * 100}%"></span>
+  </div>
+  <div class="cap">
+    {#if facts.group}
+      <p class="meta">
+        <span class="district"><i></i>{uk.groups[facts.group.id]}</span>
+        <span class="whose">
+          {#if !buying && owner}<span class="sign"><Token seat={owner.id} piece={owner.piece} /></span>{/if}{whose}
+        </span>
+      </p>
+    {/if}
+    <h2 id="card-title" {@attach fit(name)}>{name}</h2>
+    {#if about}<p class="about">{about}</p>{/if}
+    <p class="about line">{PLACE_TEXT[id as keyof typeof PLACE_TEXT]}</p>
+    {#if facts.group}<p class="about line">{uk.card.inGroup}: {holders}</p>{/if}
+  </div>
+  {#if price}
+    <dl class="big">
+      <div>
+        <dt>{uk.card.price}</dt>
+        <dd>{money(price, true)}</dd>
+      </div>
+      <div>
+        <dt>{buying ? uk.card.rentAfter : owner ? uk.card.rentNow : uk.card.rent}</dt>
+        <dd>{rent}{#if dice}&nbsp;<small>{uk.card.dice}</small>{/if}</dd>
+      </div>
+    </dl>
+    <div class="rise">
+      <h3>{stepsTitle}, ₴</h3>
+      <dl class="steps">
+        {#each facts.steps as step}
+          <div class={{ on: step.now }}>
+            {#if type === 'street'}
+              <dt aria-label={uk.card.floors(step.count)}>{@render tower(step.count)}{step.count}</dt>
+            {:else}
+              <dt>{dice ? (step.count === 1 ? uk.card.onePlace : uk.card.bothPlaces) : uk.places(step.count)}</dt>
+            {/if}
+            <dd>{bare(step.rent)}</dd>
+          </div>
+        {/each}
+      </dl>
+    </div>
+    {#if floorCost}<p class="foot one">{uk.card.floorPrice(money(floorCost, true))}</p>{/if}
+  {/if}
+  {#if buying}
+    <p class="foot">{uk.card.cashLeft(money(facts.cashLeft ?? 0, true))}</p>
+    <div class="act" {@attach settling()}>
+      <button
+        class="primary"
+        type="button"
+        disabled={!view.ready || sold}
+        onclick={() => {
+          onbuy?.();
+          view.act({ type: 'buy' });
+        }}
+        {@attach (button: HTMLElement) => {
+          if (!document.querySelector('dialog[open]')) button.focus({ preventScroll: true });
+        }}
+      >
+        {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}</small>
+      </button>
+      <button class="quiet" type="button" disabled={!view.ready || sold} onclick={() => view.act({ type: 'decline' })}>
+        {uk.card.decline}
+      </button>
+    </div>
+  {:else}
+    <button class="close" type="button" aria-label={uk.card.close} onclick={onclose}>✕</button>
+  {/if}
+  {#if sold}
+    <span class="stamp" data-seat={view.yourSeat}>{uk.card.sold}</span>
+  {/if}
+</section>
+
+<style>
+  .card {
+    position: relative;
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    overflow: hidden auto;
+    border-radius: 16px;
+    box-shadow: 0 5px 0 var(--color-border);
+    animation: pop 0.3s var(--ease);
+  }
+  /* a place: its name on the left, its picture on the right, then two sums, the rent by floors and the buttons; other
+     spaces have the picture on top */
+  .card.place {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48%;
+    grid-auto-rows: max-content;
+  }
+  .card.place > * {
+    grid-column: 1 / 3;
+  }
+  .show {
+    position: relative;
+    aspect-ratio: 1.75;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--color-group, var(--color-tile)) 28%, var(--color-surface));
+  }
+  .pic {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    height: 100%;
+    aspect-ratio: 4 / 3;
+    background: url(/img/spaces.webp) 0 0 / 800% 500%;
+  }
+  .card.place .show {
+    grid-area: 1 / 2;
+    aspect-ratio: auto;
+    border-radius: 0 0 0 14px;
+  }
+  .cap {
+    padding: 14px 20px 0;
+  }
+  .card.place .cap {
+    grid-area: 1 / 1;
+    align-content: center;
+    min-height: var(--head, 146px);
+    padding: 14px 12px 12px 20px;
+  }
+  .card:not(.place) .cap {
+    padding-bottom: 20px;
+  }
+  h2 {
+    overflow: hidden;
+    font:
+      800 25px/1.12 var(--font-display);
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+  }
+  .about {
+    margin-top: 5px;
+    color: var(--color-text-muted);
+    font-size: 15px;
+  }
+  /* a purchase is lower: the names of the rows above and below it stay in sight */
+  .deal .line,
+  .deal .one {
+    display: none;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 5px;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .district {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .district i {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--color-group);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border) 40%, transparent);
+  }
+  .whose {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .sign {
+    display: inline-flex;
+    --tok: 18px;
+  }
+  .big {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 20px;
+    padding: 11px 20px;
+  }
+  dt {
+    color: var(--color-text-muted);
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .big dd {
+    margin-top: 2px;
+    font:
+      700 28px/1.15 var(--font-text);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  .big small {
+    color: var(--color-text-muted);
+    font:
+      500 15px/1 var(--font-text);
+    letter-spacing: 0;
+  }
+  .rise {
+    margin: 0 14px;
+    padding: 10px 6px 8px;
+    border-radius: var(--radius-plate);
+    background: color-mix(in srgb, var(--color-tile) 70%, var(--color-surface));
+  }
+  .card:not(.deal) .rise:last-of-type:not(:has(~ .foot)) {
+    margin-bottom: 14px;
+  }
+  h3 {
+    padding: 0 8px;
+    font:
+      600 15px/1.2 var(--font-text);
+  }
+  .steps {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    margin-top: 6px;
+  }
+  .steps div {
+    display: grid;
+    justify-items: center;
+    align-content: end;
+    padding: 5px 0 4px;
+    border-radius: 9px;
+    text-align: center;
+  }
+  .steps dt {
+    display: grid;
+    justify-items: center;
+  }
+  .steps svg {
+    width: 31px;
+    height: 42px;
+    margin-bottom: 2px;
+    stroke: var(--color-border);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .wall {
+    fill: var(--color-surface);
+  }
+  .panes {
+    fill: var(--color-group);
+    stroke: none;
+  }
+  .roof {
+    fill: var(--color-group);
+  }
+  .roof.gold {
+    fill: var(--color-accent);
+  }
+  .steps dd {
+    margin-top: 1px;
+    font:
+      600 17px/1.2 var(--font-label);
+    white-space: nowrap;
+  }
+  .steps .on {
+    background: var(--color-accent);
+  }
+  .steps .on dt {
+    color: var(--color-text);
+  }
+  .foot {
+    padding: 10px 20px 15px;
+    color: var(--color-text-muted);
+    font-size: 15px;
+  }
+  .deal .foot {
+    padding-bottom: 0;
+  }
+  .act {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 10px;
+    padding: 14px 14px 16px;
+  }
+  .act .primary {
+    min-height: 56px;
+  }
+  .act small {
+    display: block;
+    margin-top: 2px;
+    font:
+      600 16px/1.2 var(--font-text);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .close {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    isolation: isolate;
+    border-radius: 50%;
+    font-size: 17px;
+    line-height: 1;
+  }
+  .close::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px;
+    border: 2px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+  }
+  .close:hover::before {
+    background: var(--color-accent);
+  }
+  .stamp {
+    position: absolute;
+    right: 12px;
+    top: 18px;
+    padding: 8px 12px;
+    border: 4px solid var(--color-seat);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-seat);
+    font:
+      800 16px/1 var(--font-display);
+    transform: rotate(-9deg);
+    animation: stamp 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+  }
+  @keyframes stamp {
+    from {
+      transform: rotate(4deg) scale(3);
+      opacity: 0;
+    }
+  }
+
+  @media (min-width: 761px) and (max-height: 800px) and (min-aspect-ratio: 115/100) {
+    .card {
+      --head: 104px;
+    }
+    .big {
+      padding-block: 7px;
+    }
+    .rise {
+      padding-block: 6px 3px;
+    }
+    .steps {
+      margin-top: 3px;
+    }
+    .steps svg {
+      width: 25px;
+      height: 34px;
+      margin-bottom: 0;
+    }
+    .steps div {
+      padding-block: 2px;
+    }
+    .deal .foot {
+      padding-top: 6px;
+    }
+    .act {
+      padding-block: 10px 12px;
+    }
+    .act .primary {
+      min-height: 50px;
+    }
+  }
+  @media (min-width: 761px) and (max-aspect-ratio: 115/100) {
+    .card {
+      --head: 130px;
+    }
+    .big {
+      padding-block: 9px;
+    }
+    .rise {
+      padding-block: 8px 5px;
+    }
+    .steps svg {
+      width: 28px;
+      height: 38px;
+      margin-bottom: 0;
+    }
+    .deal .foot {
+      padding-top: 7px;
+    }
+    .act {
+      padding-block: 9px 14px;
+    }
+  }
+  @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
+    .card {
+      max-height: calc(100dvh - 96px);
+    }
+    .card.place .cap {
+      min-height: 112px;
+      padding: 12px 8px 8px 16px;
+    }
+    h2 {
+      font-size: 22px;
+    }
+    .big {
+      gap: 0 12px;
+      padding: 9px 16px 8px;
+    }
+    .big dd {
+      font-size: 27px;
+    }
+    .rise {
+      margin-inline: 8px;
+      padding: 8px 2px 5px;
+    }
+    .steps {
+      margin-top: 4px;
+    }
+    .steps svg {
+      width: 28px;
+      height: 38px;
+      margin-bottom: 1px;
+    }
+    .steps dd {
+      font-size: 16px;
+    }
+    .foot {
+      padding: 8px 16px 11px;
+    }
+    .deal .act {
+      position: sticky;
+      bottom: 0;
+      padding: 8px 10px 12px;
+      background: var(--color-surface);
+    }
+  }
+  /* a low window: more of the table over the card */
+  @media (max-width: 599.98px) and (max-height: 760px),
+    (max-width: 760px) and (min-height: 500.02px) and (max-height: 760px) {
+    .steps svg {
+      display: none;
+    }
+    .deal .cap {
+      min-height: 88px;
+    }
+    .deal .big {
+      padding-block: 5px 6px;
+    }
+    .deal .foot {
+      padding-top: 6px;
+    }
+  }
+  @media (max-width: 380px) {
+    .big {
+      padding-inline: 12px;
+    }
+    .big dd {
+      font-size: 24px;
+    }
+    .big small {
+      font-size: 12px;
+    }
+  }
+  /* a phone on its side */
+  @media (min-width: 600px) and (max-height: 500px) {
+    .card {
+      max-height: calc(100dvh - 20px);
+    }
+    .card.place .cap {
+      min-height: 84px;
+      padding: 8px 8px 6px 14px;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    .about {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .big {
+      gap: 0 10px;
+      padding: 5px 14px;
+    }
+    .big dd {
+      font-size: 23px;
+    }
+    .rise {
+      margin-inline: 8px;
+      padding: 6px 2px 4px;
+    }
+    .steps {
+      margin-top: 2px;
+    }
+    .steps svg {
+      display: none;
+    }
+    .steps div {
+      padding-block: 2px;
+    }
+    .steps dd {
+      font-size: 15px;
+    }
+    .foot {
+      padding: 5px 14px 8px;
+      font-size: 14px;
+    }
+    .deal .act {
+      position: sticky;
+      bottom: 0;
+      padding: 6px 10px 10px;
+      background: var(--color-surface);
+    }
+  }
+</style>

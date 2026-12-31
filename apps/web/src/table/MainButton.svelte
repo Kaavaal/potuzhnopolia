@@ -1,0 +1,113 @@
+<!-- The one yellow button: what mainButton() says, pressed. -->
+<script lang="ts">
+import type { Main } from './mainButton.js';
+import { settling } from './press.js';
+
+let { main, onpress }: { main: Main; onpress: () => void } = $props();
+</script>
+
+<button
+  class="roll {main.kind}"
+  type="button"
+  disabled={main.off}
+  onclick={onpress}
+  {@attach settling(main.label + main.off)}
+>
+  {#if main.kind === 'move' && main.action?.type !== 'payFine' && main.action?.type !== 'endTurn'}
+    <svg class="dice" viewBox="0 0 42 42" aria-hidden="true">
+      <g class="die">
+        <rect x="3" y="9" width="24" height="24" rx="6" transform="rotate(-12 15 21)" />
+        <rect x="21" y="16" width="18" height="18" rx="5" transform="rotate(14 30 25)" />
+      </g>
+      <circle cx="10" cy="17" r="2.6" />
+      <circle cx="20" cy="25" r="2.6" />
+      <circle cx="15" cy="21" r="2.6" />
+      <circle cx="30" cy="25" r="2.6" />
+    </svg>
+  {/if}
+  <span>{main.label}</span>
+</button>
+
+<style>
+  .roll {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 58px;
+    margin-bottom: 4px;
+    padding: 0 10px;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-plate);
+    background: var(--color-action);
+    box-shadow: 0 4px 0 var(--color-border);
+    font:
+      700 17px/1.15 var(--font-display);
+    letter-spacing: -0.03em;
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s,
+      background 0.2s;
+  }
+  .roll:hover:not(:disabled) {
+    background: var(--color-action-hover);
+  }
+  .roll:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: none;
+  }
+  .roll:disabled {
+    background: var(--color-disabled);
+    border-color: var(--color-text-muted);
+    color: var(--color-text-muted);
+    box-shadow: none;
+  }
+  .dice {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    fill: currentColor;
+  }
+  .die {
+    fill: var(--color-surface);
+    stroke: var(--color-border);
+    stroke-width: 2;
+  }
+  .skip:not(:disabled) {
+    background: var(--color-text);
+    color: var(--color-surface);
+  }
+  .skip:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-text) 85%, var(--color-surface));
+  }
+  .skip::after {
+    content: "";
+    flex: none;
+    width: 22px;
+    height: 18px;
+    background: var(--color-accent);
+    clip-path: polygon(0 0, 45% 50%, 45% 0, 100% 50%, 45% 100%, 45% 50%, 0 100%);
+  }
+  .skip:disabled::after {
+    background: var(--color-text-muted);
+  }
+  @media (max-width: 599.98px), (min-height: 500.02px) and (not ((min-width: 961px) and (min-aspect-ratio: 115/100))) {
+    .roll {
+      min-height: 64px;
+      font-size: 19px;
+    }
+  }
+  @media (min-width: 961px) and (min-aspect-ratio: 115/100) {
+    .roll {
+      min-height: 62px;
+      font-size: 20px;
+    }
+  }
+  @media (min-width: 600px) and (max-height: 500px) {
+    .roll {
+      min-height: 48px;
+      font-size: 16px;
+    }
+  }
+</style>

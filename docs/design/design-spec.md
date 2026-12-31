@@ -249,11 +249,12 @@ motion the picture stands still; without WebGL the podium is flat. Not longer th
 - title: «{Name}, місто ваше!», «Перемагає {Name}» or, with equal places, «Нічия! Місто ділять …»; under it the winner's own line
   when a bot has won
 - one line for the person: «Попереду на {sum}. Сусіди плескають стоячи.» or «Ви другі, бракувало {sum}. Гарно зіграли, реванш
-  чекає.»; after a bankruptcy «Ви збанкрутували на колі {round}»
+  чекає.»; after a bankruptcy «Ви збанкрутували на колі {round}», or «Ви збанкрутували» when the page did not see the round
+  (opened or reloaded after it)
 - why it ended: «Минуло 40 кіл, рахуємо статки», «Минуло 20 кіл, рахуємо статки», «Усі інші збанкрутували»
 - the person's piece, name, place and net worth, large; a viewer sees the winner's
-- four rows: place, piece, name, net worth, «гроші + місця + поверхи» with the three sums; a bankrupt row says «банкрут на колі
-  {round}»
+- four rows: place, piece, name, net worth, «гроші + місця + поверхи» with the three sums; a bankrupt row says «банкрут»: the
+  state does not keep the round of a bankruptcy
 - up to four facts of this very game: «Найбагатше місце», «Найбільша оренда», «Найневдаліша мить», «Найкращий улов»; when one is
   missing, «Ваш шлях»
 - buttons: the length just played is yellow, «Ще одна швидка гра» or «Ще одна звичайна гра»; the other length is quiet, «Звичайна

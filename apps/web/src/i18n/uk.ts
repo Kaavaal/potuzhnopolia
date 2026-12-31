@@ -151,7 +151,7 @@ export const uk = {
     ahead: (sum: string) => `попереду на ${sum}`,
     noPlaces: 'Місць ще немає',
     youAre: (n: number) => `Ви на ${n} місці`,
-    worthIs: (sum: string) => `статки ${sum}`,
+    worthIs: (sum: string) => `Статки ${sum}`,
     cashIs: (sum: string) => `гроші ${sum}`,
     allOfGroup: 'усі',
     leader: (name: string) => `веде ${name}`,
