@@ -98,13 +98,14 @@ function press() {
 
 let root: HTMLElement;
 let controls = $state<HTMLElement>();
-// Space makes the person's move too, and Enter, while nothing else has the focus.
+// Space makes the person's move too, and Enter, while nothing else has the focus. In any other turn they hurry it.
 function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
-  if ((!space && !enter) || main?.kind !== 'move' || document.activeElement !== document.body) return;
+  if ((!space && !enter) || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;
-  controls?.querySelector<HTMLButtonElement>('.roll')?.click();
+  if (main?.kind === 'move' && !main.off) controls?.querySelector<HTMLButtonElement>('.roll')?.click();
+  else view.hurry();
 }
 
 // What the layer over the board asks for (over/, mounted by the assembly): it flies coins to a seat and keeps its notes

@@ -165,6 +165,60 @@ describe('playback', () => {
     expect(store.shown).toEqual(room.state(1));
   });
 
+  it('a press on the board hurries the turn that is played, and the next one has its pace again', async () => {
+    const { room, session, store, heard } = page();
+    room.accept();
+    room.publish();
+    const turn = events(0).findIndex((event) => event.type === 'turnStarted');
+    session.view.hurry();
+    await flush();
+    // The rest of the first bot's turn is over, the start of the second one is being shown.
+    expect(heard).toEqual(events(0).slice(0, turn + 1));
+    expect(store.shown).toEqual(events(0).slice(0, turn).reduce(evolve, recording.start));
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(heard).toHaveLength(turn + 2);
+    await vi.advanceTimersByTimeAsync(1799);
+    expect(heard).toHaveLength(turn + 2);
+  });
+
+  it("in the person's own turn a press ends only what moves", async () => {
+    const finish = vi.fn();
+    const { room, session, heard, played } = page({ others: [{ name: 'scene', hear: () => {}, hurry: finish }] });
+    room.accept();
+    room.publish();
+    await played();
+    room.publish();
+    finish.mockClear();
+    const before = heard.length;
+    session.view.hurry();
+    expect(finish).toHaveBeenCalledTimes(1);
+    // The pause goes on: the news of the own turn are read whole.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(heard).toHaveLength(before);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(heard).toHaveLength(before + 1);
+  });
+
+  it('a press with nothing to play does not hurry what comes next', async () => {
+    const { room, session, heard } = page();
+    room.accept();
+    session.view.hurry();
+    room.publish();
+    await vi.advanceTimersByTimeAsync(1799);
+    expect(heard).toHaveLength(1);
+  });
+
+  it('a game that is left plays nothing more and leaves no timer', async () => {
+    const { room, session, heard } = page();
+    room.accept();
+    room.publish();
+    session.close();
+    await flush();
+    expect(heard).toHaveLength(1);
+    expect(room.socket.closed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('shows a snapshot at once, without playing it', () => {
     const { room, store, heard, drawn } = page({ head: 3 });
     room.accept();

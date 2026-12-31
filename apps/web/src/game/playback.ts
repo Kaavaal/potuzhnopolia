@@ -80,16 +80,24 @@ export function createPlayback(
   let drawn = store.epoch;
   // «До мого ходу»: the queue is played to its end without pauses.
   let skipping = false;
+  // A press on the board: the turn that is being played goes without pauses.
+  let rushing = false;
 
   // Nothing is paced while a newer batch waits, the tab is hidden, or no person is left in the game.
   const inHurry = (shown: GameState) =>
     skipping ||
+    rushing ||
     store.queue.length > 1 ||
     hidden() ||
     !shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt);
 
   function hurry() {
     pace.hurry();
+    finish();
+  }
+
+  // What moves now ends at once.
+  function finish() {
     for (const subscriber of subscribers) {
       try {
         subscriber.hurry?.();
@@ -121,6 +129,7 @@ export function createPlayback(
           await pace.passed();
           if (epoch !== store.epoch) return;
         }
+        if (event.type === 'turnStarted') rushing = false;
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
         await tell(subscribers, event, shown, after);
@@ -131,7 +140,7 @@ export function createPlayback(
       store.queue = store.queue.slice(1);
     }
     playing = null;
-    skipping = false;
+    skipping = rushing = false;
   }
 
   return {
@@ -141,7 +150,7 @@ export function createPlayback(
       if (!shown) return;
       if (drawn !== epoch) {
         drawn = epoch;
-        skipping = false;
+        skipping = rushing = false;
         hurry();
         for (const subscriber of subscribers) {
           try {
@@ -159,6 +168,13 @@ export function createPlayback(
     skip() {
       if (store.queue.length === 0) return;
       skipping = true;
+      hurry();
+    },
+    // The one turn that is being played. In a person's turn only what moves ends: its news are read whole.
+    hurryTurn() {
+      if (store.queue.length === 0) return;
+      if (!pace.botsTurn) return finish();
+      rushing = true;
       hurry();
     },
   };

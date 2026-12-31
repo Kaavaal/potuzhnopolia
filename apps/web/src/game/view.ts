@@ -67,6 +67,8 @@ export interface GameView {
   hold(all?: boolean): () => void;
   // Plays what is still to be shown without pauses.
   skip(): void;
+  // Ends the pauses of the one turn that is being shown.
+  hurry(): void;
 
   readonly toast: Toast | null;
   // For the polite live region, sums in full.
