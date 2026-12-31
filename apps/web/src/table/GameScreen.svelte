@@ -236,7 +236,7 @@ const zoom = $derived(zoomOf(width, height));
   .ui > * {
     pointer-events: auto;
   }
-  .ui:has(:global([aria-expanded="true"])) {
+  .ui:has(:global([aria-expanded="true"], .tip)) {
     z-index: 7;
   }
   .head {

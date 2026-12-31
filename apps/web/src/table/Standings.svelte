@@ -116,7 +116,16 @@ const line = $derived(
 {/snippet}
 
 <section class={['players', 'plate', { open }]} aria-label={uk.standings.label}>
-  <button class="line" type="button" aria-expanded={open} aria-label={line} onclick={() => (open = !open)}>
+  <button
+    class="line"
+    type="button"
+    aria-expanded={open}
+    aria-label={line}
+    onclick={() => {
+      open = !open;
+      tip = null;
+    }}
+  >
     {#if mine}
       <b>{mine.place}</b>
       <Token seat={mine.seat} piece={mine.piece} />
@@ -176,17 +185,19 @@ const line = $derived(
 </section>
 
 {#if tip && told}
-  <div class="tip plate" aria-hidden="true" style:left="{tip.x}px" style:top="{tip.y}px">
-    <b>{told.name}</b>{gapOf(told, money) ? `, ${gapOf(told, money)}` : ''}
-    {#if told.groups.length}
-      <ul>
-        {#each told.groups as group (group.id)}
-          <li data-group={group.key}>{group.whole ? '★ ' : ''}{names(group.spaces)}</li>
-        {/each}
-      </ul>
-    {:else}
-      <br />{uk.standings.noPlaces}
-    {/if}
+  <div class="told" aria-hidden="true" style:left="{tip.x}px" style:grid-template-rows="minmax(0, {tip.y}px) auto">
+    <div class="tip plate">
+      <b>{told.name}</b>{gapOf(told, money) ? `, ${gapOf(told, money)}` : ''}
+      {#if told.groups.length}
+        <ul>
+          {#each told.groups as group (group.id)}
+            <li data-group={group.key}>{group.whole ? '★ ' : ''}{names(group.spaces)}</li>
+          {/each}
+        </ul>
+      {:else}
+        <br />{uk.standings.noPlaces}
+      {/if}
+    </div>
   </div>
 {/if}
 
@@ -373,13 +384,20 @@ const line = $derived(
     margin-top: 4px;
   }
 
-  .tip {
+  /* the room over the tip gives way when the tip would not fit under it */
+  .told {
     position: fixed;
     z-index: 8;
+    inset-block: 0 8px;
+    display: grid;
+    align-content: start;
+    pointer-events: none;
+  }
+  .tip {
+    grid-row: 2;
     max-width: 300px;
     padding: 8px 12px 10px;
     font-size: 14px;
-    pointer-events: none;
   }
   .tip li {
     display: grid;
