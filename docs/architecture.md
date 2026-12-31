@@ -71,8 +71,8 @@ packages/rules/                 @game/rules
   test/                         unit tests, the simulation of 1000 games of each mode
 
 packages/protocol/              @game/protocol
-  src/messages.ts               types of protocol.md; parseClientMessage(text): ClientMessage | null
-  src/name.ts                   cleanName(text): string | null
+  src/messages.ts               types of protocol.md, bodies of openapi.yaml; parseClientMessage(text): ClientMessage | null
+  src/name.ts                   cleanName(text): string | null; sameName(a, b), without regard to case
 
 apps/server/                    @game/server
   wrangler.jsonc                the object class, static files with a fallback to index.html
@@ -90,7 +90,7 @@ apps/server/                    @game/server
   ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
   src/stats/                    the shared counter and /metrics (slice 11)
   test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
-  test/room/, test/http.test.ts
+  test/room/, test/http.test.ts, test/start.test.ts
   test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml
 
 apps/web/                       @game/web
@@ -182,8 +182,8 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 
 1. the seat of the socket, set by `hello`; a viewer: `unauthorized`
 2. compare `version` with the stored one; different: `conflict`
-3. `apply(state, seat, action, chance())`; `IllegalAction` (not this seat's decision, not legal now) becomes `conflict`
-4. `runBots(state, chance, away)`: every decision of a bot or a stand-in up to the next one of a present person or the end
+3. `apply(state, seat, action, chance.next())`; `IllegalAction` (not this seat's decision, not legal now) becomes `conflict`
+4. `runBots(state, chance.next, away)`: every decision of a bot or a stand-in up to the next one of a present person or the end
 5. in one transaction: the new state, `version + events.length`, the status columns, the batch, the new deadline
 6. send `events` to every socket, then `table` if presence or the deadline changed
 
