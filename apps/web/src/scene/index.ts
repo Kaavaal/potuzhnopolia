@@ -1,6 +1,5 @@
 // The one door to the scene. `three` and the look's files come by dynamic import; without WebGL, or when its context is
 // lost, the same commands drive the still board, so no caller branches.
-import './fonts.css';
 import type { Piece } from '@game/rules';
 import { type BoardSpace, lookOwners, lookTiles, type SceneState } from './lookInput.js';
 import { createStill } from './still.js';

@@ -1,6 +1,7 @@
 // Development page, not a page of the game: the scene alone with a fixed state.
 // ?me=2 &time=1 (evening) &view=all|follow|far &pad=left,right,top,bottom &still (no WebGL) &empty (no scene yet)
 import { BOARD } from '@game/rules';
+import '../src/fonts.css';
 import { loadScene, type Pad, type Scene, type SceneState } from '../src/scene/index.js';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 
