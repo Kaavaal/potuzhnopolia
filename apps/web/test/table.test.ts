@@ -1,0 +1,223 @@
+// The pure parts of the table: the main button with every label, the marks and rows of the standings, the facts of a
+// place card and the rows of the result.
+import { BOARD, type GameState, netWorth, rentFor, type SeatId } from '@game/rules';
+import { describe, expect, it } from 'vitest';
+import { bare, money } from '../src/i18n/money.js';
+import { cardFacts } from '../src/table/card.js';
+import { mainButton, type Playback } from '../src/table/mainButton.js';
+import { resultRows } from '../src/table/result.js';
+import { markOf, standingRows } from '../src/table/standings.js';
+import { recording } from './helpers/room.js';
+
+const ME = recording.yourSeat;
+const still: Playback = { playing: false, ready: true };
+const playing: Playback = { playing: true, ready: true };
+
+// The start of the recorded game: bots in seats 0, 1 and 3, a person in seat 2.
+function state(change: (draft: GameState) => void = () => {}): GameState {
+  const draft = structuredClone(recording.start);
+  draft.turn = ME;
+  change(draft);
+  return draft;
+}
+const seat = (draft: GameState, id: SeatId) => draft.seats[id] as GameState['seats'][number];
+const friend = (draft: GameState) => {
+  Object.assign(seat(draft, 0), { kind: 'human', bot: null, name: 'Ігор' });
+  draft.turn = 0;
+};
+
+const label = (shown: GameState, playback = still) => mainButton(shown, ME, playback)?.label;
+
+describe('the main button', () => {
+  it('throws the dice on the own turn and sends the action', () => {
+    expect(mainButton(state(), ME, still)).toEqual({
+      kind: 'move',
+      label: 'Кинути кубики',
+      action: { type: 'roll' },
+      off: false,
+    });
+  });
+
+  it('is off while the line is down or an action is on its way', () => {
+    expect(mainButton(state(), ME, { playing: false, ready: false })?.off).toBe(true);
+  });
+
+  it('is off while the own throw is being shown', () => {
+    expect(mainButton(state(), ME, playing)).toMatchObject({ label: 'Кинути кубики', off: true });
+  });
+
+  it('pays the fine from the pound, or waits when the cash is short', () => {
+    const jailed = state((draft) => {
+      seat(draft, ME).inJail = true;
+    });
+    expect(mainButton(jailed, ME, still)).toMatchObject({
+      label: `Сплатити ${money(600_000)} і кинути`,
+      action: { type: 'payFine' },
+    });
+    seat(jailed, ME).cash = 500_000;
+    expect(mainButton(jailed, ME, still)).toMatchObject({ label: 'Перечекати хід', action: { type: 'wait' } });
+  });
+
+  it('ends the turn where floors can be built', () => {
+    const build = state((draft) => {
+      draft.phase = 'build';
+    });
+    expect(mainButton(build, ME, still)).toMatchObject({ label: 'Завершити хід', action: { type: 'endTurn' } });
+  });
+
+  it('is not there while a window asks', () => {
+    const buy = state((draft) => {
+      draft.phase = 'buy';
+    });
+    expect(mainButton(buy, ME, still)).toBeNull();
+    const auction = state((draft) => {
+      draft.phase = 'auction';
+      draft.auction = { space: 1, price: 0, leader: null, seat: ME, in: [ME, 0] };
+    });
+    expect(mainButton(auction, ME, still)).toBeNull();
+    const offer = state((draft) => {
+      draft.turn = 0;
+      draft.trade = { from: 0, to: ME, give: { deeds: [], cash: 0 }, take: { deeds: [], cash: 0 } };
+    });
+    expect(mainButton(offer, ME, still)).toBeNull();
+  });
+
+  it('goes to the own turn while bots play, also while they bid', () => {
+    const bots = state((draft) => {
+      draft.turn = 0;
+    });
+    expect(mainButton(bots, ME, playing)).toEqual({ kind: 'skip', label: 'До мого ходу', off: false });
+    expect(mainButton(bots, ME, still)?.off).toBe(true);
+    const bidding = state((draft) => {
+      draft.phase = 'auction';
+      draft.auction = { space: 1, price: 0, leader: null, seat: 1, in: [ME, 1] };
+    });
+    expect(label(bidding)).toBe('До мого ходу');
+  });
+
+  it('says whose turn a friend has, with the time they have left', () => {
+    expect(mainButton(state(friend), ME, still)).toEqual({ kind: 'friend', label: 'Ходить Ігор', off: true });
+    expect(label(state(friend), { ...still, left: 32 })).toBe('Ходить Ігор · 0:32');
+  });
+
+  it('waits for the answer to the own offer', () => {
+    const offered = state((draft) => {
+      draft.trade = { from: ME, to: 0, give: { deeds: [], cash: 0 }, take: { deeds: [], cash: 0 } };
+    });
+    expect(label(offered)).toBe('Чекаємо на відповідь');
+  });
+
+  it('goes on when playback waits after a bot', () => {
+    expect(mainButton(state(), ME, { ...still, waits: true })).toEqual({ kind: 'next', label: 'Далі', off: false });
+  });
+
+  it('plays again after the end, but only when the end has been shown', () => {
+    expect(mainButton(recording.end, ME, still)).toMatchObject({ kind: 'again', label: 'Зіграти ще раз' });
+    expect(mainButton(recording.end, ME, playing)?.kind).not.toBe('again');
+  });
+
+  it('is not there for a viewer nor before the game', () => {
+    expect(mainButton(state(), null, still)).toBeNull();
+    expect(mainButton(null, ME, still)).toBeNull();
+  });
+});
+
+describe('the standings', () => {
+  it('mark the seat in turn, the pound, a person who is away and a bankrupt one', () => {
+    const marked = state((draft) => {
+      seat(draft, 0).inJail = true;
+      seat(draft, 1).bankrupt = true;
+      seat(draft, 3).inJail = true;
+      draft.turn = 3;
+    });
+    expect([0, 1, 2, 3].map((id) => markOf(marked, id as SeatId, id === 2))).toEqual([
+      'jail',
+      'bankrupt',
+      'away',
+      'turn',
+    ]);
+    expect(markOf(recording.end, recording.end.turn, false)).not.toBe('turn');
+  });
+
+  it('give equal worth one number and no crown', () => {
+    const rows = standingRows(state());
+    expect(rows.map((row) => [row.place, row.leads])).toEqual([1, 1, 1, 1].map((place) => [place, false]));
+  });
+
+  it('keep the order of the engine, with places, districts and the gap', () => {
+    const rows = standingRows(
+      state((draft) => {
+        draft.deeds = { 1: { owner: ME, floors: 0 }, 3: { owner: ME, floors: 0 }, 5: { owner: ME, floors: 0 } };
+      }),
+    );
+    expect(rows[0]).toMatchObject({ seat: ME, place: 1, leads: true, places: 3, stars: 1, gap: 3_400_000 });
+    expect(rows[0]?.groups.map((group) => [group.key, group.spaces, group.whole])).toEqual([
+      ['0', [1, 3], true],
+      ['transport', [5], false],
+    ]);
+    expect(rows[1]).toMatchObject({ place: 2, gap: 3_400_000, stars: 0 });
+  });
+});
+
+describe('a place card', () => {
+  const held = (deeds: GameState['deeds']) => state((draft) => Object.assign(draft, { deeds }));
+
+  it('says the rent after the purchase, doubled when it closes the district', () => {
+    const first = cardFacts(state(), 1, ME);
+    expect(first).toMatchObject({ held: 1, free: 2, cashLeft: 15_000_000 - 600_000, owner: ME });
+    expect(first.rent).toBe(BOARD[1]?.rent?.[0]);
+    const last = cardFacts(held({ 3: { owner: ME, floors: 0 } }), 1, ME);
+    expect(last).toMatchObject({ held: 2, rent: 2 * (BOARD[1]?.rent?.[0] as number) });
+  });
+
+  it('says the list rent of a free place and the rent paid now of an owned one', () => {
+    expect(cardFacts(state(), 1, null)).toMatchObject({ owner: null, held: 0, cashLeft: null, rent: 20_000 });
+    for (const floors of [1, 2, 3, 4, 5]) {
+      const owned = held({ 1: { owner: 0, floors }, 3: { owner: 0, floors } });
+      const card = cardFacts(owned, 1, null);
+      expect(card.rent).toBe(rentFor(owned, 1, 1));
+      expect(card.steps.filter((step) => step.now).map((step) => step.count)).toEqual([floors]);
+      expect(card.steps).toHaveLength(5);
+    }
+    expect(cardFacts(held({ 1: { owner: 0, floors: 0 } }), 1, null).steps.some((step) => step.now)).toBe(false);
+  });
+
+  it('counts the places of one owner for transport and connection', () => {
+    const two = held({ 5: { owner: 1, floors: 0 }, 15: { owner: 1, floors: 0 } });
+    expect(cardFacts(two, 5, null)).toMatchObject({ held: 2, rent: 500_000, holders: [{ seat: 1, count: 2 }] });
+    expect(cardFacts(two, 5, null).steps.map((step) => step.now)).toEqual([false, true, false, false]);
+    expect(cardFacts(held({ 12: { owner: 1, floors: 0 } }), 12, null)).toMatchObject({ rent: 40_000 });
+  });
+
+  it('has no group for a space that cannot be owned', () => {
+    expect(cardFacts(state(), 0, null)).toMatchObject({ group: null, steps: [], holders: [], free: 0 });
+  });
+});
+
+describe('the result', () => {
+  it('splits net worth into cash, places and floors and keeps the order', () => {
+    const rows = resultRows(recording.end);
+    expect(rows.map((row) => row.seat)).toEqual(recording.end.result?.standings.map((row) => row.seat));
+    for (const row of rows) {
+      expect(row.cash + row.places + row.floors).toBe(netWorth(recording.end, row.seat));
+      expect(row.floors).toBeGreaterThanOrEqual(0);
+    }
+    expect(rows.some((row) => row.floors > 0)).toBe(true);
+  });
+
+  it('shows equal places only when both net worth and cash are equal', () => {
+    const tied = state((draft) => {
+      draft.status = 'finished';
+    });
+    expect(resultRows(tied).map((row) => row.place)).toEqual([1, 1, 1, 1]);
+    seat(tied, 3).cash -= 600_000;
+    tied.deeds = { 1: { owner: 3, floors: 0 } };
+    // Seat 3 has the same net worth and less cash: it is fourth, the other three still share the first place.
+    expect(resultRows(tied).map((row) => row.place)).toEqual([1, 1, 1, 4]);
+  });
+});
+
+it('writes a sum without the sign where a heading has it', () => {
+  expect(bare(22_800_000)).toBe('22,8\u00a0млн');
+  expect(bare(600_000)).toBe('600\u00a0тис');
+});

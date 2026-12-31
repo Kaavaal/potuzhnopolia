@@ -117,6 +117,14 @@ export const uk = {
     skip: 'До мого ходу',
     friendTurn: (name: string) => `Ходить ${name}`,
     again: 'Зіграти ще раз',
+    payAndRoll: (sum: string) => `Сплатити ${sum} і кинути`,
+    wait: 'Перечекати хід',
+    endTurn: 'Завершити хід',
+    next: 'Далі',
+    awaiting: 'Чекаємо на відповідь',
+    // Until the auction and the offer have their windows.
+    pass: 'Пас',
+    declineOffer: 'Ні, дякую',
   },
 
   hint: {
@@ -142,6 +150,12 @@ export const uk = {
     toLeader: (sum: string) => `до лідера ${sum}`,
     ahead: (sum: string) => `попереду на ${sum}`,
     noPlaces: 'Місць ще немає',
+    youAre: (n: number) => `Ви на ${n} місці`,
+    worthIs: (sum: string) => `статки ${sum}`,
+    cashIs: (sum: string) => `гроші ${sum}`,
+    allOfGroup: 'усі',
+    leader: (name: string) => `веде ${name}`,
+    yourTurn: 'Ваш хід',
   },
 
   card: {
@@ -177,6 +191,9 @@ export const uk = {
       gojail: 'Звідси прямо на штрафмайданчик',
       tax: (sum: string) => `Сплатити ${sum}`,
     },
+    floorPrice: (sum: string) => `Один поверх коштує ${sum}`,
+    floors: (n: number) => `${n} ${plural(n, 'поверх', 'поверхи', 'поверхів')}`,
+    sold: 'Продано!',
   },
 
   sale: {
@@ -187,6 +204,7 @@ export const uk = {
     paid: (paid: string, left: string) => `Сплачено ${paid}. Залишилось ${left}.`,
     ok: 'Зрозуміло',
     toResult: 'Показати підсумок',
+    watch: 'Дивитися далі',
   },
 
   recap: {
@@ -281,6 +299,17 @@ export const uk = {
     bankruptRow: 'банкрут',
     bankruptRowAt: (round: number) => `банкрут на колі ${round}`,
     again: 'Ще одна звичайна гра',
+    lost: 'Ви збанкрутували',
+  },
+
+  menu: {
+    open: 'Меню',
+    journal: 'Журнал',
+    journalAbout: 'хто що купив і заплатив',
+    newGame: 'Нова гра',
+    sure: 'Точно почати нову?',
+    sureAbout: 'Ця лишиться за посиланням',
+    close: 'Закрити',
   },
 
   connection: {
