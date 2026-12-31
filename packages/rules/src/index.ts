@@ -15,6 +15,7 @@ export {
   TRADE_MARGIN,
   TRADE_STEP,
 } from './board.js';
+export { botAction, runBots } from './bots.js';
 export { evolve } from './evolve.js';
 export { actor, canOffer, legalActions, netWorth, rentFor, standings } from './queries.js';
 export type * from './types.js';
