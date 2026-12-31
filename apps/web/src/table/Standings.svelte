@@ -13,7 +13,7 @@ import { placeName } from './places.js';
 import { type StandingRow, standingRows } from './standings.js';
 import Token from './Token.svelte';
 
-let { view }: { view: GameView } = $props();
+let { view, zoom }: { view: GameView; zoom: number } = $props();
 
 const rows = $derived(view.shown ? standingRows(view.shown, (seat) => view.table?.seats[seat]?.away ?? false) : []);
 const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
@@ -52,8 +52,8 @@ function tell(event: Event, row: StandingRow) {
   const beside = at.width < innerWidth / 3 && at.left < 40;
   tip = {
     seat: row.seat,
-    x: beside ? at.right + 10 : Math.max(8, Math.min(at.left, innerWidth - 310)),
-    y: beside ? at.top : at.bottom + 6,
+    x: beside ? at.right / zoom + 10 : Math.max(8, Math.min(at.left / zoom, innerWidth / zoom - 310)),
+    y: beside ? at.top / zoom : at.bottom / zoom + 6,
     bottom: !beside,
   };
 }

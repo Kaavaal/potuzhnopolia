@@ -18,6 +18,7 @@ import Refuse from './Refuse.svelte';
 import Result from './Result.svelte';
 import SaleWindow from './SaleWindow.svelte';
 import Standings from './Standings.svelte';
+import { zoomOf } from './zoom.js';
 
 let { view }: { view: GameView } = $props();
 
@@ -96,11 +97,11 @@ function press() {
 
 let root: HTMLElement;
 let controls = $state<HTMLElement>();
-// Space throws the dice too, and Enter, while nothing else has the focus.
+// Space makes the person's move too, and Enter, while nothing else has the focus.
 function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
-  if ((!space && !enter) || document.activeElement !== document.body) return;
+  if ((!space && !enter) || main?.kind !== 'move' || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;
   controls?.querySelector<HTMLButtonElement>('.roll')?.click();
 }
@@ -114,13 +115,18 @@ export function row(seat: SeatId): Element | null {
 export const card = (): Element | null => root.querySelector('.card');
 export const plates = (): Element[] => [...root.querySelectorAll('.recap')];
 
-// Windows larger than 1600x900 in landscape: everything grows evenly.
 let width = $state(0);
 let height = $state(0);
-const zoom = $derived(Math.max(1, Math.min(1.35, width / 1600, height / 900)));
+const zoom = $derived(zoomOf(width, height));
 </script>
 
-<svelte:window bind:innerWidth={width} bind:innerHeight={height} onkeydown={key} onkeyup={key} />
+<svelte:window
+  bind:innerWidth={width}
+  bind:innerHeight={height}
+  onkeydown={key}
+  onkeyup={key}
+  onpageshow={(event) => event.persisted && (creating = false)}
+/>
 
 {#snippet sale()}
   {#if view.sale && shown}<SaleWindow {view} {shown} sale={view.sale} />{/if}
@@ -161,7 +167,7 @@ const zoom = $derived(Math.max(1, Math.min(1.35, width / 1600, height / 900)));
           {last ? uk.head.lastRound : uk.head.round(shown.round, ROUND_LIMIT[shown.mode])}
         </p>
       </header>
-      <div class="players-area"><Standings {view} /></div>
+      <div class="players-area"><Standings {view} {zoom} /></div>
       <div class="menu-area"><Menu onjournal={() => (journalOpen = true)} /></div>
     </div>
 
@@ -171,7 +177,13 @@ const zoom = $derived(Math.max(1, Math.min(1.35, width / 1600, height / 900)));
           {@render refusal()}
         {:else if !asking && main}
           {#if waitable}
-            <button class="quiet" type="button" onclick={() => view.act({ type: 'wait' })} {@attach settling()}>
+            <button
+              class="quiet"
+              type="button"
+              disabled={!view.ready}
+              onclick={() => view.act({ type: 'wait' })}
+              {@attach settling()}
+            >
               {uk.button.wait}
             </button>
           {/if}
