@@ -24,6 +24,8 @@ const concernsMe = (event: GameEvent) =>
 
 // Seen in the auction window, not in the journal.
 const BIDDING = ['auctionStarted', 'bidAsked', 'bidPlaced', 'bidPassed'];
+// Played by the engine already, their lines come with slices 3 and 8.
+const LATER = ['buildStarted', 'floorBuilt', 'floorSold', 'tradeProposed', 'tradeAccepted', 'tradeDeclined'];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -59,7 +61,7 @@ describe('texts for seat 2', () => {
     for (const event of events) {
       state = evolve(state, event);
       const line = journalLine(event, state, ME);
-      if (BIDDING.includes(event.type)) {
+      if (BIDDING.includes(event.type) || LATER.includes(event.type)) {
         expect(line).toBeNull();
         continue;
       }
