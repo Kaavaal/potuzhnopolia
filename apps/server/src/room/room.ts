@@ -195,7 +195,8 @@ export class Room {
     }
     const to = this.ports.sockets.open();
     const online = onlineOf(to);
-    this.go(game, { away: game.away, was: online, online, to }, step, chance);
+    const away = game.away.filter((other) => other !== seat);
+    this.go(game, { away, was: online, online, to }, step, chance);
   }
 
   // The deadline of the decision this game stands at, as if it began now.
