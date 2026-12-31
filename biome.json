@@ -2,6 +2,12 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "includes": ["**", "!proposals", "!**/*.md", "!**/*.yaml", "!**/*.yml"] },
+  "overrides": [
+    {
+      "includes": ["apps/**/*.ts", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
+      "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
+    }
+  ],
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } }
 }

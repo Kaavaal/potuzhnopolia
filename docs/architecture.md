@@ -163,6 +163,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | no `Math.random`, `Date` or `performance` in the code of `packages/rules/src`: chance and time are arguments | the same test |
 | no Cyrillic in the code of `apps/web/src` outside `i18n/`, `talk/` and `scene/`; comments do not count | the same test |
 | no colour literal in `apps/web/src` outside `tokens.css` and `scene/`: hex, a colour function, a plain colour name in a style | the same test |
+| no promise is left unhandled in the TypeScript of `apps/` and `packages/`, `scene/look/` aside | Biome `noFloatingPromises` in `pnpm check`. It reads the types of our own code and `fetch`, not the promises of the DOM or Node APIs (`play()`, `readFile`): review |
 | a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
 | state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
 
