@@ -1,6 +1,6 @@
 // The table in a real Chromium, from the start screen: the HTTP call and the socket are answered by the fake room of
 // the unit tests with the recorded game, so the page runs as built, with no server.
-import type { GameEvent, GameState } from '@game/rules';
+import type { GameEvent, GameState, SeatId } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { FakeRoom, recording } from '../test/helpers/room.js';
@@ -207,14 +207,20 @@ function crowded(): GameState {
 }
 
 // `answer` is what the room says to the first action of the person; without it the action stays unanswered.
-async function showing(page: Page, state: GameState, recent: GameEvent[] = [], answer?: GameEvent[]) {
+async function showing(
+  page: Page,
+  state: GameState,
+  recent: GameEvent[] = [],
+  answer?: GameEvent[],
+  yourSeat: SeatId | null = 0,
+) {
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
     ws.onMessage((message) => {
       if (answer && String(message).includes('"type":"act"')) {
         ws.send(JSON.stringify({ type: 'events', from: 1, version: 2, events: answer }));
       }
       if (!String(message).includes('"type":"hello"')) return;
-      ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent }));
+      ws.send(JSON.stringify({ type: 'snapshot', yourSeat, host: 0, version: 1, state, recent }));
     });
   });
   await page.goto(`/g/${GAME}`);
@@ -512,6 +518,71 @@ test('a window the browser closes is closed for the page too', async ({ page }) 
     await back();
     await expect(page.locator('dialog')).toHaveCount(0);
   }
+});
+
+// The bar of a viewer and of a lost connection, with a card open and without.
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [868, 1070],
+  [844, 390],
+  [667, 375],
+  [390, 844],
+  [360, 640],
+] as const) {
+  // On a low phone the card may lie over the standings, as it does for a player.
+  const beside =
+    height > width && height < 700 ? ['.bar', '.card', '.burger'] : ['.bar', '.card', '.players', '.burger'];
+
+  test(`the bar of a viewer covers nothing at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = { ...crowded(), phase: 'roll' as const };
+    await showing(page, state);
+    const button = await page.locator('.roll').boundingBox();
+    await showing(page, state, [], undefined, null);
+    await expect(page.locator('.bar')).toContainText('Ви тут глядач.');
+    await page.evaluate(() => document.fonts.ready);
+    // Upright a card ends right over the main button, so the bar is no higher.
+    if (width < 600) expect((await page.locator('.bar').boundingBox())?.y).toBeGreaterThanOrEqual(button?.y ?? height);
+    expect(await faults(page, ['.bar', '.head', '.players', '.menu'])).toEqual([]);
+    expect(await small(page)).toEqual([]);
+  });
+
+  test(`the bar of a lost connection covers nothing at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    let line: { close(): Promise<void> } | undefined;
+    let up = true;
+    await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+      if (!up) return void ws.close();
+      line = ws;
+      const state = crowded();
+      ws.onMessage((message) => {
+        if (String(message).includes('"type":"hello"')) {
+          ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent: [] }));
+        }
+      });
+    });
+    await page.goto(`/g/${GAME}`);
+    await expect(page.locator('.card')).toBeVisible();
+    up = false;
+    await line?.close();
+    await page.clock.runFor(3000);
+    await expect(page.locator('.bar')).toContainText('З’єднання втрачено');
+    await page.evaluate(() => document.fonts.ready);
+    expect(await faults(page, beside)).toEqual([]);
+    await page.clock.runFor(60_000);
+    await expect(page.getByRole('button', { name: 'Оновити' })).toBeVisible();
+    expect(await faults(page, beside)).toEqual([]);
+    expect(await small(page)).toEqual([]);
+  });
+}
+
+test('a low window opens at its beginning, with the focus on its button', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await showing(page, recording.end);
+  await expect(page.locator('#result-title')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('dialog .primary')).toBeFocused();
 });
 
 test('a long name is not cut when its font comes late or the window changes', async ({ page }) => {

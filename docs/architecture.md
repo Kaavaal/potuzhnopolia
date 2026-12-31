@@ -110,7 +110,7 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
                                 Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules,
-                                Result, ConnectionBar; mainButton, standings, card, result (.ts) are pure functions
+                                Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are pure functions
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
