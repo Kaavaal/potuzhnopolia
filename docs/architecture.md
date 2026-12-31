@@ -180,7 +180,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | nothing compares a seat with a literal 0 in `apps/web` and `room/`, except `seating.ts` | the same test (`seat === 0`, `seats[0]`, `yourSeat === 0`), and AC-43 with a person in seat 2 |
 | no `Math.random`, `Date` or `performance` in the code of `packages/rules/src`: chance and time are arguments | the same test |
 | no Cyrillic in the code of `apps/web/src` outside `i18n/`, `talk/` and `scene/`; comments do not count | the same test |
-| no colour literal in `apps/web/src` outside `tokens.css` and `scene/`: hex, a colour function, a plain colour name in a style | the same test |
+| no colour literal in the code of `apps/web/src` outside `tokens.css` and `scene/` | the same test, for a hex, a colour function, and a common colour name written directly after a property that takes a colour. Review: other names, conditional or multi-line values, a hex of letters only (`#abcdef`) held in a variable |
 | no promise is left unhandled in the TypeScript of `apps/` and `packages/`, `scene/look/` aside | Biome `noFloatingPromises` in `pnpm check`. It reads the types of our own code and `fetch`, not the promises of the DOM or Node APIs (`play()`, `readFile`), nor a handler written in the markup of a component: review |
 | a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
 | state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
