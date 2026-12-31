@@ -1,6 +1,8 @@
 // The published Worker with short times.
 import published, { RoomObject as Published } from '../../src/shell/cloudflare.js';
-import { SHORT } from './short.js';
+import { loseReports, SHORT } from './short.js';
+
+loseReports();
 
 export { CounterObject } from '../../src/shell/cloudflare.js';
 

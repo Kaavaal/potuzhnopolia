@@ -36,7 +36,8 @@ small SQL interface, a clock, an alarm and a list of sockets. Two thin shells gi
   checked with the outgoing network closed
 - the same tests of a full game run against both shells, so the spare cannot rot. We move to it if the address is not reachable
   for the players, or the terms or limits stop fitting
-- the object has one alarm. It belongs to the deadline of a decision; nothing else in a room may need a timer
+- the object has one alarm. It belongs to the deadline of a decision; the report to the shared counter shares it, because it may
+  come late: the alarm rings for whichever is first, and the deadline is checked against the clock
 - the free plan: 100 000 written rows a day are the tightest limit. An action writes 2 rows, 3 with a
   deadline, and one more when the room slept before it (counted in the local engine; an alarm that is set is a row). So at least 25
   000 actions or 50 to 80 games a day (300 to 500 actions a game is a guess). Above it the game stops until midnight UTC; no bill

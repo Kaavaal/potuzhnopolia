@@ -1,6 +1,7 @@
 // The deadline, the stand-in and coming back, in a room (docs/protocol.md section 5).
 import { actor, evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
+import { REPORT_SECONDS } from '../../src/room/deadline.js';
 import { batches, choose, view } from '../helpers/client.js';
 import { GAME_ID, makeTestRoom, peopleAt, rigged, type TestSocket } from '../helpers/room.js';
 
@@ -133,7 +134,11 @@ describe.each([
     await act(two);
     expect(t.clock.time).toBe(waited);
     expect(two.received.filter((message) => message.type === 'table')).toHaveLength(told);
-    expect(t.alarms.at(-1) ?? null).toBeNull();
+    // The last one was set for the report of the start, and finds nothing to do.
+    expect(t.alarms.at(-1)).toBe(waited + REPORT_SECONDS * 1000);
+    const { version } = t.stored();
+    t.pass(DAY);
+    expect([t.stored().version, t.alarms.at(-1)]).toEqual([version, null]);
     addsUp();
   });
 
@@ -214,13 +219,14 @@ describe.each([
       t.room.alarm();
       expect([t.stored().version, deadline()]).toEqual([version, null]);
     }
-    expect(t.alarms).toEqual([]);
+    // Only that for the report of the start, which rang once.
+    expect(t.alarms).toEqual([expect.any(Number), null]);
     // The table has not changed, so nobody is told.
     expect(viewer.received.filter((message) => message.type === 'table')).toHaveLength(1);
     t.drop(mine);
     t.pass(DAY);
     expect(table(await t.hello(tokens[0])).deadline).toBeNull();
-    expect(t.alarms).toEqual([]);
+    expect(t.alarms).toHaveLength(2);
   });
 
   it('drops the deadline when nobody else is present, and sets it anew in full (AC-53)', async () => {
@@ -452,8 +458,12 @@ describe.each([
     expect(written()).toBe(before);
     expect(two.received.slice(heard).map((message) => message.type)).toEqual(['refused']);
     // An action with its deadline: the row of the game and the batch. The alarm is a third one on the host.
+    // After the first one the room also notes that the counter has it.
     await t.say(one, { type: 'act', version: 0, action: roll });
-    expect(written()).toBe(Number(before) + 2);
+    expect(written()).toBe(Number(before) + 3);
+    const { state, version } = view(one.received);
+    await t.say(actor(state) === 0 ? one : two, { type: 'act', version, action: choose(state) });
+    expect(written()).toBe(Number(before) + 5);
   });
 
   it('keeps the seat, the deadline and the state together when the write fails', async () => {
@@ -482,7 +492,9 @@ describe.each([
     expect(view(two.received).state).toEqual(t.state());
     addsUp();
     // Nobody is played for any more: the one who comes to see the result finds the seat their own.
-    expect([awayIn(two), table(two).deadline, t.alarms.at(-1) ?? null]).toEqual([[], null, null]);
+    expect([awayIn(two), table(two).deadline]).toEqual([[], null]);
+    t.pass(DAY);
+    expect(t.alarms.at(-1)).toBeNull();
     const written = t.db.prepare('SELECT total_changes() AS n').get();
     expect(table(await t.hello(tokens[0])).seats[0]).toEqual({ online: true, away: false });
     expect(t.db.prepare('SELECT total_changes() AS n').get()).toEqual(written);

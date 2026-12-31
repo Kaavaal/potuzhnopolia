@@ -6,13 +6,21 @@ export const BID_SECONDS = 20;
 // What the page needs to show one turn of a bot, and for how many of them it is waited.
 export const WATCH_SECONDS = 8;
 const WATCHED_TURNS = 3;
+// When a report that did not reach the counter is sent again.
+export const REPORT_SECONDS = 600;
 
 export interface Seconds {
   decision: number;
   bid: number;
   watch: number;
+  report: number;
 }
-const SECONDS: Seconds = { decision: DECISION_SECONDS, bid: BID_SECONDS, watch: WATCH_SECONDS };
+export const SECONDS: Seconds = {
+  decision: DECISION_SECONDS,
+  bid: BID_SECONDS,
+  watch: WATCH_SECONDS,
+  report: REPORT_SECONDS,
+};
 
 export interface Presence {
   online: ReadonlySet<SeatId>; // the seats of people with an open socket
