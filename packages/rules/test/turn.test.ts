@@ -108,21 +108,23 @@ describe('a bank property', () => {
     expect(state.phase).toBe('roll');
   });
 
-  it('stays with the bank when declined', () => {
+  it('goes to an auction when declined', () => {
     const { state, events } = apply(offered().state, 0, { type: 'decline' }, chance(1, 1));
     expect(events).toEqual([
       { type: 'purchaseDeclined', seat: 0, space: 3 },
-      { type: 'turnStarted', seat: 1, round: 1 },
+      { type: 'auctionStarted', space: 3, in: [1, 2, 3, 0] },
+      { type: 'bidAsked', seat: 1 },
     ]);
-    expect(state.deeds).toEqual({});
+    expect(state).toMatchObject({ phase: 'auction', turn: 0, deeds: {} });
     expect(state.seats[0]?.cash).toBe(800_000);
   });
 
-  it('is not offered to a seat without the price', () => {
+  it('is not offered to a seat without the price, it goes to an auction at once', () => {
     const { state, events } = roll(game({ seats: { 0: { cash: 700_000 } } }), 1, 2);
     expect(events.slice(2)).toEqual([
       { type: 'cannotAfford', seat: 0, space: 3, price: 800_000 },
-      { type: 'turnStarted', seat: 1, round: 1 },
+      { type: 'auctionStarted', space: 3, in: [1, 2, 3, 0] },
+      { type: 'bidAsked', seat: 1 },
     ]);
     expect(state.deeds).toEqual({});
   });

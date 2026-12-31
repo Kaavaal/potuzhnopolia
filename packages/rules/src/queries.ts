@@ -22,7 +22,18 @@ export function legalActions(state: GameState, seat: SeatId): Action[] {
   if (state.status !== 'active' || seat !== actor(state)) return [];
   if (state.phase === 'roll') return [{ type: 'roll' }];
   if (state.phase === 'buy') return [{ type: 'buy' }, { type: 'decline' }];
+  if (state.phase === 'auction') {
+    const bid: Action[] = seatOf(state, seat).cash >= nextBid(state) ? [{ type: 'bid' }] : [];
+    return [...bid, { type: 'pass' }];
+  }
   return [];
+}
+
+// The only sum that can be bid now: half the list price first, then a step higher (rules.md section 7).
+export function nextBid({ auction }: GameState): number {
+  if (!auction) return 0;
+  const price = priceOf(auction.space);
+  return auction.price === 0 ? price / 2 : auction.price + Math.ceil(price / 1_000_000) * 100_000;
 }
 
 // Trade is slice 8: nobody may offer one yet.

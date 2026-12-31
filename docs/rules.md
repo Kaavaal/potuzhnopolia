@@ -177,8 +177,8 @@ Every event has `type` and the fields below. `evolve` applies exactly the listed
 | `bidAsked` | `seat` | `auction.seat = seat` |
 | `bidPlaced` | `seat`, `space`, `amount` | `auction.price = amount`, `auction.leader = seat` |
 | `bidPassed` | `seat`, `space`, `reason` (`choice` or `cash`) | `seat` leaves `auction.in` |
-| `auctionWon` | `seat`, `space`, `amount` | `cash -= amount`, `deeds[space] = { owner: seat, floors: 0 }`, `auction = null` |
-| `auctionUnsold` | `space` | `auction = null` |
+| `auctionWon` | `seat`, `space`, `amount` | `cash -= amount`, `deeds[space] = { owner: seat, floors: 0 }`, `auction = null`, `phase = 'roll'` |
+| `auctionUnsold` | `space` | `auction = null`, `phase = 'roll'` |
 | `rentPaid` | `seat`, `to`, `space`, `amount` | `seat` cash `-= amount`, `to` cash `+= amount` |
 | `taxPaid` | `seat`, `space`, `amount` | `cash -= amount` |
 | `cardDrawn` | `seat`, `space`, `card` | none |

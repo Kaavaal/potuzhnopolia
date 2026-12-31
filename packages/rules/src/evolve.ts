@@ -1,6 +1,8 @@
-import type { GameEvent, GameState, Seat, SeatId, Step } from './types.js';
+import type { Auction, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
 
 export const seatOf = (state: GameState, id: SeatId) => state.seats[id] as Seat;
+// Only while the phase is `auction`.
+export const auctionOf = (state: GameState) => state.auction as Auction;
 
 const withSeat = (state: GameState, id: SeatId, patch: Partial<Seat>): GameState => ({
   ...state,
@@ -28,6 +30,27 @@ export function evolve(state: GameState, event: GameEvent): GameState {
         ...addCash(state, event.seat, -event.price),
         deeds: { ...state.deeds, [event.space]: { owner: event.seat, floors: 0 } },
       };
+    case 'auctionStarted': {
+      const auction = { space: event.space, price: 0, leader: null, seat: event.in[0] as SeatId, in: event.in };
+      return { ...state, phase: 'auction', auction };
+    }
+    case 'bidAsked':
+      return { ...state, auction: { ...auctionOf(state), seat: event.seat } };
+    case 'bidPlaced':
+      return { ...state, auction: { ...auctionOf(state), price: event.amount, leader: event.seat } };
+    case 'bidPassed': {
+      const auction = auctionOf(state);
+      return { ...state, auction: { ...auction, in: auction.in.filter((id) => id !== event.seat) } };
+    }
+    case 'auctionWon':
+      return {
+        ...addCash(state, event.seat, -event.amount),
+        deeds: { ...state.deeds, [event.space]: { owner: event.seat, floors: 0 } },
+        phase: 'roll',
+        auction: null,
+      };
+    case 'auctionUnsold':
+      return { ...state, phase: 'roll', auction: null };
     case 'rentPaid':
       return addCash(addCash(state, event.seat, -event.amount), event.to, event.amount);
     case 'taxPaid':
