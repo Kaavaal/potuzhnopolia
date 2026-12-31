@@ -1,0 +1,80 @@
+{
+  "mode": "long",
+  "status": "active",
+  "round": 6,
+  "turn": 2,
+  "phase": "auction",
+  "dice": [6, 5],
+  "seats": [
+    {
+      "id": 0,
+      "kind": "bot",
+      "bot": "cautious",
+      "name": "Гречка",
+      "piece": "varenyk",
+      "cash": 10210000,
+      "position": 35,
+      "inJail": false,
+      "bankrupt": false,
+      "lastOffer": null,
+      "place": null
+    },
+    {
+      "id": 1,
+      "kind": "bot",
+      "bot": "steady",
+      "name": "Бублик",
+      "piece": "melon",
+      "cash": 7280000,
+      "position": 10,
+      "inJail": true,
+      "bankrupt": false,
+      "lastOffer": null,
+      "place": null
+    },
+    {
+      "id": 2,
+      "kind": "bot",
+      "bot": "bold",
+      "name": "Калач",
+      "piece": "mug",
+      "cash": 7370000,
+      "position": 11,
+      "inJail": false,
+      "bankrupt": false,
+      "lastOffer": null,
+      "place": null
+    },
+    {
+      "id": 3,
+      "kind": "bot",
+      "bot": "steady",
+      "name": "Сирник",
+      "piece": "corn",
+      "cash": 14490000,
+      "position": 31,
+      "inJail": false,
+      "bankrupt": false,
+      "lastOffer": null,
+      "place": null
+    }
+  ],
+  "deeds": {
+    "3": { "owner": 0, "floors": 0 },
+    "9": { "owner": 2, "floors": 0 },
+    "12": { "owner": 1, "floors": 0 },
+    "13": { "owner": 0, "floors": 0 },
+    "15": { "owner": 0, "floors": 0 },
+    "16": { "owner": 2, "floors": 0 },
+    "19": { "owner": 2, "floors": 0 },
+    "21": { "owner": 1, "floors": 0 },
+    "26": { "owner": 1, "floors": 0 },
+    "29": { "owner": 1, "floors": 0 },
+    "31": { "owner": 2, "floors": 0 },
+    "32": { "owner": 2, "floors": 0 },
+    "35": { "owner": 1, "floors": 0 }
+  },
+  "auction": { "space": 11, "price": 750000, "leader": 3, "seat": 0, "in": [3, 0, 1, 2] },
+  "trade": null,
+  "result": null
+}
