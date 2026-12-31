@@ -2,7 +2,7 @@
 import { apply } from './apply.js';
 import { BOARD, BOT_RESERVE, JAIL_FINE } from './board.js';
 import { auctionOf, seatOf } from './evolve.js';
-import { actor, groupOf, nextBid, priceOf, spaceAt } from './queries.js';
+import { actor, buildable, floorCostOf, groupOf, nextBid, priceOf, spaceAt } from './queries.js';
 import type { Action, BotProfile, Chance, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
 
 // Is this place the only one of a district the seat lacks?
@@ -39,12 +39,23 @@ function bids(state: GameState, { id, cash }: Seat, profile: BotProfile, nerve: 
   return nextBid(state) * 100 <= limit * nerve;
 }
 
+// Among the floors that leave the reserve: the latest district in board order, then its lowest street.
+function builds(state: GameState, { id, cash }: Seat, profile: BotProfile): Action {
+  const district = (space: number) => spaceAt(space).g ?? 0;
+  const [space] = buildable(state, id)
+    .filter((street) => cash - floorCostOf(street) >= BOT_RESERVE[profile])
+    .sort((a, b) => district(b) - district(a) || a - b);
+  return space === undefined ? { type: 'endTurn' } : { type: 'build', space };
+}
+
 // For actor(state). A person who is away is played as `steady`.
 export function botAction(state: GameState, { nerve }: Chance): Action {
   const seat = seatOf(state, actor(state));
   const profile = seat.bot ?? 'steady';
   if (state.phase === 'buy') return { type: buys(state, seat, profile) ? 'buy' : 'decline' };
   if (state.phase === 'auction') return { type: bids(state, seat, profile, nerve) ? 'bid' : 'pass' };
+  // Before the pound: a seat towed there builds at the end of the same turn.
+  if (state.phase === 'build') return builds(state, seat, profile);
   if (seat.inJail) {
     const free = BOARD.some(({ i, price }) => price !== undefined && !state.deeds[i]);
     const spare = seat.cash - JAIL_FINE >= BOT_RESERVE[profile];

@@ -1,4 +1,4 @@
-// rules.md section 11: the purchase, the roll, the stand-in and runBots.
+// rules.md section 11: the purchase, the build, the roll, the stand-in and runBots.
 import { describe, expect, it } from 'vitest';
 import { actor, apply, botAction, type GameState, runBots, type SeatId, type SeatSetup } from '../src/index.js';
 import { BOTS, chance, game } from './table.js';
@@ -52,6 +52,45 @@ describe('a bot offered a place', () => {
     expect(decides(0, 18, 3_400_000, {}, setup)).toBe('buy');
     expect(decides(0, 18, 3_300_000, {}, setup)).toBe('decline');
     expect(decides(0, 18, 9_000_000, { 16: BOLD }, setup)).toBe('decline');
+  });
+});
+
+// Seat `turn` is in the build phase and holds the whole district of 3 (500 000 a floor) and of 16 (1 400 000).
+function builds(turn: SeatId, cash: number, floors: Record<number, number> = {}, setup = BOTS, seat = {}) {
+  const owns = Object.fromEntries([1, 3, 16, 18, 19].map((space) => [space, turn]));
+  const state: GameState = {
+    ...game({ turn, seats: { [turn]: { cash, ...seat } }, owns, floors }, setup),
+    phase: 'build',
+  };
+  return botAction(state, chance(1, 1));
+}
+
+describe('a bot that may build', () => {
+  it.each([
+    [CAUTIOUS, 2_500_000],
+    [STEADY, 1_500_000],
+    [BOLD, 500_000],
+  ])('in seat %i keeps its reserve of %i', (turn, reserve) => {
+    expect(builds(turn, reserve + 1_400_000)).toEqual({ type: 'build', space: 16 });
+    // too little for the latest district, enough for the cheap one
+    expect(builds(turn, reserve + 1_300_000)).toEqual({ type: 'build', space: 1 });
+    expect(builds(turn, reserve + 400_000)).toEqual({ type: 'endTurn' });
+  });
+
+  it('builds in the latest district, at its lowest street that is behind', () => {
+    expect(builds(STEADY, 15_000_000, { 16: 1 })).toEqual({ type: 'build', space: 18 });
+    expect(builds(STEADY, 15_000_000, { 16: 5, 18: 5, 19: 5 })).toEqual({ type: 'build', space: 1 });
+  });
+
+  it('builds from the pound too', () => {
+    const towed = { inJail: true, position: 10 };
+    expect(builds(STEADY, 15_000_000, {}, BOTS, towed)).toEqual({ type: 'build', space: 16 });
+  });
+
+  it('plays a person who is away as steady', () => {
+    const setup = [PERSON, ...BOTS.slice(1)];
+    expect(builds(0, 2_900_000, {}, setup)).toEqual({ type: 'build', space: 16 });
+    expect(builds(0, 2_800_000, {}, setup)).toEqual({ type: 'build', space: 1 });
   });
 });
 
