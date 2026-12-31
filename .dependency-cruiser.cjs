@@ -64,9 +64,9 @@ module.exports = {
     },
     {
       name: 'scene-standalone',
-      comment: 'The scene wrapper takes only types of @game/rules.',
+      comment: 'Outside look/ the scene takes only types of @game/rules.',
       severity: 'error',
-      from: { path: `${web}scene/index\\.ts$` },
+      from: { path: `${web}scene/(?!look/)` },
       to: { path: '^packages/rules/', dependencyTypesNot: ['type-only'] },
     },
     {
