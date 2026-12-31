@@ -157,6 +157,86 @@ describe.each([
     expect(batches(third.received)).toEqual(batches(first.received));
   });
 
+  // Two people, seats 1 and 3, seat 1 in turn: it holds space 1, seat 3 holds space 3 and the bot in seat 0 space 6.
+  async function traders() {
+    const t = makeTestRoom({ rebuild });
+    const tokens = ['a'.repeat(43), 'b'.repeat(43)] as const;
+    await seatAt(t, [1, 3], tokens);
+    const state = t.state();
+    state.deeds = { 1: { owner: 1, floors: 0 }, 3: { owner: 3, floors: 0 }, 6: { owner: 0, floors: 0 } };
+    t.db.prepare('UPDATE room SET state = ?').run(JSON.stringify(state));
+    const [first, third] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    return { t, first, third, tokens };
+  }
+  const offer = (to: number, mine: number, theirs: number, cash = 0) => ({
+    type: 'proposeTrade',
+    to,
+    give: { deeds: [mine], cash },
+    take: { deeds: [theirs], cash: 0 },
+  });
+
+  it('brings a deal to the other person, who accepts it (AC-22, AC-50)', async () => {
+    const { t, first, third, tokens } = await traders();
+    const version = view(first.received).version;
+    await t.say(first, { type: 'act', version, action: offer(3, 1, 3, 100_000) });
+    const offered = view(third.received);
+    expect(offered.state.trade).toEqual({
+      from: 1,
+      to: 3,
+      give: { deeds: [1], cash: 100_000 },
+      take: { deeds: [3], cash: 0 },
+    });
+    expect(actor(offered.state)).toBe(3);
+    expect(batches(third.received)).toEqual(batches(first.received));
+    // It waits in the database: who comes back sees it.
+    expect(view((await t.hello(tokens[1])).received).state.trade).toEqual(offered.state.trade);
+    // Only the seat that was asked answers it.
+    await t.say(first, { type: 'act', version: offered.version, action: { type: 'acceptTrade' } });
+    expect(refusals(first)).toEqual(['conflict']);
+
+    await t.say(third, { type: 'act', version: offered.version, action: { type: 'acceptTrade' } });
+    const after = view(first.received).state;
+    expect(after.trade).toBeNull();
+    expect([after.deeds[1]?.owner, after.deeds[3]?.owner]).toEqual([3, 1]);
+    expect(after.seats[1]?.cash).toBe((offered.state.seats[1]?.cash ?? 0) - 100_000);
+    expect(after.seats[3]?.cash).toBe((offered.state.seats[3]?.cash ?? 0) + 100_000);
+    expect(after).toEqual(t.state());
+    expect(view(third.received).state).toEqual(after);
+  });
+
+  it('brings a deal to a bot, which answers in the same batch (AC-20)', async () => {
+    const { t, first } = await traders();
+    await t.say(first, { type: 'act', version: view(first.received).version, action: offer(0, 1, 6) });
+    const [batch] = batches(first.received);
+    expect(batch?.events.map((event) => event.type)).toEqual(['tradeProposed', 'tradeDeclined']);
+    expect(actor(view(first.received).state)).toBe(1);
+  });
+
+  it('refuses a malformed deal as invalid and a deal that is not allowed as a conflict (AC-21)', async () => {
+    const { t, first, third } = await traders();
+    const before = t.stored();
+    const version = view(first.received).version;
+    const whole = offer(3, 1, 3);
+    const malformed = [
+      { ...whole, to: 4 },
+      { ...whole, from: 1 },
+      { type: 'proposeTrade', to: 3, give: whole.give },
+      { ...whole, give: { deeds: [1] } },
+      { ...whole, give: { deeds: ['1'], cash: 0 } },
+      { ...whole, give: { deeds: [1], cash: -100_000 } },
+      { ...whole, give: { deeds: [1], cash: 0, floors: 1 } },
+    ];
+    for (const action of malformed) await t.say(first, { type: 'act', version, action });
+    expect(refusals(first)).toEqual(malformed.map(() => 'invalid'));
+    // Somebody else's place, itself as the other side, and the same place twice.
+    for (const action of [offer(3, 3, 1), offer(1, 1, 3), offer(3, 1, 1)]) {
+      await t.say(first, { type: 'act', version, action });
+    }
+    expect(refusals(first).slice(malformed.length)).toEqual(['conflict', 'conflict', 'conflict']);
+    expect(t.stored()).toEqual(before);
+    expect(batches(third.received)).toEqual([]);
+  });
+
   it.each([[[2]], [[1, 3]]] as const)('seats people at %j and plays to the end (AC-43)', async (seats) => {
     const t = makeTestRoom({ rebuild });
     const tokens = seats.map((seat) => String(seat).repeat(43));
