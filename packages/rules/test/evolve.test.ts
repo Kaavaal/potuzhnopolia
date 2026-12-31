@@ -1,4 +1,4 @@
-// Rows of rules.md section 3 checked on `evolve` alone: floors, and trade, which no action emits before slice 8.
+// Rows of rules.md section 3 checked on `evolve` alone: floors and trade.
 import { describe, expect, it } from 'vitest';
 import { evolve, type GameEvent, type Trade } from '../src/index.js';
 import { game } from './table.js';
