@@ -73,4 +73,24 @@ describe('the round limit', () => {
       { seat: 3, place: 4, netWorth: 9_000_000 },
     ]);
   });
+
+  // 500 000 a floor in district 0, 2 000 000 in district 7
+  it('counts every floor at its cost', () => {
+    const state = game({
+      turn: 3,
+      round: 40,
+      seats: { 0: { cash: 1_000_000 }, 1: { cash: 16_000_000 }, 3: still() },
+      owns: { 1: 0, 3: 0, 37: 0, 39: 0 },
+      floors: { 1: 2, 3: 1, 37: 1, 39: 1 },
+    });
+    // 1 000 000 + 9 400 000 of places + 1 500 000 + 4 000 000 of floors
+    expect(netWorth(state, 0)).toBe(15_900_000);
+    const { state: after } = roll(
+      { ...state, seats: state.seats.map((s) => (s.id === 1 ? { ...s, cash: 15_800_000 } : s)) },
+      1,
+      1,
+    );
+    expect(after.result?.winner).toBe(0);
+    expect(after.result?.standings[0]).toEqual({ seat: 0, place: 1, netWorth: 15_900_000 });
+  });
 });

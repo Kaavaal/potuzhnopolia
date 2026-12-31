@@ -26,16 +26,23 @@ interface Change {
   seats?: Partial<Record<SeatId, Partial<Seat>>>;
   // space -> owner
   owns?: Record<number, SeatId>;
+  // space -> floors, on a place of `owns`
+  floors?: Record<number, number>;
 }
 
-export function game({ turn = 0, round = 1, seats = {}, owns = {} }: Change = {}, setup = BOTS): GameState {
+export function game(
+  { turn = 0, round = 1, seats = {}, owns = {}, floors = {} }: Change = {},
+  setup = BOTS,
+): GameState {
   const fresh = createGame({ mode: 'long', deal: null, seats: setup });
   return {
     ...fresh,
     turn,
     round,
     seats: fresh.seats.map((seat) => ({ ...seat, ...seats[seat.id] })),
-    deeds: Object.fromEntries(Object.entries(owns).map(([space, owner]) => [space, { owner, floors: 0 }])),
+    deeds: Object.fromEntries(
+      Object.entries(owns).map(([space, owner]) => [space, { owner, floors: floors[Number(space)] ?? 0 }]),
+    ),
   };
 }
 

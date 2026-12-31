@@ -1,6 +1,6 @@
-// rules.md section 10, without floors (slice 3).
+// rules.md section 10.
 import { describe, expect, it } from 'vitest';
-import { rentFor, type SeatId } from '../src/index.js';
+import { holdsDistrict, rentFor, type SeatId } from '../src/index.js';
 import { game, roll } from './table.js';
 
 const owns = (...spaces: number[]) => game({ owns: Object.fromEntries(spaces.map((space) => [space, 1 as SeatId])) });
@@ -16,6 +16,33 @@ describe('rent', () => {
     expect(rentFor(owns(16, 18, 19), 16, 7)).toBe(300_000);
     expect(rentFor(owns(16, 18, 19), 19, 7)).toBe(340_000);
     expect(rentFor(owns(1, 3), 1, 7)).toBe(40_000);
+  });
+
+  // Фора with its district
+  it.each([
+    [1, 750_000],
+    [2, 2_100_000],
+    [3, 4_800_000],
+    [4, 6_000_000],
+    [5, 7_500_000],
+  ])('with %i floors is its row of the board, not doubled', (floors, rent) => {
+    const state = game({ owns: { 16: 1, 18: 1, 19: 1 }, floors: { 16: floors } });
+    expect(rentFor(state, 16, 7)).toBe(rent);
+  });
+
+  it('without floors stays doubled beside a built street', () => {
+    const state = game({ owns: { 37: 1, 39: 1 }, floors: { 39: 1 } });
+    expect(rentFor(state, 37, 7)).toBe(680_000);
+    expect(rentFor(state, 39, 7)).toBe(1_900_000);
+  });
+
+  it('is doubled and built on only for the seat that holds the whole district', () => {
+    const state = owns(16, 18, 19, 5, 15, 25, 35);
+    expect(holdsDistrict(state, 1, 18)).toBe(true);
+    expect(holdsDistrict(state, 2, 18)).toBe(false);
+    expect(holdsDistrict(owns(16, 18), 1, 18)).toBe(false);
+    // transport places are a group, not a district
+    expect(holdsDistrict(state, 1, 5)).toBe(false);
   });
 
   it('is not doubled by a district of two owners', () => {
