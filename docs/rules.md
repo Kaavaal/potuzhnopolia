@@ -610,7 +610,7 @@ with it, at the final count a place counts at its list price.
 largest of
 
 1. `up(max(200 000 - mine, (theirs - mine) / 2))`: it gains at least 200 000 and at least as much as the other side
-2. `-max(0, down(cash - reserve))`: when it pays, its reserve stays
+2. `-max(0, down(cash - reserve))`: when it pays, its reserve stays. A person has no reserve
 3. `-ceiling`, with `ceiling = down((1 + fade) x list prices it gets - list prices it gives)`: the **second limit**, it never
    parts with more than two list prices of what it gets, as in an auction; at the final count with one
 
