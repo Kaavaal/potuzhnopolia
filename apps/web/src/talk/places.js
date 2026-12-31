@@ -51,7 +51,7 @@ export const PLACE_TEXT = {
   subs: 'Безкоштовний тиждень закінчився у вересні. Позаминулому.',
   bukovel: 'Перший спуск на лижах, решта на тому, на чому сидять.',
 };
-// The cards of the two card spaces («Шанс»). What a card pays or takes is the engine's, not written here.
+// The cards of the card spaces («Кешбек» and «Сповіщення»). What a card pays or takes is the engine's, not written here.
 /** @type {Readonly<Record<CardId, string>>} */
 export const CARD_TEXT = {
   grandma: 'Бабуся передала пиріжки. На дні пакета конверт.',
