@@ -58,6 +58,14 @@ export interface Space {
   fee?: number;                // tax only
 }
 
+// GROUPS: the 8 districts at the index of their `g`, then transport and connection (section 9)
+export interface Group { id: string; spaces: number[] }
+// CARDS (section 9); `space` is where a moveTo card goes
+export type Card =
+  | { id: CardId; effect: 'collect' | 'pay' | 'payPerFloor'; amount: number }
+  | { id: CardId; effect: 'moveTo'; space: number }
+  | { id: CardId; effect: 'jail' };
+
 export interface Seat {
   id: SeatId;                  // also the order of play
   kind: 'human' | 'bot';
