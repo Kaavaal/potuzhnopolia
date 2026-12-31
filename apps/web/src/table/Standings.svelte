@@ -129,8 +129,10 @@ const line = $derived(
     {#if mine}
       <b>{mine.place}</b>
       <Token seat={mine.seat} piece={mine.piece} />
-      <span class="cash"><small>{uk.standings.cash}</small> <strong>{money(mine.cash)}</strong></span>
-      {#if delta}<span class={['flash', { minus: flash < 0 }]}>{delta}</span>{/if}
+      <span class="sum">
+        <span><small>{uk.standings.cash}</small> <strong>{money(mine.cash)}</strong></span>
+        {#if delta}<span class={['flash', { minus: flash < 0 }]}>{delta}</span>{/if}
+      </span>
     {/if}
     <span class="order" aria-hidden="true">
       {#each rows as row (row.seat)}
@@ -358,6 +360,12 @@ const line = $derived(
     padding: 0 9px;
     white-space: nowrap;
     --tok: 22px;
+  }
+  /* what was paid stands under the cash: beside it there is no room for the four pieces */
+  .sum {
+    display: grid;
+    justify-items: start;
+    line-height: 20px;
   }
   .line small {
     color: var(--color-text-muted);

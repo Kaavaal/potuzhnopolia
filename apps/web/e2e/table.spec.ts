@@ -313,6 +313,7 @@ for (const [width, height] of [
   [800, 1000],
   [667, 375],
   [390, 844],
+  [360, 640],
 ] as const) {
   test(`cash is whole beside what has just been paid at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -324,7 +325,19 @@ for (const [width, height] of [
     ]);
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: /^Сплатити/ }).click();
-    if (width < 600) await page.locator('.line').click();
+    if (width < 600) {
+      // The closed line of a phone holds the sum, what was paid, all four pieces and the arrow, and grows no higher.
+      const line = page.locator('.line');
+      await expect(line.locator('.flash')).toHaveText('−11,24\u00a0млн');
+      await expect(line.locator('strong')).toHaveText('101,1\u00a0млн\u00a0₴');
+      const past = await line.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+      expect(past).toEqual([0, 0]);
+      expect((await line.boundingBox())?.height).toBeCloseTo(44, 0);
+      for (const piece of await line.locator('.order [data-seat]').all()) {
+        await expect(piece).toBeInViewport({ ratio: 1 });
+      }
+      await line.click();
+    }
     const mine = page.locator('li[data-seat="0"] .low');
     await expect(mine.locator('.flash')).toHaveText('−11,24\u00a0млн');
     await expect(mine.locator('b')).toHaveText('101,1\u00a0млн');
