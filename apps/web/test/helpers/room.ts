@@ -1,14 +1,13 @@
 // A room that follows docs/protocol.md over fake sockets and plays the recorded game batch by batch.
 
-import { readFileSync } from 'node:fs';
 import type { ServerMessage, TableSeat } from '@game/protocol';
 import { evolve, type GameState } from '@game/rules';
 import type { Socket } from '../../src/api/connection.js';
+import fixture from '../fixtures/game.json' with { type: 'json' };
 import type { Recording } from './record.js';
 
-export const recording = JSON.parse(
-  readFileSync(new URL('../fixtures/game.json', import.meta.url), 'utf8'),
-) as Recording;
+// Imported and not read, so that a browser can run it too.
+export const recording = fixture as unknown as Recording;
 
 export class FakeSocket implements Socket {
   sent: string[] = [];
