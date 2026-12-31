@@ -79,7 +79,7 @@ who watches gets every message and stays `online: true`, but nobody is hurried o
 | Who counts | the room, with its alarm. The page only shows `leftMs` |
 | The time is up | the seat becomes away and the stand-in decides ([rules.md](rules.md) section 11). While the seat is away and another person is present its decisions are made at once |
 | The line is lost | nothing at once: the seat is `online: false` and the deadline runs as usual |
-| Coming back | `hello` with the seat's token, or `back`. The seat is present from the next decision on |
+| Coming back | `hello` with the seat's token, `back`, or an accepted `act`. The seat is present from the next decision on; a refused `act` changes nothing |
 | Nobody else is present | the deadline is dropped and the game stands where it is, away or not, also while bankrupt people watch. The first person still in the game who comes back goes on from there; when a second one is back the deadline is set anew, in full |
 | Every person is bankrupt | the bots play the game out in the batch that made it so |
 | The room restarts | every socket is closed, so nobody is present: a deadline from before is dropped, and set anew by the rule above |

@@ -345,6 +345,65 @@ describe.each([
     expect([t.stored().status, t.clock.time]).toEqual(['active', waited]);
   });
 
+  it('gives the seat back with an accepted action, not with a refused one (AC-52)', async () => {
+    const { t, deadline, act, ruin } = await seated([0, 2, 3]);
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    const three = await t.hello(tokens[2]);
+    t.pass(45_000);
+    while (actor(t.state()) === 2) await act(two);
+    t.pass(70_000);
+    t.drop(one);
+    await ruin(two);
+    expect([actor(t.state()), awayIn(two)]).toEqual([3, [0, 3]]);
+
+    const before = [t.stored(), deadline(), two.received.length];
+    const version = Number(t.stored().version);
+    await t.say(three, { type: 'act', version: version - 1, action: roll });
+    await t.say(three, { type: 'act', version, action: { type: 'bid' } });
+    expect(refusals(three)).toEqual(['conflict', 'conflict']);
+    expect([t.stored(), deadline(), two.received.length]).toEqual(before);
+    expect(t.db.prepare('SELECT seat FROM seats WHERE away = 1 ORDER BY seat').all()).toEqual([
+      { seat: 0 },
+      { seat: 3 },
+    ]);
+
+    await t.say(three, { type: 'act', version, action: choose(t.state()) });
+    expect([awayIn(two), awayIn(three)]).toEqual([[0], [0]]);
+    // Seat 0 is played for again, round after round, and nobody has said `back`.
+    const waited = t.clock.time;
+    const { round } = t.state();
+    while (t.state().round < round + 2) {
+      expect(actor(t.state())).toBe(3);
+      await t.say(three, { type: 'act', version: t.stored().version, action: choose(t.state()) });
+    }
+    expect([t.stored().status, t.clock.time, refusals(three).length]).toEqual(['active', waited, 2]);
+  });
+
+  it('hurries an absent person again once the one who was away has acted (AC-52)', async () => {
+    const { t, deadline, act, ruin } = await seated([0, 2, 3]);
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    const three = await t.hello(tokens[2]);
+    while (actor(t.state()) === 0) await act(one);
+    while (actor(t.state()) === 2) await act(two);
+    t.pass(70_000);
+    expect([actor(t.state()), awayIn(two)]).toEqual([0, [3]]);
+    t.drop(one);
+    await ruin(two);
+    expect([actor(t.state()), awayIn(two), deadline()]).toEqual([3, [3], null]);
+
+    while (actor(t.state()) === 3) {
+      await t.say(three, { type: 'act', version: t.stored().version, action: choose(t.state()) });
+    }
+    expect(refusals(three)).toEqual([]);
+    expect(awayIn(two)).toEqual([]);
+    expect(table(three).deadline).toEqual({ seat: 0, leftMs: 45_000 });
+    expect(deadline()).toBe(t.clock.time + 45_000);
+    t.pass(45_000);
+    expect(awayIn(three)).toEqual([0]);
+  });
+
   it('plays for the one who is away as soon as another comes back', async () => {
     const { t } = await seated();
     const one = await t.hello(tokens[0]);

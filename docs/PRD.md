@@ -177,8 +177,8 @@ that closes each one is in tasks.md. Numbers are never reused.
   the fifth person gets 409 `full`, a taken name or piece its own code; `start` works for the host only and fills the free seats
   with bots; after it `POST .../seats` answers 409 `started`.
 - AC-52 `[room]` With two people present the actor has 45 s (a bid 20 s) plus 8 s for each bot turn before it, at most 24 s. When
-  it runs out the stand-in decides, the seat is away and is played at once from then on; `hello` or `back` gives it back from the
-  next decision.
+  it runs out the stand-in decides, the seat is away and is played at once from then on; `hello`, `back` or an accepted `act`
+  gives it back from the next decision.
 - AC-53 `[room]` In a game of one person there is never a deadline. When nobody else is present the deadline is dropped and
   nothing is played, however long it takes. A bankrupt person who watches does not count: the game waits for the last person still
   in it as a game of one does.
