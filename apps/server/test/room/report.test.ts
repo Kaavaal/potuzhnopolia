@@ -131,6 +131,20 @@ describe.each([
     expect(t.room.owed()).toBeNull();
   });
 
+  it('keeps the time of the alarm when it is built again while a report is owed', async () => {
+    const { t, one } = await begun();
+    t.crashes = true;
+    await t.say(one, { type: 'act', version: 0, action: roll });
+    const due = t.clock.time + REPORT_SECONDS * 1000;
+    expect(t.alarms.at(-1)).toBe(due);
+    for (const time of [due - 1000, due]) {
+      t.clock.time = time;
+      t.restart();
+      expect(t.room.owed()).not.toBeNull();
+      expect(t.alarms.at(-1)).toBe(due);
+    }
+  });
+
   it('counts once a report whose answer was lost', async () => {
     const { t, one } = await begun();
     t.count = (owed) => {

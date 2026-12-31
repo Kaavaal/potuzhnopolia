@@ -56,7 +56,7 @@ export class Room {
     this.ports = ports;
     this.store = new Store(ports.sql);
     // A new instance has no timer: after a restart of the spare, or when the platform gave up retrying an alarm.
-    const until = this.rings(this.store.deadline());
+    const until = this.store.deadline();
     if (until !== null) ports.alarm.set(until);
     // A socket can sleep through a publication, and its page does not say `hello` again.
     for (const socket of ports.sockets.open()) {

@@ -504,7 +504,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 | --- | --- | --- |
 | rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode |
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
-| shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
+| shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, and one for a room that sleeps until its alarm, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
 | browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
 | look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |

@@ -16,7 +16,7 @@ import { parse } from 'yaml';
 import { REQUESTS_A_MINUTE } from '../../src/limit.js';
 import { batches, choose, view } from '../helpers/client.js';
 import { PERSON } from '../helpers/room.js';
-import { SHORT } from './short.js';
+import { ASLEEP, SHORT } from './short.js';
 
 export const server = fileURLToPath(new URL('../..', import.meta.url));
 export const SEED = 'shells';
@@ -415,6 +415,28 @@ export function shellSuite(name: string, start: Start) {
       two.socket.close();
     });
   });
+}
+
+// The room is out of memory when its alarm rings.
+export function asleepTest(name: string, start: Start) {
+  it.concurrent(`${name} counts a game whose report was lost and that nobody opens again (AC-38)`, async () => {
+    const data = mkdtempSync(join(tmpdir(), 'asleep-'));
+    const running = await start(data);
+    try {
+      const { gameId, playerToken } = await createIn(running);
+      const mine = await helloTo(addressOf(running, gameId), playerToken, null);
+      mine.send({ type: 'act', version: 0, action: { type: 'roll' } });
+      await mine.until(() => batches(mine.received).length > 0);
+      mine.socket.close();
+      await once(mine.socket, 'close');
+      const started = async () => (await metricsOf(running))[games('long', 'no', 'started')];
+      expect(await started()).toBe(0);
+      await vi.waitFor(async () => expect(await started()).toBe(1), { timeout: ASLEEP * 2000, interval: 200 });
+    } finally {
+      await running.kill();
+      rmSync(data, { recursive: true, force: true });
+    }
+  }, 60_000);
 }
 
 // The alarm of a shell, with the times of short.ts.
