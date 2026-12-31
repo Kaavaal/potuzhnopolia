@@ -1,9 +1,10 @@
-// Seeded long games with the invariants of rules.md section 12 that apply to slices 1 to 4: after every event,
-// or, for what rules.md marks with *, after every action.
+// Seeded games with the invariants of rules.md section 12: after every event, or, for what rules.md marks with *,
+// after every action.
 // Every sum here is written from the tables of rules.md, not taken from the engine.
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
+  type Action,
   actor,
   apply,
   botAction,
@@ -11,13 +12,18 @@ import {
   type Chance,
   createGame,
   type Die,
+  drawDeal,
   evolve,
   type GameEvent,
   type GameState,
   legalActions,
+  type Mode,
   runBots,
+  type SeatId,
   type SeatSetup,
   type Step,
+  type Trade,
+  type TradeSide,
 } from '../src/index.js';
 import { seeded } from './seeded.js';
 import { BOTS } from './table.js';
@@ -147,6 +153,19 @@ function checkDeeds(before: GameState, event: GameEvent, after: GameState) {
       );
       must(!better, 'the most built street is sold first, on a tie the higher', event);
     }
+  } else if (event.type === 'tradeAccepted') {
+    const { from, to, give, take } = event.trade;
+    const deeds = { ...before.deeds };
+    for (const [spaces, owner, next] of [
+      [give.deeds, from, to],
+      [take.deeds, to, from],
+    ] as const) {
+      for (const space of spaces) {
+        must(before.deeds[space]?.owner === owner, 'a deed of the side that gives it', event);
+        deeds[space] = { owner: next, floors: 0 };
+      }
+    }
+    must(isDeepStrictEqual(after.deeds, deeds), 'the deeds of a trade', event);
   } else must(isDeepStrictEqual(before.deeds, after.deeds), 'no other event moves a deed', event);
 }
 
@@ -185,8 +204,52 @@ function moneyOf(event: GameEvent): Record<number, number> {
     case 'rentPaid':
       must(event.to !== event.seat, 'rent to another seat', event);
       return { [event.seat]: -event.amount, [event.to]: event.amount };
+    case 'tradeAccepted': {
+      const { from, to, give, take } = event.trade;
+      return { [from]: take.cash - give.cash, [to]: give.cash - take.cash };
+    }
     default:
       return {};
+  }
+}
+
+// Section 14: the deal itself. A bankrupt seat is on neither side (invariant 4), a district with a floor stays
+// (invariant 11).
+function dealPasses(state: GameState, { from, to, give, take }: Trade) {
+  const deeds = [...give.deeds, ...take.deeds];
+  const holds = (id: SeatId, side: TradeSide) =>
+    state.seats[id]?.bankrupt === false &&
+    side.cash >= 0 &&
+    side.cash % 100_000 === 0 &&
+    side.cash <= (state.seats[id]?.cash ?? 0) &&
+    side.deeds.every(
+      (space) =>
+        state.deeds[space]?.owner === id && !district(space)?.[1].some((street) => floorsAt(state, street) > 0),
+    );
+  return (
+    from !== to && deeds.length > 0 && new Set(deeds).size === deeds.length && holds(from, give) && holds(to, take)
+  );
+}
+
+function checkTrade(before: GameState, event: GameEvent, after: GameState) {
+  if (event.type === 'tradeProposed') {
+    const { from } = event.trade;
+    must(before.trade === null && before.phase === 'roll' && from === before.turn, 'offered before the dice', event);
+    must(before.seats[from]?.lastOffer !== before.round, 'one offer a round', event);
+    must(after.seats[from]?.lastOffer === before.round, 'the offer uses up the round', event);
+    must(isDeepStrictEqual(after.trade, event.trade), 'the offer is open', event);
+  } else if (event.type === 'tradeAccepted' || event.type === 'tradeDeclined') {
+    must(isDeepStrictEqual(before.trade, event.trade), 'the answer is to the open offer', event);
+    must(after.trade === null, 'an answer closes the offer', event);
+  } else must(isDeepStrictEqual(before.trade, after.trade), 'no other event touches the offer', event);
+  // Invariant 11, the money: the four of them hold the same before and after.
+  const total = (state: GameState) => state.seats.reduce((sum, seat) => sum + seat.cash, 0);
+  if (event.type === 'tradeAccepted') must(total(before) === total(after), 'a trade adds no money', event);
+  // Invariant 10.
+  const { trade } = after;
+  if (trade) {
+    must(after.phase === 'roll' && trade.from === after.turn, 'an offer of the seat in turn', event);
+    must(dealPasses(after, trade), 'the open deal still passes', trade);
   }
 }
 
@@ -224,6 +287,7 @@ function check(before: GameState, event: GameEvent, after: GameState) {
     must(seat.cash - (before.seats[seat.id]?.cash ?? 0) === (money[seat.id] ?? 0), 'money moves by the event', event);
   }
   checkDeeds(before, event, after);
+  checkTrade(before, event, after);
   // Invariant 3.
   for (const [key, deed] of Object.entries(after.deeds)) {
     const space = Number(key);
@@ -255,7 +319,8 @@ function check(before: GameState, event: GameEvent, after: GameState) {
   if (event.type === 'wentBankrupt') {
     must(event.place === before.seats.filter((seat) => !seat.bankrupt).length, 'the place of a bankrupt', event);
   }
-  must(after.round >= 1 && after.round <= 40, 'the round is within the limit', after.round);
+  const limit = after.mode === 'long' ? 40 : 20;
+  must(after.round >= 1 && after.round <= limit, 'the round is within the limit', after.round);
   must((after.auction !== null) === (after.phase === 'auction'), 'an auction exactly in its phase', event);
   const { auction } = after;
   if (auction) {
@@ -268,7 +333,6 @@ function check(before: GameState, event: GameEvent, after: GameState) {
     const { leader } = auction;
     must(leader === null || (after.seats[leader]?.cash ?? 0) >= auction.price, 'the leader can pay', auction);
   }
-  must(after.trade === null, 'no trade yet', event);
 }
 
 // Between two actions: the build phase offers a floor, and invariant 8 for the seat that is asked.
@@ -340,11 +404,37 @@ function followed(state: GameState, step: Step): GameState {
 type Count = Map<string, number>;
 const add = (count: Count, key = '') => count.set(key, (count.get(key) ?? 0) + 1);
 
-// Action by action: a bot decides by botAction, a person picks any legal action.
-function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?: number) {
+// Now and then a person offers a deal that passes, fair or not.
+function offered(state: GameState, seat: SeatId, random: () => number): Action | null {
+  if (state.trade || state.phase !== 'roll' || state.seats[seat]?.lastOffer === state.round) return null;
+  const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)] as T;
+  const to = pick(state.seats.filter((other) => other.id !== seat && !other.bankrupt)).id;
+  const side = (id: SeatId): TradeSide => {
+    const held = Object.keys(state.deeds)
+      .map(Number)
+      .filter((space) => state.deeds[space]?.owner === id);
+    const steps = Math.floor((state.seats[id]?.cash ?? 0) / 100_000);
+    return {
+      deeds: held.length > 0 && random() < 0.7 ? [pick(held)] : [],
+      cash: random() < 0.5 ? 100_000 * Math.floor(random() * (steps + 1)) : 0,
+    };
+  };
+  const trade = { from: seat, to, give: side(seat), take: side(to) };
+  return dealPasses(state, trade) ? { type: 'proposeTrade', to, give: trade.give, take: trade.take } : null;
+}
+
+// Action by action: a bot decides by botAction, a person picks any legal action or offers a deal.
+function play(
+  seed: number,
+  setup: SeatSetup[],
+  count: Count = new Map(),
+  { mode = 'long', cash }: { mode?: Mode; cash?: number } = {},
+) {
   const random = seeded(seed);
   const chance = chances(random);
-  const fresh = createGame({ mode: 'long', deal: null, seats: setup });
+  // rules.md section 8: the short game starts with the gift.
+  const fresh = createGame({ mode, deal: mode === 'short' ? drawDeal(random) : null, seats: setup });
+  const offeredIn = new Map<SeatId, number>();
   const seats = fresh.seats.map((seat) => ({ ...seat, cash: cash ?? seat.cash }));
   let state = frozen({ ...fresh, seats });
   const happened = new Set<GameEvent['type']>();
@@ -353,9 +443,20 @@ function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?:
     const seat = actor(state);
     const legal = legalActions(state, seat);
     const next = chance();
-    const action =
-      state.seats[seat]?.kind === 'bot' ? botAction(state, next) : legal[Math.floor(random() * legal.length)];
-    must(!!action && legal.some((one) => one.type === action.type), 'the action is legal', { seed, action });
+    const bot = state.seats[seat]?.kind === 'bot';
+    const action = bot
+      ? botAction(state, next)
+      : ((random() < 0.3 ? offered(state, seat, random) : null) ?? legal[Math.floor(random() * legal.length)]);
+    // An offer is not listed among the legal actions: apply checks it.
+    must(!!action && (action.type === 'proposeTrade' || legal.some((one) => one.type === action.type)), 'legal', {
+      seed,
+      action,
+    });
+    if (bot && action.type === 'proposeTrade') {
+      const last = offeredIn.get(seat) ?? -4;
+      must(state.round - last >= 4, 'a bot offers once in 4 rounds', { seed, seat, round: state.round, last });
+      offeredIn.set(seat, state.round);
+    }
     const step = apply(state, seat, action, next);
     must(step.events.length > 0, 'an action emits', { seed, action });
     state = followed(state, step);
@@ -379,17 +480,26 @@ function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?:
 // The table of the balance model (rules.md section 13): seat 0 plays as `steady` for the person, then the three bots.
 const MODEL = [1, 0, 3, 2].map((i) => BOTS[i] as SeatSetup);
 
-describe('seeded long games', () => {
+// 1000 games of the model, and how many of them saw a floor and a bankruptcy.
+function thousand(mode: Mode) {
+  const count: Count = new Map();
+  let built = 0;
+  let bankrupt = 0;
+  for (let seed = 0; seed < 1000; seed++) {
+    const happened = play(seed, MODEL, count, { mode });
+    if (happened.has('floorBuilt')) built++;
+    if (happened.has('wentBankrupt')) bankrupt++;
+  }
+  expect(count.get('gameFinished')).toBe(1000);
+  // Between bots every offer is one the other bot takes.
+  expect(count.get('tradeAccepted')).toBeGreaterThan(0);
+  expect(count.get('tradeAccepted')).toBe(count.get('tradeProposed'));
+  return { count, built, bankrupt };
+}
+
+describe('seeded games', () => {
   it('of four bots all finish, keep the invariants and stay inside the bounds of the balance', () => {
-    const count: Count = new Map();
-    let built = 0;
-    let bankrupt = 0;
-    for (let seed = 0; seed < 1000; seed++) {
-      const happened = play(seed, MODEL, count);
-      if (happened.has('floorBuilt')) built++;
-      if (happened.has('wentBankrupt')) bankrupt++;
-    }
-    expect(count.get('gameFinished')).toBe(1000);
+    const { count, built, bankrupt } = thousand('long');
     for (const happened of ['auctionWon', 'bidPassed', 'bidFromPound', 'floorSold', 'repairsPaid'])
       expect(count.get(happened), happened).toBeGreaterThan(0);
     for (const happened of [...CARD_IDS, 'sentToJail', 'finePaid', 'jailWaited']) {
@@ -401,10 +511,17 @@ describe('seeded long games', () => {
     expect(bankrupt, 'games with a bankruptcy').toBeLessThanOrEqual(750);
   }, 30_000);
 
+  it('of the short game stay inside its bounds too', () => {
+    const { bankrupt } = thousand('short');
+    // rules.md section 13, the short game
+    expect(bankrupt, 'games with a bankruptcy').toBeGreaterThanOrEqual(440);
+    expect(bankrupt, 'games with a bankruptcy').toBeLessThanOrEqual(640);
+  }, 30_000);
+
   // Poor tables force what a game from 15 000 000 seldom shows, a property nobody can bid for among them.
   it('from 500 000 a seat keep the invariants through sales, bankruptcies and both endings', () => {
     const count: Count = new Map();
-    for (let seed = 0; seed < 300; seed++) play(seed, BOTS, count, 500_000);
+    for (let seed = 0; seed < 300; seed++) play(seed, BOTS, count, { cash: 500_000 });
     for (const happened of [
       'deedSold',
       'wentBankrupt',
@@ -423,8 +540,12 @@ describe('seeded long games', () => {
   it.each([
     ['one person in seat 2', [bot(0), bot(1), person, bot(2)]],
     ['people in seats 1 and 3', [bot(0), person, bot(1), person]],
-  ])('with %s finish too', (_name, setup) => {
-    for (let seed = 0; seed < 100; seed++) play(seed, setup);
+  ])('with %s finish too, offers made, taken and refused', (_name, setup) => {
+    const count: Count = new Map();
+    for (let seed = 0; seed < 100; seed++) play(seed, setup, count);
+    for (const happened of ['tradeProposed', 'tradeAccepted', 'tradeDeclined']) {
+      expect(count.get(happened), happened).toBeGreaterThan(0);
+    }
   });
 
   it.each([

@@ -5,6 +5,7 @@ import {
   actor,
   apply,
   type BotProfile,
+  botAction,
   canOffer,
   canTrade,
   createGame,
@@ -12,6 +13,7 @@ import {
   IllegalAction,
   legalActions,
   type Mode,
+  runBots,
   type SeatId,
   type SeatSetup,
   type Trade,
@@ -605,5 +607,75 @@ describe('an open offer', () => {
     expect(events).toEqual([{ type: 'tradeDeclined', trade: open.trade }]);
     expect(state).toEqual({ ...open, trade: null });
     expect(act(state, PERSON, { type: 'roll' }).events[0]).toEqual({ type: 'rolled', seat: PERSON, dice: [1, 2] });
+  });
+});
+
+describe('a bot and the stand-in', () => {
+  // Бублик in turn lacks АТБ for Продукти; `holder` has it.
+  const turn = (holder: SeatId, lastOffer: number | null = null, owns: Change['owns'] = {}): GameState =>
+    table({
+      turn: BUBLIK,
+      round: 10,
+      seats: { [BUBLIK]: { cash: 10_000_000, lastOffer } },
+      owns: { [FORA]: BUBLIK, [SILPO]: BUBLIK, [ATB]: holder, ...owns },
+    });
+  const offer = propose(PERSON, side([], 4_200_000), side([ATB]));
+  const think = (state: GameState) => botAction(state, chance(1, 1));
+
+  it('offers before the roll, and again only 4 rounds later', () => {
+    expect(think(turn(PERSON))).toEqual(offer);
+    expect(think(turn(PERSON, 6))).toEqual(offer);
+    expect(think(turn(PERSON, 7))).toEqual({ type: 'roll' });
+  });
+
+  it('accepts exactly what tradeAnswer accepts', () => {
+    const asked = (cash: number) =>
+      think(
+        act(
+          table({
+            turn: PERSON,
+            round: 10,
+            seats: { [BUBLIK]: { cash: 10_000_000 } },
+            owns: { [FOXTROT]: PERSON, [COMFY]: PERSON, [ROZETKA]: BUBLIK },
+          }),
+          PERSON,
+          propose(BUBLIK, side([], cash), side([ROZETKA])),
+        ).state,
+      ).type;
+    expect(asked(10_600_000)).toBe('acceptTrade');
+    expect(asked(10_500_000)).toBe('declineTrade');
+    expect(asked(5_000_000)).toBe('declineTrade');
+  });
+
+  it('never offers for a person who is away', () => {
+    const away = table({ turn: PERSON, round: 10, owns: { [FORA]: PERSON, [SILPO]: PERSON, [ATB]: BUBLIK } });
+    expect(think(away)).toEqual({ type: 'roll' });
+  });
+
+  it('declines every offer for a person who is away, a gift too', () => {
+    // Бублик hands over Rozetka and all its cash for nothing.
+    const gift = act(mine({ turn: BUBLIK }), BUBLIK, propose(PERSON, side([ROZETKA], 10_000_000))).state;
+    expect(tradeAnswer(gift, gift.trade as Trade).accept).toBe(true);
+    expect(think(gift)).toEqual({ type: 'declineTrade' });
+  });
+
+  it('is waited for when asked and present, and then rolls in the same turn', () => {
+    const stopped = runBots(turn(PERSON), () => chance(1, 2), []);
+    expect(stopped.events.map((event) => event.type)).toEqual(['tradeProposed']);
+    expect(actor(stopped.state)).toBe(PERSON);
+    const declined = act(stopped.state, PERSON, { type: 'declineTrade' }).state;
+    expect(think(declined)).toEqual({ type: 'roll' });
+    expect(runBots(declined, () => chance(1, 2), []).events[0]).toEqual({ type: 'rolled', seat: BUBLIK, dice: [1, 2] });
+  });
+
+  it('is answered for by the stand-in when away, and the turn goes on', () => {
+    const { events } = runBots(turn(PERSON), () => chance(1, 2), [PERSON]);
+    expect(events.slice(0, 3).map((event) => event.type)).toEqual(['tradeProposed', 'tradeDeclined', 'rolled']);
+  });
+
+  it('swaps with a bot and goes on to roll', () => {
+    const state = turn(GRECHKA, null, { [ROZETKA]: BUBLIK, [FOXTROT]: GRECHKA, [COMFY]: GRECHKA });
+    const { events } = runBots(state, () => chance(1, 2), []);
+    expect(events.slice(0, 3).map((event) => event.type)).toEqual(['tradeProposed', 'tradeAccepted', 'rolled']);
   });
 });

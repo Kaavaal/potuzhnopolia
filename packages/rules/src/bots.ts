@@ -1,8 +1,9 @@
 // The bots and the stand-in (rules.md section 11).
 import { apply } from './apply.js';
-import { BOARD, BOT_RESERVE, JAIL_FINE } from './board.js';
+import { BOARD, BOT_OFFER_EVERY, BOT_RESERVE, JAIL_FINE } from './board.js';
 import { auctionOf, seatOf } from './evolve.js';
-import { actor, buildable, floorCostOf, groupOf, nextBid, priceOf, spaceAt } from './queries.js';
+import { actor, buildable, canOffer, floorCostOf, groupOf, nextBid, priceOf, spaceAt } from './queries.js';
+import { botOffer, tradeAnswer } from './trade.js';
 import type { Action, BotProfile, Chance, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
 
 // Is this place the only one of a district the seat lacks?
@@ -48,14 +49,26 @@ function builds(state: GameState, { id, cash }: Seat, profile: BotProfile): Acti
   return space === undefined ? { type: 'endTurn' } : { type: 'build', space };
 }
 
-// For actor(state). A person who is away is played as `steady`.
+// The offer of a bot that has waited long enough, or null. A person has none, so the stand-in never offers.
+function offers(state: GameState, { id, lastOffer }: Seat): Action | null {
+  const waited = lastOffer === null || state.round - lastOffer >= BOT_OFFER_EVERY;
+  const deal = waited && canOffer(state, id) ? botOffer(state, id) : null;
+  return deal && { type: 'proposeTrade', to: deal.to, give: deal.give, take: deal.take };
+}
+
+// For actor(state). A person who is away is played as `steady`, and declines every offer.
 export function botAction(state: GameState, { nerve }: Chance): Action {
   const seat = seatOf(state, actor(state));
   const profile = seat.bot ?? 'steady';
+  if (state.trade) {
+    return { type: seat.bot && tradeAnswer(state, state.trade).accept ? 'acceptTrade' : 'declineTrade' };
+  }
   if (state.phase === 'buy') return { type: buys(state, seat, profile) ? 'buy' : 'decline' };
   if (state.phase === 'auction') return { type: bids(state, seat, profile, nerve) ? 'bid' : 'pass' };
   // Before the pound: a seat towed there builds at the end of the same turn.
   if (state.phase === 'build') return builds(state, seat, profile);
+  const offer = offers(state, seat);
+  if (offer) return offer;
   if (seat.inJail) {
     const free = BOARD.some(({ i, price }) => price !== undefined && !state.deeds[i]);
     const spare = seat.cash - JAIL_FINE >= BOT_RESERVE[profile];
