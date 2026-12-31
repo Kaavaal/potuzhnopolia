@@ -345,7 +345,8 @@ A screen is done when each line is shown, not claimed.
 - [ ] a game of each length is played to the result with the keyboard only
 - [ ] with reduced motion `document.getAnimations()` is empty during a turn
 - [ ] with WebGL off the still board shows the four pieces in the right places and the game is playable
-- [ ] no colour value outside `tokens.css`; no Cyrillic literal in a component
+- [ ] no colour value outside `tokens.css` and `scene/`; no Cyrillic literal outside `i18n/`, `talk/` and `scene/`
+  (`test/sources.test.ts`)
 - [ ] money goes through the one function
 - [ ] «дім» and «вулиця» do not occur in `i18n/` and `talk/` as words for a floor or a property
 
