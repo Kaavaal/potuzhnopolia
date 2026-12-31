@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { NewGame, ServerMessage } from '@game/protocol';
 import { actor, type GameState, RULES_VERSION } from '@game/rules';
 import { type Chances, chances } from '../../src/room/chance.js';
+import { hashToken, incoming, newToken } from '../../src/room/incoming.js';
 import type { Attachment, Socket } from '../../src/room/ports.js';
 import { Room } from '../../src/room/room.js';
 import { nodeSql } from '../../src/shell/sqlite.js';
@@ -73,8 +74,10 @@ export function makeTestRoom({
       t.room.connected(socket);
       return socket;
     },
+    // As a shell does: what must be waited for, then the room, which may have slept meanwhile.
     async say(socket: TestSocket, message: unknown) {
-      await t.room.message(socket, typeof message === 'string' ? message : JSON.stringify(message));
+      const read = await incoming(typeof message === 'string' ? message : JSON.stringify(message));
+      t.room.message(socket, read);
     },
     async hello(token: string | null = null, after: number | null = null) {
       const socket = t.connect();
@@ -86,9 +89,11 @@ export function makeTestRoom({
       t.room.closed(socket);
     },
     async create(game: Partial<NewGame> = {}) {
-      const taken = await t.room.create(GAME_ID, { ...PERSON, ...game });
-      if (!taken) throw new Error('not created');
-      return taken;
+      const playerToken = newToken();
+      const tokenHash = await hashToken(playerToken);
+      const seat = t.room.create(GAME_ID, { ...PERSON, ...game }, tokenHash);
+      if (seat === null) throw new Error('not created');
+      return { seat, playerToken };
     },
     // Every person acts from their own socket until the game ends or `stop` says so.
     async play(people: TestSocket[], stop: (state: GameState) => boolean = () => false) {

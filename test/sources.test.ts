@@ -17,6 +17,12 @@ const checks = [
     bad: /seat\s*[!=]==?\s*0(?![\w.])|(?<![\w.])0\s*[!=]==?\s*[\w.?]*seat\b|seats\s*(\?\.)?\[\s*0\s*\]/i,
   },
   {
+    // One action, one synchronous call (ADR-0002): what must be waited for is done by the callers.
+    name: 'a room that waits',
+    where: /^apps\/server\/src\/room\/(room|store)\.ts$/,
+    bad: /\b(async|await|Promise)\b/,
+  },
+  {
     // dependency-cruiser does not see `import type` inside a component, the compiler drops it first.
     name: 'no three nor server in a component outside scene/',
     where: /^apps\/web\/src\/(?!scene\/).*\.svelte$/,
@@ -67,12 +73,16 @@ describe('sources', () => {
       'apps/web/src/table/A.svelte',
       '<script lang="ts">import type { X } from \'../../../server/src/http.js\';</script>',
     ],
+    ['apps/server/src/room/room.ts', 'const later = async () => {};'],
+    ['apps/server/src/room/room.ts', 'const hash = await digest;'],
+    ['apps/server/src/room/store.ts', 'read(): Promise<number> {}'],
   ])('rejects %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toHaveLength(1);
   });
 
   it.each([
     ['apps/web/src/scene/look/a.js', 'el.innerHTML = svg;'],
+    ['apps/server/src/room/incoming.ts', 'export async function incoming() {}'],
     ['apps/server/src/room/seating.ts', 'if (seat === 0) {}'],
     ['apps/web/src/game/a.ts', 'if (version === 0 || seat === 10) {}'],
     ['apps/web/src/scene/A.svelte', '<script lang="ts">import type { Mesh } from \'three\';</script>'],

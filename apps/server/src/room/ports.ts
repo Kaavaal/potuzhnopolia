@@ -25,12 +25,12 @@ export interface Attachment {
 }
 
 export interface Socket {
-  send(text: string): void; // never throws
+  send(text: string): void; // may throw when the socket is closing
   close(code: number): void;
   attachment(): Attachment | null; // null: it never said `hello`
   attach(value: Attachment): void;
 }
 
 export interface Sockets {
-  open(): Socket[];
+  open(): Socket[]; // without the closing ones: they are nobody's presence
 }

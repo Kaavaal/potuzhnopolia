@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { NewGame } from '@game/protocol';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
+import { incoming } from '../room/incoming.js';
 import type { Attachment, Socket, Sql, Value } from '../room/ports.js';
 import { Room } from '../room/room.js';
 
@@ -25,13 +26,7 @@ function socketOf(ws: WebSocket): Socket {
   const found = known.get(ws);
   if (found) return found;
   const socket: Socket = {
-    send(text) {
-      try {
-        ws.send(text);
-      } catch {
-        // Closed under our hands: `webSocketClose` follows.
-      }
-    },
+    send: (text) => ws.send(text),
     close: (code) => ws.close(code),
     attachment: () => (ws.deserializeAttachment() as Attachment | null) ?? null,
     attach: (value) => ws.serializeAttachment(value),
@@ -68,8 +63,8 @@ export class RoomObject extends DurableObject<Env> {
     });
   }
 
-  create(gameId: string, game: NewGame) {
-    return this.room.create(gameId, game);
+  create(gameId: string, game: NewGame, tokenHash: string) {
+    return this.room.create(gameId, game, tokenHash);
   }
 
   takeSeat() {
@@ -91,7 +86,8 @@ export class RoomObject extends DurableObject<Env> {
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     try {
-      await this.room.message(socketOf(ws), data);
+      const message = await incoming(data);
+      this.room.message(socketOf(ws), message);
     } catch (error) {
       console.error(error);
       ws.close(1011);
@@ -106,8 +102,14 @@ export class RoomObject extends DurableObject<Env> {
     this.room.closed(socketOf(ws));
   }
 
+  // Nothing may get out: after six failed tries the platform drops the alarm for good. The deadline stays in the
+  // database, so the room that is built next sets it again.
   override alarm() {
-    this.room.alarm();
+    try {
+      this.room.alarm();
+    } catch (error) {
+      console.error(error);
+    }
   }
 }
 

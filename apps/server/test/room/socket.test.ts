@@ -1,6 +1,6 @@
 // hello, coming back, presence and the limits of a socket.
 import { RULES_VERSION } from '@game/rules';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { batches, view } from '../helpers/client.js';
 import { makeTestRoom, type TestSocket } from '../helpers/room.js';
 
@@ -96,6 +96,30 @@ describe.each([
     expect(viewer.received).toHaveLength(told);
     t.drop(second);
     expect(online()).toEqual([false, true, true, true]);
+  });
+
+  it('does not count a closing socket that is still listed', async () => {
+    const t = makeTestRoom({ rebuild });
+    const { playerToken } = await t.create();
+    const tab = await t.hello(playerToken);
+    const viewer = await t.hello();
+    t.room.closed(tab);
+    const table = lastTable(viewer);
+    expect(table?.type === 'table' && table.seats[0]?.online).toBe(false);
+  });
+
+  it('sends a batch to the others when one socket refuses to take it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = makeTestRoom({ rebuild });
+    const { playerToken } = await t.create();
+    const closing = await t.hello();
+    const mine = await t.hello(playerToken);
+    closing.send = () => {
+      throw new Error('the socket is closing');
+    };
+    await t.say(mine, { type: 'act', version: 0, action: { type: 'roll' } });
+    expect(batches(mine.received)).toHaveLength(1);
+    expect(t.stored().version).toBe(view(mine.received).version);
   });
 
   it('holds 20 sockets: the silent one goes first, else the new one', async () => {

@@ -9,6 +9,7 @@ import sirv from 'sirv';
 import { WebSocket, WebSocketServer } from 'ws';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
+import { incoming } from '../room/incoming.js';
 import type { Alarm, Attachment, Socket } from '../room/ports.js';
 import { Room } from '../room/room.js';
 import { nodeSql } from './sqlite.js';
@@ -20,12 +21,12 @@ const nextChances = chances(process.env.CHANCE_SEED);
 
 mkdirSync(dataDir, { recursive: true });
 
+// A game is open while it has sockets; a call over HTTP opens its file and closes it again.
 interface Table {
   room: Room;
   sockets: Map<Socket, WebSocket>;
-  alarm: Alarm;
+  close(): void;
 }
-// shortcut: a game nobody connected to stays open until the process stops; close idle ones if the spare gets traffic.
 const tables = new Map<string, Table>();
 
 function timer(ring: () => void): Alarm {
@@ -33,36 +34,70 @@ function timer(ring: () => void): Alarm {
   return {
     set(at) {
       clearTimeout(running);
-      if (at !== null) running = setTimeout(ring, Math.max(0, at - Date.now()));
+      if (at === null) return;
+      running = setTimeout(
+        () => {
+          // Thrown out of a timer it would end the process; the next room sets the alarm again.
+          try {
+            ring();
+          } catch (error) {
+            console.error(error);
+          }
+        },
+        Math.max(0, at - Date.now()),
+      );
     },
   };
 }
 
-function tableOf(name: string, make = false): Table {
-  const found = tables.get(name);
-  if (found) return found;
+function open(name: string, make = false): Table {
   const file = join(dataDir, `${name}.db`);
   // A guessed address leaves no file behind.
-  const kept = make || existsSync(file);
+  const db = new DatabaseSync(make || existsSync(file) ? file : ':memory:');
   const sockets = new Map<Socket, WebSocket>();
   const alarm = timer(() => room.alarm());
-  const room: Room = new Room({
-    sql: nodeSql(new DatabaseSync(kept ? file : ':memory:')),
-    clock: { now: Date.now },
-    alarm,
-    sockets: {
-      open: () => [...sockets].filter(([, ws]) => ws.readyState === WebSocket.OPEN).map(([socket]) => socket),
-    },
-    chances: nextChances,
-  });
-  const table = { room, sockets, alarm };
-  if (kept) tables.set(name, table);
-  return table;
+  const close = () => {
+    alarm.set(null);
+    db.close();
+  };
+  let room: Room;
+  try {
+    room = new Room({
+      sql: nodeSql(db),
+      clock: { now: Date.now },
+      alarm,
+      sockets: {
+        open: () => [...sockets].filter(([, ws]) => ws.readyState === WebSocket.OPEN).map(([socket]) => socket),
+      },
+      chances: nextChances,
+    });
+  } catch (error) {
+    close();
+    throw error;
+  }
+  return { room, sockets, close };
 }
 
-const rooms: Rooms = (name, make) => tableOf(name, make).room;
+// The room of the sockets, or one opened for this call alone.
+function visit<T>(name: string, make: boolean | undefined, use: (room: Room) => T): T {
+  const seated = tables.get(name);
+  if (seated) return use(seated.room);
+  const table = open(name, make);
+  try {
+    return use(table.room);
+  } finally {
+    table.close();
+  }
+}
 
-function accept(ws: WebSocket, name: string, { room, sockets, alarm }: Table) {
+const rooms: Rooms = (name, make) => ({
+  create: (...args) => visit(name, make, (room) => room.create(...args)),
+  takeSeat: () => visit(name, make, (room) => room.takeSeat()),
+  health: () => visit(name, make, (room) => room.health()),
+});
+
+function accept(ws: WebSocket, name: string, table: Table) {
+  const { room, sockets } = table;
   let attached: Attachment | null = null;
   const socket: Socket = {
     send(text) {
@@ -78,6 +113,7 @@ function accept(ws: WebSocket, name: string, { room, sockets, alarm }: Table) {
     console.error(error);
     ws.close(1011);
   };
+  tables.set(name, table);
   sockets.set(socket, ws);
   // A line that breaks is followed by `close`.
   ws.on('error', () => {});
@@ -85,7 +121,9 @@ function accept(ws: WebSocket, name: string, { room, sockets, alarm }: Table) {
     const text = isBinary ? null : String(data);
     if (text === 'ping') return ws.send('pong');
     try {
-      await room.message(socket, text);
+      const message = await incoming(text);
+      // It may have closed while its token was hashed, and the database with it.
+      if (ws.readyState === WebSocket.OPEN) room.message(socket, message);
     } catch (error) {
       broken(error);
     }
@@ -97,10 +135,10 @@ function accept(ws: WebSocket, name: string, { room, sockets, alarm }: Table) {
     } catch (error) {
       console.error(error);
     }
-    // The next connection opens the file again, and a new room sets its alarm again.
+    // The next connection opens the file again, and its room sets the alarm again.
     if (sockets.size === 0) {
-      alarm.set(null);
       tables.delete(name);
+      table.close();
     }
   });
   room.connected(socket);
@@ -148,10 +186,13 @@ server.on('upgrade', async (request, stream, head) => {
   stream.on('error', () => {});
   try {
     const name = socketGame(address(request).pathname);
-    const table = name ? tableOf(name) : null;
-    if (name && table?.room.exists()) {
-      sockets.handleUpgrade(request, stream, head, (ws) => accept(ws, name, table));
-      return;
+    if (name) {
+      const table = tables.get(name) ?? open(name);
+      const exists = table.room.exists();
+      // It takes the socket, or refuses the handshake, before it returns.
+      if (exists) sockets.handleUpgrade(request, stream, head, (ws) => accept(ws, name, table));
+      if (table.sockets.size === 0) table.close();
+      if (exists) return;
     }
     const reply = failure(404, 'not_found', 'there is no such game');
     const body = await reply.text();

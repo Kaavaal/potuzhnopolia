@@ -75,15 +75,16 @@ packages/protocol/              @game/protocol
   src/name.ts                   cleanName(text): string | null
 
 apps/server/                    @game/server
-  wrangler.jsonc                the object class, static files with a fallback to index.html, the region wish
+  wrangler.jsonc                the object class, static files with a fallback to index.html
   src/room/room.ts              Room: hello, start, act, back, alarm. All the logic of a game on the server
   src/room/store.ts             reads and writes the tables of data-model.md through `Sql`
   src/room/schema.ts            the schema steps, applied when a room wakes up
   src/room/seating.ts           who sits where, names and pieces of the bots
   src/room/chance.ts            ChanceSource: crypto, or derived from CHANCE_SEED
   src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
+  src/room/incoming.ts          what is waited for before a room is called: the hash of a player token
   src/http.ts                   the routes of openapi.yaml, the same for both shells
-  src/shell/cloudflare.ts       the Worker and the Durable Object class around Room
+  src/shell/cloudflare.ts       the Worker and the Durable Object class around Room; the region wish, passed at get()
   src/shell/node.ts             http, ws, node:sqlite and timers around Room
   src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
   ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
@@ -186,9 +187,9 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 5. in one transaction: the new state, `version + events.length`, the status columns, the batch, the new deadline
 6. send `events` to every socket, then `table` if presence or the deadline changed
 
-Every method of a room does its awaits first and then runs from the first read to the last write and send without one; after
-an `await` it reads the state again. The only one is the hash of the token in `create` and `hello`. So there is no `await`
-between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
+No method of a room is async: the one thing to wait for, the hash of a player token, is done by the caller, which passes the
+hash in (`incoming.ts`, `http.ts`), and `test/sources.test.ts` refuses `await` in `room.ts` and `store.ts`. So there is no
+`await` between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
 the second arrives with an old `version` and gets `conflict`. The same path covers a double click, a second tab and two people.
 
 A missed deadline is the same call: the alarm runs step 3 with `botAction` for the seat and marks it away. The alarm may fire

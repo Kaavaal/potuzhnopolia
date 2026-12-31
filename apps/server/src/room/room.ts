@@ -1,6 +1,6 @@
 // The game of one room: all the logic of a game on the server (docs/protocol.md, docs/architecture.md section 5).
-// Every method does its awaits first, then runs from the first read to the last write and send without one (ADR-0002).
-import { type ClientMessage, type NewGame, parseClientMessage, type ServerMessage } from '@game/protocol';
+// Every method is one synchronous call, from the first read to the last write and send (ADR-0002, test/sources.test.ts).
+import type { ClientMessage, NewGame, ServerMessage } from '@game/protocol';
 import {
   apply,
   createGame,
@@ -12,6 +12,7 @@ import {
   type SeatId,
 } from '@game/rules';
 import type { Chances } from './chance.js';
+import type { Incoming } from './incoming.js';
 import type { Alarm, Clock, Socket, Sockets, Sql } from './ports.js';
 import { HOST_SEAT, seatTable } from './seating.js';
 import { type NewSeat, Store } from './store.js';
@@ -29,7 +30,7 @@ export interface Ports {
   chances: Chances;
 }
 
-type Hello = Extract<ClientMessage, { type: 'hello' }>;
+type Hello = Extract<Incoming, { type: 'hello' }>;
 type Act = Extract<ClientMessage, { type: 'act' }>;
 type Refusal = Extract<ServerMessage, { type: 'refused' }>['code'];
 
@@ -59,12 +60,12 @@ export class Room {
     this.ports.sql.run('SELECT name FROM sqlite_master');
   }
 
-  // null: not built yet. Gathering is task 6.1, the gift of a short game is slice 5.
-  async create(gameId: string, { mode, name, piece, friends }: NewGame) {
+  // The seat of the host, who holds this token. null: not built yet, gathering is task 6.1 and the gift of a short game
+  // is slice 5.
+  create(gameId: string, { mode, name, piece, friends }: NewGame, tokenHash: string): SeatId | null {
     if (friends || mode !== 'long') return null;
-    const playerToken = newToken();
-    this.begin(gameId, mode, [{ seat: HOST_SEAT, name, piece, tokenHash: await sha256(playerToken) }]);
-    return { seat: HOST_SEAT, playerToken };
+    this.begin(gameId, mode, [{ seat: HOST_SEAT, name, piece, tokenHash }]);
+    return HOST_SEAT;
   }
 
   // A game for these people, the first of them the host. Bots take the other seats.
@@ -89,9 +90,8 @@ export class Room {
     (silent ?? socket).close(TRY_AGAIN_LATER);
   }
 
-  // A promise only for `hello`, which has to hash the token.
-  message(socket: Socket, data: unknown): void | Promise<void> {
-    const message = typeof data === 'string' ? parseClientMessage(data) : null;
+  // null: the text was not a message of the protocol.
+  message(socket: Socket, message: Incoming | null) {
     if (!message) return refuse(socket, 'invalid', 'not a message of the protocol');
     if (message.type === 'hello') return this.hello(socket, message);
     const who = socket.attachment();
@@ -114,17 +114,15 @@ export class Room {
   // The deadline of a decision is task 6.2.
   alarm() {}
 
-  private async hello(socket: Socket, { token, after, rules }: Hello) {
+  private hello(socket: Socket, { tokenHash, after, rules }: Hello) {
     if (rules !== RULES_VERSION) return outdate(socket);
-    const hash = token === null ? null : await sha256(token);
-    // The answer is one picture of the game: no batch can slip past it.
     if (socket.attachment()) return refuse(socket, 'invalid', 'hello comes once');
     const game = this.store.read();
     if (!game?.state) return;
-    const seat = hash === null ? null : this.seatFor(hash);
+    const seat = tokenHash === null ? null : this.seatFor(tokenHash);
     const came = seat !== null && !online(this.ports.sockets.open()).has(seat);
     socket.attach({ seat, rules });
-    if (token !== null && seat === null) refuse(socket, 'unauthorized', 'no seat has this token');
+    if (tokenHash !== null && seat === null) refuse(socket, 'unauthorized', 'no seat has this token');
 
     const { host, version, state } = game;
     if (after !== null && this.store.endsBatch(after)) {
@@ -146,7 +144,7 @@ export class Room {
     return this.store.tokenHashes().find((row) => equal(row.token_hash, hash))?.seat ?? null;
   }
 
-  // No `await` in here: a second action reads the new version and is refused (ADR-0002).
+  // A second action at the same version reads the new one and is refused (ADR-0002).
   private act(socket: Socket, seat: SeatId, { version, action }: Act) {
     const game = this.store.read();
     if (!game?.state || version !== game.version) return refuse(socket, 'conflict', 'the game has moved on');
@@ -166,14 +164,23 @@ export class Room {
   }
 }
 
+// A closing socket may still be listed and refuse to take it: that must not keep the others waiting.
+function post(socket: Socket, text: string) {
+  try {
+    socket.send(text);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 function send(socket: Socket, message: ServerMessage) {
-  socket.send(JSON.stringify(message));
+  post(socket, JSON.stringify(message));
 }
 
 // To every socket whose `hello` has been answered.
 function broadcast(sockets: Socket[], message: ServerMessage) {
   const text = JSON.stringify(message);
-  for (const socket of sockets) if (socket.attachment()) socket.send(text);
+  for (const socket of sockets) if (socket.attachment()) post(socket, text);
 }
 
 function refuse(socket: Socket, code: Refusal, message: string) {
@@ -192,20 +199,6 @@ function table(state: GameState, sockets: Socket[]): ServerMessage {
   const here = online(sockets);
   const seats = state.seats.map((seat) => ({ online: seat.kind === 'bot' || here.has(seat.id), away: false }));
   return { type: 'table', seats, deadline: null };
-}
-
-// 32 random bytes, base64url (ADR-0004).
-function newToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
-}
-
-async function sha256(text: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 // In the same time wherever the two differ.
