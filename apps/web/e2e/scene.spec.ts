@@ -59,3 +59,20 @@ test('a scene that is left gives its memory back', async ({ page }) => {
   expect(third - second, heaps.join(' ')).toBeLessThan(2);
   expect(fifth - third, heaps.join(' ')).toBeLessThan(4);
 });
+
+const camera = (page: Page) => page.evaluate(() => dev.scene?.camera() ?? { tx: 0, tz: 0 });
+
+test('the camera follows the piece of `me`, the walk included', async ({ page }) => {
+  await open(page, '?view=follow&me=2');
+  const start = await camera(page); // seat 2 stands on 34, the left side; seat 0 on 11, the right one
+  expect(start.tx).toBeLessThan(0);
+
+  await page.evaluate(() => dev.scene?.move(0, [12, 13, 14]));
+  expect(await camera(page)).toEqual(start); // somebody else's ride leaves the person's view alone
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => void dev.scene?.move(2, [35, 36, 37, 38, 39]));
+  await page.waitForTimeout(900);
+  expect((await camera(page)).tx).toBeLessThan(0); // on the way it looks after its own piece
+  await expect.poll(async () => (await camera(page)).tz ?? 0).toBeGreaterThan((start.tz ?? 0) + 1);
+});

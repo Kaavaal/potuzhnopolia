@@ -384,7 +384,7 @@ not exist in the mock-up at all.
 | Gap | Slice |
 | --- | --- |
 | a scene is freed after `dispose()` only because the troupe disposes the one material that all pieces share (`pieces/rig.js`): without that line five scenes in a row take 1.1 GB. Closed in the mock-up before the move; `apps/web/e2e` holds it (AC-60) | 1 |
-| the camera, the pace and the light of the dice follow seat 0: they take `me` | 1 |
+| the camera follows seat 0: the scene takes `me`. The pace and the dice that may be pressed are the caller's (`roll(dice, quick)`, `move(..., speed)`, `armed`), the scene ties neither to a seat | 1 |
 | a piece of a bankrupt seat cannot leave the board | 1 |
 | after a snapshot pieces must be put on new spaces without a ride: `setFast` and `jump`, to be checked for the pound | 1 |
 | a property that goes back to the bank: owner, floors and the thick bar must disappear on `sync`, never tried | 1 |
