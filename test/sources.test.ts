@@ -5,6 +5,30 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
+// A web file of text that is not one of these folders or files.
+const webOutside = (but: string) => new RegExp(`^apps/web/src/(?!${but}).*\\.(ts|js|svelte|css|html|json|svg)$`);
+
+// Comments out, strings kept; `//` after a colon or a backslash is a URL or a regex and starts no comment.
+// shortcut: no parser, a regex literal with a quote or `/*` in it can hide what follows; take a tokenizer when one does.
+const withoutComments = (source: string) =>
+  source.replace(
+    /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/.*/g,
+    '$1',
+  );
+
+// A hex or a colour function anywhere, a colour by name only after the name of a property that takes one.
+const colour = new RegExp(
+  [
+    /(?<![\w&#.])#([\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/,
+    /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|\bcolor\(\s*(srgb|display-p3|rec2020|xyz)/,
+    /(color|background|border|outline|fill|stroke|shadow|gradient)[\w-]*\s*[:=(][^;{}\n]*(?<![\w.-])(white|black|red|green|blue|gr[ae]y|yellow|orange|purple|gold|silver)(?![\w(.-])/,
+  ]
+    .map((part) => part.source)
+    .join('|'),
+  'i',
+);
+
+// `code`: the comments of a file do not count for this check.
 const checks = [
   {
     name: 'no HTML from a string',
@@ -28,6 +52,24 @@ const checks = [
     where: /^apps\/web\/src\/(?!scene\/).*\.svelte$/,
     bad: /(from\s*|import\(\s*)['"](three(\/[^'"]*)?|@game\/server[^'"]*|[./]+\/server\/[^'"]*)['"]/,
   },
+  {
+    name: 'no Math.random, Date nor performance in the rules: take chance and time as arguments',
+    where: /^packages\/rules\/src\//,
+    bad: /Math\.random|\b(Date|performance)\b/,
+    code: true,
+  },
+  {
+    name: 'no Cyrillic in the code outside i18n/, talk/ and scene/: move the text to i18n/uk.ts',
+    where: webOutside('(i18n|talk|scene)/'),
+    bad: /\p{Script=Cyrillic}/u,
+    code: true,
+  },
+  {
+    name: 'no colour outside tokens.css and scene/: add a token to tokens.css and use it',
+    where: webOutside('tokens\\.css$|scene/'),
+    bad: colour,
+    code: true,
+  },
 ];
 
 function findViolations(root: string): string[] {
@@ -39,7 +81,10 @@ function findViolations(root: string): string[] {
   );
   return files.flatMap((file) => {
     const source = readFileSync(join(root, file), 'utf8');
-    return checks.filter((c) => c.where.test(file) && c.bad.test(source)).map((c) => `${file}: ${c.name}`);
+    const code = withoutComments(source);
+    return checks
+      .filter((c) => c.where.test(file) && c.bad.test(c.code ? code : source))
+      .map((c) => `${file}: ${c.name}`);
   });
 }
 
@@ -76,6 +121,20 @@ describe('sources', () => {
     ['apps/server/src/room/room.ts', 'const later = async () => {};'],
     ['apps/server/src/room/room.ts', 'const hash = await digest;'],
     ['apps/server/src/room/store.ts', 'read(): Promise<number> {}'],
+    ['packages/rules/src/a.ts', 'const r = Math.random();'],
+    ['packages/rules/src/a.ts', 'const at = new Date();'],
+    ['packages/rules/src/a.ts', 'const t = performance.now();'],
+    ['packages/rules/src/a.ts', "const url = 'http://a'; const at = Date.now();"],
+    ['packages/rules/src/a.ts', '/* a */ const at = Date.now(); /* b */'],
+    ['apps/web/src/table/A.svelte', '<button>Кинути</button>'],
+    ['apps/web/src/game/a.ts', "toast('Ваш хід'); // the toast"],
+    ['apps/web/src/main.ts', 'const title = `Коло`;'],
+    ['apps/web/src/table/A.svelte', '<a href=https://a.example>Правила</a>'],
+    ['apps/web/src/table/A.svelte', '<style>p { color: #1747d1; }</style>'],
+    ['apps/web/src/table/A.svelte', '<i style="background: rgba(0, 0, 0, 0.5)"></i>'],
+    ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid white; }</style>'],
+    ['apps/web/src/over/a.ts', "el.style.color = 'red';"],
+    ['apps/web/src/app.css', ':root { --shadow: 0 4px 0 #000; }'],
   ])('rejects %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toHaveLength(1);
   });
@@ -86,6 +145,18 @@ describe('sources', () => {
     ['apps/server/src/room/seating.ts', 'if (seat === 0) {}'],
     ['apps/web/src/game/a.ts', 'if (version === 0 || seat === 10) {}'],
     ['apps/web/src/scene/A.svelte', '<script lang="ts">import type { Mesh } from \'three\';</script>'],
+    ['packages/rules/src/a.ts', '// Date and Math.random stay outside\n/* so does performance */'],
+    ['packages/rules/src/a.ts', 'const updatedDate = 1;'],
+    ['apps/server/src/room/clock.ts', 'const at = Date.now();'],
+    ['apps/web/src/i18n/uk.ts', "export const roll = 'Кинути';"],
+    ['apps/web/src/talk/talk.js', "say('Привіт');"],
+    ['apps/web/src/scene/still.ts', "const start = 'Старт';"],
+    ['apps/web/src/table/A.svelte', '<!-- Кнопка -->\n<button>{t.roll}</button> <!-- ще -->'],
+    ['apps/web/src/game/a.ts', '/** Хід бота. */\nconst a = 1; // чекаємо'],
+    ['apps/web/src/tokens.css', ':root { --c-sun: #ffc400; }'],
+    ['apps/web/src/scene/still.css', 'p { color: #ffc400; }'],
+    ['apps/web/src/table/A.svelte', '{#each seats as seat}<i style:color="var(--c-seat-0)">&#8212;</i>{/each}'],
+    ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid var(--c-red); background: transparent; }</style>'],
   ])('allows %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toEqual([]);
   });
