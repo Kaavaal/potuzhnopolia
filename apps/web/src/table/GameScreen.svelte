@@ -34,7 +34,7 @@ export function select(space: number | null) {
 
 let journalOpen = $state(false);
 
-// The purchase: asked by the choices, and after «Купити» it stays with its stamp while the purchase is shown.
+// The purchase: asked by the choices, and after «Купити» it stays while the purchase is shown.
 let pressed = $state<number | null>(null);
 const offered = $derived(
   shown && view.yourSeat !== null && view.choices().some((choice) => choice.type === 'buy')
@@ -221,13 +221,14 @@ const zoom = $derived(zoomOf(width, height));
     inset: 0;
   }
   .stage {
-    --top: 120px;
-    --bottom: 80px;
+    --top: calc(120px + env(safe-area-inset-top));
+    --bottom: calc(80px + env(safe-area-inset-bottom));
   }
   .ui {
     position: absolute;
     z-index: 2;
-    inset: 8px;
+    inset: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left));
     display: grid;
     grid-template:
       "head head" auto
@@ -281,9 +282,9 @@ const zoom = $derived(zoomOf(width, height));
   .controls {
     position: absolute;
     z-index: 2;
-    left: 8px;
-    right: 88px;
-    bottom: 8px;
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(88px + env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
     zoom: var(--zoom);
   }
   .controls > div {
@@ -319,7 +320,7 @@ const zoom = $derived(zoomOf(width, height));
   /* a rail beside the board on a landscape window */
   @media (min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px) {
     .stage {
-      --left: calc(284px * var(--zoom));
+      --left: calc(284px * var(--zoom) + env(safe-area-inset-left));
       --top: 0px;
       --bottom: 0px;
     }
@@ -348,32 +349,26 @@ const zoom = $derived(zoomOf(width, height));
       margin: 0;
     }
     .controls {
-      left: calc(284px);
-      right: 8px;
+      left: calc(284px + env(safe-area-inset-left));
+      right: calc(8px + env(safe-area-inset-right));
       display: grid;
       justify-content: center;
     }
     .controls > div {
       width: 340px;
-      max-width: calc(100vw / var(--zoom) - 292px);
+      max-width: calc(100vw / var(--zoom) - 292px - env(safe-area-inset-left) - env(safe-area-inset-right));
     }
     .middle {
-      left: 284px;
+      left: calc(284px + env(safe-area-inset-left));
     }
   }
   /* a phone */
   @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
     .stage {
-      --top: 100px;
+      --top: calc(100px + env(safe-area-inset-top));
     }
     .ui {
-      inset: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
-        calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
-    }
-    .controls {
-      left: calc(8px + env(safe-area-inset-left));
-      right: calc(88px + env(safe-area-inset-right));
-      bottom: calc(8px + env(safe-area-inset-bottom));
+      top: calc(6px + env(safe-area-inset-top));
     }
     .head {
       min-height: 34px;
@@ -400,22 +395,29 @@ const zoom = $derived(zoomOf(width, height));
       width: 250px;
       gap: 6px 8px;
     }
+    .head {
+      padding-block: 5px;
+    }
     .controls {
-      left: 8px;
+      left: calc(8px + env(safe-area-inset-left));
       right: auto;
-      bottom: 6px;
+      bottom: max(6px, env(safe-area-inset-bottom));
     }
     .controls > div {
+      gap: 4px;
       width: 250px;
+    }
+    .controls .quiet {
+      min-height: 44px;
     }
     .middle {
       left: auto;
-      right: 8px;
+      right: calc(8px + env(safe-area-inset-right));
       top: auto;
-      bottom: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
     }
     .middle > div {
-      width: min(330px, calc(100vw - 280px));
+      width: min(330px, calc(100vw - 280px - env(safe-area-inset-left) - env(safe-area-inset-right)));
     }
     .middle :global(.recap) {
       translate: none;

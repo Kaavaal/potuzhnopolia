@@ -193,7 +193,6 @@ export const uk = {
     },
     floorPrice: (sum: string) => `Один поверх коштує ${sum}`,
     floors: (n: number) => `${n} ${plural(n, 'поверх', 'поверхи', 'поверхів')}`,
-    sold: 'Продано!',
   },
 
   sale: {

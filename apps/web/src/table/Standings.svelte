@@ -406,7 +406,7 @@ const line = $derived(
   .told {
     position: fixed;
     z-index: 8;
-    inset-block: 0 8px;
+    inset-block: env(safe-area-inset-top) calc(8px + env(safe-area-inset-bottom));
     display: grid;
     align-content: start;
     pointer-events: none;

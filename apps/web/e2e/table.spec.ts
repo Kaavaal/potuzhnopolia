@@ -592,6 +592,56 @@ for (const [width, height] of [
   });
 }
 
+// An iPhone 12 and a 13 mini on their side, the notch on either end and the home indicator below; then upright.
+for (const [width, height, insets] of [
+  [844, 390, { top: 0, left: 47, right: 47, bottom: 21 }],
+  [812, 375, { top: 0, left: 50, right: 50, bottom: 21 }],
+  [390, 844, { top: 47, left: 0, right: 0, bottom: 34 }],
+] as const) {
+  test(`nothing stands under the notch at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    const under = async (...parts: string[]) => {
+      const found = await faults(page, parts);
+      for (const part of parts) {
+        const box = await page.locator(part).first().boundingBox();
+        if (!box) continue;
+        const { x, y } = box;
+        const room = [x - insets.left, y - insets.top, width - insets.right - x - box.width];
+        room.push(height - insets.bottom - y - box.height);
+        if (Math.min(...room) < 0) found.push(`${part}: ${room.map(Math.round)}`);
+      }
+      return found;
+    };
+    await page.goto('/');
+    await expect(page.locator('.start')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // It scrolls when it is taller than the window, so only its sides count.
+    const start = await page.locator('.start').boundingBox();
+    expect(start?.x).toBeGreaterThanOrEqual(insets.left);
+    expect((start?.x ?? 0) + (start?.width ?? width)).toBeLessThanOrEqual(width - insets.right);
+
+    const state = crowded();
+    const jailed = state.seats.map((seat, i) => ({ ...seat, inJail: i === 0 }));
+    await showing(page, state);
+    await expect(page.locator('.card')).toBeVisible();
+    expect(await under('.card', '.players', '.menu')).toEqual([]);
+    await showing(page, { ...state, phase: 'roll', seats: jailed });
+    await expect(page.locator('.roll')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await under('.head', '.players', '.menu', '.controls > div')).toEqual([]);
+    expect(await small(page)).toEqual([]);
+    await page.keyboard.press('m');
+    expect(await under('.list')).toEqual([]);
+    await page.getByRole('menuitem', { name: /Журнал/ }).click();
+    expect(await under('dialog')).toEqual([]);
+    await showing(page, recording.end);
+    await expect(page.locator('dialog')).toBeVisible();
+    expect(await under('dialog')).toEqual([]);
+  });
+}
+
 test('a lost connection leaves the button that hurries the bots, then takes its place', async ({ page }) => {
   await page.clock.install();
   const start = snapshot(recording.start, recording.yourSeat, 0);

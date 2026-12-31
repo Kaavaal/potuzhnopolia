@@ -52,11 +52,14 @@ function press(event: MouseEvent) {
 
 <style>
   dialog {
+    --room: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
     margin: auto;
     padding: 0;
-    width: min(500px, calc(100vw - 24px));
+    width: min(500px, var(--room));
     max-width: none;
-    max-height: calc(100dvh / var(--zoom) - 24px);
+    max-height: calc(100dvh / var(--zoom) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     zoom: var(--zoom);
     overflow: auto;
     overscroll-behavior: contain;
@@ -68,7 +71,7 @@ function press(event: MouseEvent) {
     animation: pop 0.25s var(--ease);
   }
   dialog.wide {
-    width: min(600px, calc(100vw - 24px));
+    width: min(600px, var(--room));
   }
   dialog::backdrop {
     background: color-mix(in srgb, var(--color-border) 55%, transparent);

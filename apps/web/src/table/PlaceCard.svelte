@@ -182,9 +182,6 @@ function key(event: KeyboardEvent) {
   {:else}
     <button class="close" type="button" aria-label={uk.card.close} onclick={onclose}>✕</button>
   {/if}
-  {#if sold}
-    <span class="stamp" data-seat={view.yourSeat}>{uk.card.sold}</span>
-  {/if}
 </section>
 
 <style>
@@ -429,26 +426,6 @@ function key(event: KeyboardEvent) {
   .close:hover::before {
     background: var(--color-accent);
   }
-  .stamp {
-    position: absolute;
-    right: 12px;
-    top: 18px;
-    padding: 8px 12px;
-    border: 4px solid var(--color-seat);
-    border-radius: 10px;
-    background: var(--color-surface);
-    color: var(--color-seat);
-    font:
-      800 16px/1 var(--font-display);
-    transform: rotate(-9deg);
-    animation: stamp 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) both;
-  }
-  @keyframes stamp {
-    from {
-      transform: rotate(4deg) scale(3);
-      opacity: 0;
-    }
-  }
 
   @media (min-width: 761px) and (max-height: 800px) and (min-aspect-ratio: 115/100) {
     .card {
@@ -505,7 +482,7 @@ function key(event: KeyboardEvent) {
   }
   @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
     .card {
-      max-height: calc(100dvh - 96px);
+      max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
     .card.place .cap {
       min-height: 112px;
@@ -576,7 +553,7 @@ function key(event: KeyboardEvent) {
   /* a phone on its side */
   @media (min-width: 600px) and (max-height: 500px) {
     .card {
-      max-height: calc(100dvh - 20px);
+      max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
     .card.place .cap {
       min-height: 84px;
