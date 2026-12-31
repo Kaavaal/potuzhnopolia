@@ -264,8 +264,13 @@
 }
 .over-say .over-name svg {
   flex: none;
-  width: 16px;
-  height: 16px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--color-seat);
+  color: var(--color-on-seat);
 }
 .over-say::after {
   content: "";
