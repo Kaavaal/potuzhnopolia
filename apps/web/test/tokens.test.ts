@@ -1,6 +1,7 @@
 // Contrast of the pairs of docs/design/design-system.md, measured from tokens.css itself (WCAG 2).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SEAT_COLORS } from '../src/scene/index.js';
 
 const css = readFileSync(new URL('../src/tokens.css', import.meta.url), 'utf8');
 const declared = new Map(Array.from(css.matchAll(/(--[\w-]+):\s*([^;]+);/g), ([, name, value]) => [name, value]));
@@ -69,6 +70,10 @@ describe('tokens', () => {
     for (const seat of [0, 1, 2, 3]) {
       expect(contrast('--color-on-seat', `--c-seat-${seat}`)).toBeGreaterThan(4.645);
     }
+  });
+
+  it('the scene paints a seat in the colour of the page', () => {
+    expect(SEAT_COLORS).toEqual([0, 1, 2, 3].map((seat) => colour(`--c-seat-${seat}`)));
   });
 
   it.each(roles)('%s is %s', (role, value) => {
