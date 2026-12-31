@@ -7,6 +7,7 @@ export interface RoomApi {
   create(gameId: string, game: NewGame, tokenHash: string): SeatId | null | Promise<SeatId | null>;
   takeSeat(): 'not_found' | 'started' | Promise<'not_found' | 'started'>;
   health(): void | Promise<void>;
+  exists(): boolean | Promise<boolean>;
 }
 // The room of this name; `make` when it may not exist yet and will be written to.
 export type Rooms = (name: string, make?: boolean) => RoomApi;
@@ -84,6 +85,8 @@ async function route(request: Request, rooms: Rooms): Promise<Response> {
   }
   // An upgrade never comes here: a shell takes it itself.
   if (gameId && part === 'socket' && request.method === 'GET') {
+    // A page whose socket was refused asks here: 404 tells it to stop trying.
+    if (!(await rooms(gameId).exists())) return notFound();
     return failure(426, 'upgrade_required', 'this address is for a WebSocket');
   }
 

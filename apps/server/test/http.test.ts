@@ -130,7 +130,8 @@ describe('the other routes', () => {
     ['GET', '/api/games/not-a-game/socket', 404],
     // Another case is another address: on some disks the two would open one file.
     ['GET', '/api/games/AAAAAAAA-0000-4000-8000-000000000000/socket', 404],
-    ['GET', `${UNKNOWN}/socket`, 426],
+    // The page asks this to learn that its game is gone (apps/web/src/api/connection.ts).
+    ['GET', `${UNKNOWN}/socket`, 404],
     ['POST', `${UNKNOWN}/socket`, 404],
     ['GET', '/api/games', 404],
     ['GET', '/api/nothing', 404],
@@ -138,6 +139,12 @@ describe('the other routes', () => {
     ['GET', '/health', 200],
   ])('answers %s %s with %i', async (method, path, status) => {
     expect((await server().call(method, path)).status).toBe(status);
+  });
+
+  it('asks for an upgrade at the socket of a game that exists', async () => {
+    const { call, post } = server();
+    const { gameId } = (await post('/api/games', PERSON)).body;
+    expect((await call('GET', `/api/games/${gameId}/socket`)).status).toBe(426);
   });
 
   it('knows the address of a socket', () => {
