@@ -51,6 +51,21 @@ test('dice armed before the context was lost can still be thrown', async ({ page
   expect(await page.evaluate(() => dev.presses)).toBe(1);
 });
 
+test('before the first throw the dice of the still board lie in its middle and can be pressed', async ({ page }) => {
+  await open(page, '?empty&still');
+  const point = await page.evaluate(async () => {
+    dev.scene = await dev.mount({ ...dev.state, dice: null });
+    dev.scene.armed = true;
+    return dev.scene.dicePoint();
+  });
+  const box = await page.locator('.still-board').boundingBox();
+  if (!box) throw new Error('no board');
+  expect(Math.abs((point.x - box.x) / box.width - 0.5)).toBeLessThan(0.05);
+  expect(Math.abs((point.y - box.y) / box.height - 0.5)).toBeLessThan(0.05);
+  await page.locator('.still-die').first().click({ timeout: 2000 });
+  expect(await page.evaluate(() => dev.presses)).toBe(1);
+});
+
 test('a font that does not load leaves the 3D scene', async ({ page }) => {
   await page.route('**/*.woff2', (route) => route.abort());
   await open(page);

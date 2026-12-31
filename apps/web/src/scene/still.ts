@@ -145,12 +145,9 @@ export function createStill(
       token.style.top = `${y}%`;
     });
     if (fast || reduced()) for (const slide of board.getAnimations({ subtree: true })) slide.finish();
-    dice.forEach((die, k) => {
-      const value = model.dice?.[k];
-      die.hidden = value === undefined;
-      die.style.display = value === undefined ? 'none' : '';
-      [...die.children].forEach((pip, n) => {
-        pip.classList.toggle('on', value !== undefined && !!PIPS[value]?.includes(n));
+    model.dice.forEach((value, k) => {
+      [...(dice[k] as HTMLElement).children].forEach((pip, n) => {
+        pip.classList.toggle('on', !!PIPS[value]?.includes(n));
       });
     });
   };
