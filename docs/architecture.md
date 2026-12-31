@@ -494,7 +494,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 
 | Level | Tool | What it proves |
 | --- | --- | --- |
-| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode. `pnpm check` also counts coverage of `packages/rules/src`: at least 97% of lines and 90% of branches, no floor for `apps/` |
+| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode. `pnpm check` also counts coverage of `packages/rules/src`: at least 97% of lines and 90% of branches, no floor for `apps/`. A committed game saved mid-auction is finished by today's engine: a change that breaks it needs a new `RULES_VERSION` and an upgrade of that state |
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
 | shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
