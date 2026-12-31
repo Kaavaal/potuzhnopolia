@@ -39,14 +39,16 @@ export function createSound({ context, random }) {
     }
   }
   function open() {
+    let ac;
     try {
-      const ac = context();
+      ac = context();
       const desk = soundDesk(ac);
       desk.main.gain.value = 0;
       audio = { ac, desk, fx: soundKit(ac, desk.fx, random), city: soundKit(ac, desk.city, random) };
       mix();
     } catch {
       audio = null;
+      ac?.close?.().catch(() => {});
     }
   }
   /**
@@ -58,14 +60,22 @@ export function createSound({ context, random }) {
   };
 
   return {
+    // false: there is no audio to start.
     resume() {
       if (!audio) open();
-      if (!audio) return;
+      if (!audio) return false;
       on = true;
       audio.ac.resume().catch(() => {});
       fade(1, 0.05);
       drift();
+      return true;
     },
+    get running() {
+      return audio?.ac.state === 'running';
+    },
+    // how many sounds of one bus are in the graph
+    /** @param {Bus} bus */
+    count: (bus) => audio?.[bus].live ?? 0,
     // For sound switched off or a hidden page: mute() fades out, suspend() a moment later lets the audio sleep.
     mute() {
       on = false;
