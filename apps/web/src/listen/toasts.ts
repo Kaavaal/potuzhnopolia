@@ -21,6 +21,12 @@ const TIMES: Partial<Record<GameEvent['type'], [number, number]>> = {
   deedBought: [650, 1100],
   auctionWon: [650, 1100],
   auctionUnsold: [600, 600],
+  cardDrawn: [600, 1100],
+  cardCollected: [500, 1200],
+  cardPaid: [500, 1200],
+  sentToJail: [500, 1200],
+  finePaid: [500, 1200],
+  jailWaited: [500, 600],
   rentPaid: [750, 1300],
   taxPaid: [500, 1200],
   deedSold: [650, 1100],
@@ -74,6 +80,19 @@ export function toastFor(
       const note = uk.toast.taxNote(by(event.seat), placeId(event.space), after.round);
       return { title: uk.toast.tax(placeShort(event.space), sum(event.amount)), ...(note && { note }) };
     }
+    // The window for the own card comes with slice 4, until then the toast says it to everybody.
+    case 'cardDrawn':
+      return uk.toast.card(by(event.seat), uk.cards[event.card]);
+    case 'cardCollected':
+      return { title: uk.toast.cardCollected(by(event.seat), sum(event.amount)) };
+    case 'cardPaid':
+      return { title: uk.toast.cardPaid(by(event.seat), sum(event.amount)) };
+    case 'sentToJail':
+      return uk.toast.jail(by(event.seat));
+    case 'finePaid':
+      return { title: uk.toast.fine(by(event.seat), sum(event.amount)) };
+    case 'jailWaited':
+      return { title: uk.toast.waited(by(event.seat)) };
     case 'wentBankrupt':
       return event.seat === yourSeat ? null : { title: uk.toast.bankrupt(by(event.seat)) };
     default:
@@ -113,7 +132,8 @@ export function toasts(store: Store, pace: Pace): Subscriber {
           sold.rows.push({ space: event.space, amount: event.amount });
           return;
         case 'rentPaid':
-        case 'taxPaid': {
+        case 'taxPaid':
+        case 'cardPaid': {
           const sales = sold;
           sold = null;
           if (mine) {

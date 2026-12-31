@@ -30,6 +30,18 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.won(by(event.seat), placeAcc(event.space), inFull(event.amount));
     case 'auctionUnsold':
       return uk.journal.unsold(placeName(event.space));
+    case 'cardDrawn':
+      return uk.journal.card(by(event.seat), uk.cards[event.card]);
+    case 'cardCollected':
+      return uk.journal.cardCollected(by(event.seat), inFull(event.amount));
+    case 'cardPaid':
+      return uk.journal.cardPaid(by(event.seat), inFull(event.amount));
+    case 'sentToJail':
+      return uk.journal.jail(by(event.seat));
+    case 'finePaid':
+      return uk.journal.fine(by(event.seat), inFull(event.amount));
+    case 'jailWaited':
+      return uk.journal.waited(by(event.seat));
     case 'rentPaid':
       return uk.journal.rent(by(event.seat), by(event.to), inFull(event.amount), placeAcc(event.space));
     case 'taxPaid':
