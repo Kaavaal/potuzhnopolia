@@ -139,7 +139,8 @@ export function toastFor(
   }
 }
 
-export function toasts(store: Store, pace: Pace): Subscriber {
+// `settled`: when the dice of the last throw lie, where they are seen to roll.
+export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown>): Subscriber {
   // The forced sales of one payment, until the payment itself comes.
   let sold: { seat: SeatId; rows: Sale['rows']; cash: number } | null = null;
   // The last payment of the person, until the next event tells whether it was enough.
@@ -170,6 +171,12 @@ export function toasts(store: Store, pace: Pace): Subscriber {
     return pace.read(ms, `${said.title} ${said.note ?? ''}`).then(() => {
       if (store.toast === toast) store.toast = null;
     });
+  }
+
+  // Not after a snapshot that came meanwhile.
+  function later(when: Promise<unknown>, act: () => unknown) {
+    const { epoch } = store;
+    return when.then(() => (store.epoch === epoch ? act() : undefined));
   }
 
   function say(event: GameEvent, after: GameState) {
@@ -210,13 +217,14 @@ export function toasts(store: Store, pace: Pace): Subscriber {
               { title: uk.toast.sold(seller, money(total)) },
               { title: uk.toast.sold(seller, inFull(total)) },
             );
-            const { epoch } = store;
-            return first?.then(() => (store.epoch === epoch ? say(event, after) : undefined));
+            return first && later(first, () => say(event, after));
           }
           return say(event, after);
         }
         case 'turnStarted':
           return pace.sleep(BREATH);
+        case 'rolled':
+          return settled ? later(settled(), () => say(event, after)) : say(event, after);
         default:
           return say(event, after);
       }

@@ -191,6 +191,25 @@ describe('toasts', () => {
     expect(seen).toEqual(['2 + 3 = 5', '2 + 3 = 5', undefined]);
   });
 
+  it('says the sum when the dice lie, and not after a snapshot that came first', async () => {
+    const { store, pace } = page();
+    let lie = () => {};
+    const subscriber = toasts(store, pace, () => new Promise<void>((resolve) => (lie = resolve)));
+    const roll: GameEvent = { type: 'rolled', seat: ME, dice: [2, 3] };
+    const hear = () => void subscriber.hear(roll, recording.start, evolve(recording.start, roll));
+    hear();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.toast).toBeNull();
+    lie();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.toast?.at).toBe('dice');
+    hear();
+    store.epoch++;
+    lie();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.toast).toBeNull();
+  });
+
   it('tells how an auction opens and ends', () => {
     const { start } = recording;
     const said = (event: GameEvent, state = start) => plain(JSON.stringify(toastFor(event, state, ME, money)));
