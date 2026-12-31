@@ -1,6 +1,8 @@
 // The numbers of docs/rules.md section 9. All money is whole hryvnias.
 import type { BotProfile, Card, Group, Mode, Space, SpaceType } from './types.js';
 
+// Goes up when the state or an event changes its shape or meaning: a room stores it beside the state (ADR-0002).
+export const RULES_VERSION = 1;
 export const START_CASH = 15_000_000;
 export const SALARY = 2_000_000;
 export const JAIL_FINE = 600_000;

@@ -102,3 +102,9 @@ describe('the board', () => {
     expect(rules.ROUND_LIMIT).toEqual({ long: 40, short: 20 });
   });
 });
+
+describe('the version of the rules', () => {
+  it('is the first one', () => {
+    expect(rules.RULES_VERSION).toBe(1);
+  });
+});
