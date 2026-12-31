@@ -108,6 +108,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '500':
+          $ref: '#/components/responses/Internal'
   /health:
     get:
       tags: [ops]

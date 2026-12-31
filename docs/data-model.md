@@ -1,7 +1,8 @@
 # Data model
 
 Each game has its own SQLite database inside its room; on the spare it is the file `data/<gameId>.db`. Besides them there is one
-database for all games, the counter. The reasons are in [ADR-0002](adr/0002-store-a-game-as-one-json-row-with-a-version.md) and
+database for all games, the counter, and an empty one that `/health` reads, on the spare `data/health.db`. The reasons are in
+[ADR-0002](adr/0002-store-a-game-as-one-json-row-with-a-version.md) and
 [ADR-0007](adr/0007-a-room-on-durable-objects-node-as-the-spare.md).
 
 ```mermaid
