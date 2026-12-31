@@ -142,6 +142,8 @@ export function toasts(store: Store, pace: Pace): Subscriber {
   let sold: { seat: SeatId; rows: Sale['rows']; cash: number } | null = null;
   // The last payment of the person, until the next event tells whether it was enough.
   let paid: Sale | null = null;
+  // The refusal that is being read.
+  let refusal: Toast | null = null;
 
   // The window of a forced sale or of the bankruptcy, which always follows its payment at once.
   function settle(event: GameEvent, shown: GameState) {
@@ -151,22 +153,21 @@ export function toasts(store: Store, pace: Pace): Subscriber {
     paid = null;
   }
 
-  function put(toast: Toast) {
-    store.toast = toast;
-    return () => {
-      if (store.toast === toast) store.toast = null;
-    };
-  }
-
   function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
     // The play-out is not announced, the recap says what happened.
     if (pace.hurried) return;
-    const remove = put({ ...said, at: type === 'rolled' ? 'dice' : 'board' });
-    store.heard = live.note ? `${live.title}. ${live.note}` : live.title;
+    const toast: Toast = { ...said, at: type === 'rolled' ? 'dice' : 'board' };
+    if (!refusal) {
+      store.toast = toast;
+      store.heard = live.note ? `${live.title}. ${live.note}` : live.title;
+    }
     const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
     // The sum stays over the dice while the piece walks.
-    return type === 'rolled' ? pace.sleep(ms) : pace.read(ms, `${said.title} ${said.note ?? ''}`).then(remove);
+    if (type === 'rolled') return pace.sleep(ms);
+    return pace.read(ms, `${said.title} ${said.note ?? ''}`).then(() => {
+      if (store.toast === toast) store.toast = null;
+    });
   }
 
   function say(event: GameEvent, after: GameState) {
@@ -178,7 +179,7 @@ export function toasts(store: Store, pace: Pace): Subscriber {
   return {
     name: 'toasts',
     hear(event, shown, after) {
-      if (event.type !== 'moved') store.toast = null;
+      if (event.type !== 'moved' && !refusal) store.toast = null;
       settle(event, shown);
       switch (event.type) {
         case 'deedSold':
@@ -221,14 +222,22 @@ export function toasts(store: Store, pace: Pace): Subscriber {
     snapshot() {
       sold = null;
       paid = null;
+      refusal = null;
       store.toast = null;
       store.heard = '';
       store.sale = null;
     },
     refused(code) {
       if (code !== 'conflict') return;
-      setTimeout(put({ title: uk.toast.conflict, at: 'board' }), REFUSAL);
+      const toast: Toast = { title: uk.toast.conflict, at: 'board' };
+      refusal = toast;
+      store.toast = toast;
       store.heard = uk.toast.conflict;
+      setTimeout(() => {
+        if (refusal !== toast) return;
+        refusal = null;
+        store.toast = null;
+      }, REFUSAL);
     },
   };
 }
