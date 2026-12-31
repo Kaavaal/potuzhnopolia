@@ -1,5 +1,6 @@
 <!-- The bar of a lost connection or of a viewer (design-spec.md section 13). It takes the place of `children`, the main
-     button: the one spot that every layout keeps free, and there is nothing to press then. -->
+     button: the one spot that every layout keeps free, and there is nothing to press then. While the queue is played
+     and after the end the button works without the line, so a lost one is not said. -->
 <script lang="ts">
 import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
@@ -11,6 +12,7 @@ let { view, children }: { view: GameView; children: Snippet } = $props();
 let late = $state(false);
 let long = $state(false);
 const lost = $derived(view.connection === 'lost');
+const needed = $derived(!view.playing && view.shown?.status !== 'finished');
 $effect(() => {
   if (!lost) return;
   const timers = [setTimeout(() => (late = true), 2000), setTimeout(() => (long = true), 60_000)];
@@ -22,7 +24,7 @@ $effect(() => {
 });
 </script>
 
-{#if lost && late}
+{#if lost && late && needed}
   <div class="bar plate" role="status">
     <p>{uk.connection.lost}</p>
     {#if long}
