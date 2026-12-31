@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: Board game API
+  version: 0.2.0
+  summary: Create a game, sit down at it, connect to it.
+  description: |
+    The HTTP contract between `apps/web` and `apps/server`. Everything that happens inside a game goes over
+    the WebSocket opened by `connect`; its messages are described in `docs/protocol.md` and typed in
+    `packages/protocol`. Schemas forbid unknown fields and avoid `discriminator` and `prefixItems`, so the
+    same file validates real responses in the contract test.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /
+    description: The origin that serves the web app.
+tags:
+  - name: games
+    description: Create a game, take a seat, connect.
+  - name: ops
+    description: Health and metrics.
+security: []
+paths:
+  /api/games:
+    post:
+      tags: [games]
+      operationId: createGame
+      summary: Create a game
+      description: >-
+        The person takes the first seat. Without friends bots take the other three and the game has started
+        when the answer comes. With friends the table is gathering until the host sends `start`. The player
+        token is returned here and never again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGameRequest'
+      responses:
+        '201':
+          description: The game exists and the person has a seat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatTaken'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/games/{gameId}/seats:
+    post:
+      tags: [games]
+      operationId: takeSeat
+      summary: Sit down at a gathering table
+      description: >-
+        Takes the next free seat for a friend. Everybody at the table hears it over the socket.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Person'
+      responses:
+        '201':
+          description: The seat is taken.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatTaken'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            `name_taken` or `piece_taken`: choose another one. `full`: four people already sit here.
+            `started`: the game is on, the link is for watching now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '429':
+          $ref: '#/components/responses/TooMany'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/games/{gameId}/socket:
+    get:
+      tags: [games]
+      operationId: connect
+      summary: Open the socket of a game
+      description: >-
+        A WebSocket upgrade. The first message must be `hello`, with the player token or without one for a
+        viewer. The token never goes into the address.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '101':
+          description: The protocol changes to WebSocket, see `docs/protocol.md`.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          description: The request is not a WebSocket upgrade.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /health:
+    get:
+      tags: [ops]
+      operationId: getHealth
+      summary: Liveness, including the storage of a room
+      responses:
+        '200':
+          description: The server answers and a room can read its database.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The database cannot be read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /metrics:
+    get:
+      tags: [ops]
+      operationId: getMetrics
+      summary: Prometheus metrics
+      description: >-
+        `game_games{mode="long"|"short",friends="yes"|"no",state="started"|"finished"}` and
+        `game_completion_ratio{mode,friends}`. No label carries a game id or a name.
+      responses:
+        '200':
+          description: Prometheus text exposition format.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/Internal'
+components:
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Invalid:
+      description: The request does not match the schema, or the name is empty or too long after cleaning.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    NotFound:
+      description: No such game.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    TooMany:
+      description: Too many requests from this address. Try again in a minute.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Internal:
+      description: Unexpected error. No details are given.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+  schemas:
+    Mode:
+      type: string
+      enum: [long, short]
+      description: long is 40 rounds, short is 20.
+    Piece:
+      type: string
+      enum: [varenyk, melon, mug, corn]
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 48
+      description: >-
+        What the person typed. The server cleans it and then wants 1 to 12 characters; the limit here only
+        stops nonsense early. Any text is allowed, it is always shown as text.
+    Person:
+      type: object
+      additionalProperties: false
+      required: [name, piece]
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        piece:
+          $ref: '#/components/schemas/Piece'
+    NewGameRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, name, piece, friends]
+      properties:
+        mode:
+          $ref: '#/components/schemas/Mode'
+        name:
+          $ref: '#/components/schemas/Name'
+        piece:
+          $ref: '#/components/schemas/Piece'
+        friends:
+          type: boolean
+          description: true opens a gathering table, false starts at once against three bots.
+    SeatTaken:
+      type: object
+      additionalProperties: false
+      required: [gameId, seat, playerToken]
+      properties:
+        gameId:
+          type: string
+          format: uuid
+        seat:
+          type: integer
+          minimum: 0
+          maximum: 3
+        playerToken:
+          type: string
+          minLength: 43
+          description: Shown once. It goes into the first message of the socket, never into an address.
+    Health:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok:
+          const: true
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid, not_found, name_taken, piece_taken, full, started, upgrade_required, unavailable, too_many_requests, internal]
+            message:
+              type: string
