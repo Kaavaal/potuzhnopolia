@@ -15,6 +15,7 @@ const open = (dialog: HTMLDialogElement) => {
   const show = () => {
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
+    dialog.scrollTop = 0;
   };
   const closed = () => (onclose ? onclose() : show());
   show();

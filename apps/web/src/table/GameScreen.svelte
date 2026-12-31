@@ -6,6 +6,7 @@ import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import '../scene/still.css';
 import ConnectionBar from './ConnectionBar.svelte';
+import ConnectionPlate from './ConnectionPlate.svelte';
 import Journal from './Journal.svelte';
 import MainButton from './MainButton.svelte';
 import Menu from './Menu.svelte';
@@ -170,9 +171,11 @@ const zoom = $derived(zoomOf(width, height));
       <div class="players-area"><Standings {view} {zoom} /></div>
       <div class="menu-area"><Menu onjournal={() => (journalOpen = true)} /></div>
     </div>
+  {/if}
 
-    <div class="controls" bind:this={controls}>
-      <div>
+  <div class="controls" bind:this={controls}>
+    <div>
+      <ConnectionBar {view}>
         {#if asking?.show === refusal}
           {@render refusal()}
         {:else if !asking && main}
@@ -189,9 +192,11 @@ const zoom = $derived(zoomOf(width, height));
           {/if}
           <MainButton {main} onpress={press} />
         {/if}
-      </div>
+      </ConnectionBar>
     </div>
+  </div>
 
+  {#if shown}
     <div class="middle">
       <div>
         {#if asking?.show === purchase}
@@ -207,7 +212,7 @@ const zoom = $derived(zoomOf(width, height));
     {#if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
     {#if journalOpen}<Journal {view} onclose={() => (journalOpen = false)} />{/if}
   {/if}
-  <ConnectionBar {view} />
+  <ConnectionPlate {view} />
 </div>
 
 <style>
