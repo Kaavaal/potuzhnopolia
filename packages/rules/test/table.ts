@@ -20,6 +20,23 @@ export const BOTS: SeatSetup[] = [
 
 export const chance = (a: Die, b: Die, card: CardId = 'grandma'): Chance => ({ dice: [a, b], card, nerve: 100 });
 
+export const CARD_IDS: CardId[] = [
+  'grandma',
+  'water-refund',
+  'cat-vase',
+  'colleague-gift',
+  'repairs',
+  'to-start',
+  'to-post',
+  'to-pound',
+];
+
+export function chances(random: () => number) {
+  const die = () => (1 + Math.floor(random() * 6)) as Die;
+  const card = () => CARD_IDS[Math.floor(random() * 8)] as CardId;
+  return (): Chance => ({ dice: [die(), die()], card: card(), nerve: 85 + Math.floor(random() * 16) });
+}
+
 interface Change {
   turn?: SeatId;
   round?: number;

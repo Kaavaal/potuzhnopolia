@@ -16,15 +16,16 @@ const withoutComments = (source: string) =>
     '$1',
   );
 
-// A hex or a colour function anywhere, a colour by name only after the name of a property that takes one.
+// A hex or a colour function anywhere; a colour by name, or a hex that reads as a word (`#deed`), only in the value of
+// a property that takes one. A link to a fragment is no hex.
+const hex = /(?<!href=["']|url\(|[\w&#.])#([\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/.source;
 const colour = new RegExp(
   [
-    /(?<![\w&#.])#([\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/,
-    /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|\bcolor\(\s*(srgb|display-p3|rec2020|xyz)/,
-    /(color|background|border|outline|fill|stroke|shadow|gradient)[\w-]*\s*[:=(][^;{}\n]*(?<![\w.-])(white|black|red|green|blue|gr[ae]y|yellow|orange|purple|gold|silver)(?![\w(.-])/,
-  ]
-    .map((part) => part.source)
-    .join('|'),
+    `(?=#\\w*(\\d|(?<same>[a-f])\\k<same>{2}))${hex}`,
+    /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|\bcolor\(\s*(srgb|display-p3|rec2020|xyz)/.source,
+    /(color|background|border|outline|fill|stroke|shadow|gradient)[\w-]*\s*[:=(]\s*["'`]?[^;{}\n"'`<>]*/.source +
+      `(${hex}|${/(?<![\w.-])(white|black|red|green|blue|gr[ae]y|yellow|orange|purple|gold|silver)(?![\w(.-])/.source})`,
+  ].join('|'),
   'i',
 );
 
@@ -135,6 +136,9 @@ describe('sources', () => {
     ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid white; }</style>'],
     ['apps/web/src/over/a.ts', "el.style.color = 'red';"],
     ['apps/web/src/app.css', ':root { --shadow: 0 4px 0 #000; }'],
+    ['apps/web/src/app.css', ':root { --paper: #fff; }'],
+    ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid #face; }</style>'],
+    ['apps/web/src/table/A.svelte', '<svg class="card" fill="red"></svg>'],
   ])('rejects %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toHaveLength(1);
   });
@@ -157,6 +161,10 @@ describe('sources', () => {
     ['apps/web/src/scene/still.css', 'p { color: #ffc400; }'],
     ['apps/web/src/table/A.svelte', '{#each seats as seat}<i style:color="var(--c-seat-0)">&#8212;</i>{/each}'],
     ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid var(--c-red); background: transparent; }</style>'],
+    ['apps/web/src/game/a.ts', 'class A { #deed = null; }'],
+    ['apps/web/src/table/A.svelte', '<a href="#deed">{t.deed}</a><a href="#2026">{t.year}</a>'],
+    ['apps/web/src/table/A.svelte', '<svg fill="none" class="red"></svg>'],
+    ['apps/web/src/table/A.svelte', '<svg fill="url(#fade)"></svg>'],
   ])('allows %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toEqual([]);
   });
