@@ -1,23 +1,58 @@
-export const soundKit = (ac, out) => {
+// Sound made in code with Web Audio: no files, no libraries. soundKit draws the sounds into any audio context, the
+// page's or an offline one of a check; soundDesk is the way out for them. No clock and no randomness of their own.
+/** @typedef {import('@game/rules').Piece} Piece */
+/** @typedef {Record<never, never>} None */
+/**
+ * What each sound takes: `ms` of a throw of the dice, the piece and the number of its step, `n` coins, the coins that
+ * change hands in a trade.
+ * @typedef {{
+ *   dice: { ms?: number }, step: { kind?: Piece, n?: number }, coinsIn: { n?: number }, coinsOut: { n?: number },
+ *   agreed: { coins?: number }, buy: None, rentIn: None, rentOut: None, district: None, tow: None, good: None,
+ *   bad: None, proposal: None, refused: None, turn: None, open: None, close: None, tap: None, win: None,
+ *   winBot: None, clap: None, boom: None, bird: None, cricket: None, train: None, plane: None, rain: None,
+ *   splash: None, bell: None,
+ * }} SoundOptions
+ */
+/** @typedef {keyof SoundOptions} SoundName */
+
+/**
+ * @param {BaseAudioContext} ac
+ * @param {AudioNode} out
+ * @param {() => number} random
+ */
+export const soundKit = (ac, out, random) => {
   const noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate),
     data = noise.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const vary = (x, k = 0.03) => x * (1 + (Math.random() * 2 - 1) * k),
-    rnd = (a, b) => a + Math.random() * (b - a),
+  for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+  const vary = (x, k = 0.03) => x * (1 + (random() * 2 - 1) * k),
+    rnd = (a, b) => a + random() * (b - a),
     st = (n) => 2 ** (n / 12);
-  let live = 0;
+  // what is sounding now: one function a sound or a loop, that takes it out of the graph
+  const sounding = new Set(),
+    loops = new Set();
   // One sound is one gain; when its last source has ended it leaves the graph, so nothing is left behind.
   const voice = (v) => {
     const g = ac.createGain();
     let n = 0;
     g.gain.value = v;
     g.connect(out);
-    live++;
+    const parts = [];
+    const drop = () => {
+      for (const [src, e] of parts) {
+        src.onended = null;
+        src.stop();
+        e.disconnect();
+      }
+      g.disconnect();
+      sounding.delete(drop);
+    };
+    sounding.add(drop);
     const add = (src, node, t, a, d, peak) => {
       const e = ac.createGain();
       node.connect(e);
       e.connect(g);
       n++;
+      parts.push([src, e]);
       e.gain.setValueAtTime(0, t);
       e.gain.linearRampToValueAtTime(peak, t + a);
       e.gain.exponentialRampToValueAtTime(peak * 0.002, t + a + d);
@@ -27,7 +62,7 @@ export const soundKit = (ac, out) => {
         e.disconnect();
         if (!--n) {
           g.disconnect();
-          live--;
+          sounding.delete(drop);
         }
       };
     };
@@ -92,7 +127,7 @@ export const soundKit = (ac, out) => {
     for (let i = 0; i < 9; i++) w.hiss(t + 0.16 + rnd(0, 0.55), 0.02, g * rnd(0.05, 0.2), { f: rnd(1400, 2600), q: 2 });
   };
   const S = {
-    // the throw takes `ms`; the falls stand at the same shares of it as in table-fx.js
+    // the throw takes `ms`; the falls stand at the same shares of it as in the look's table-fx.js
     dice(w, t, { ms = 950 }) {
       for (let i = 0; i < 4; i++) wood(w, t + i * 0.045 + rnd(0, 0.015), vary(620, 0.18), 0.1, 0.03);
       for (let k = 0; k < 2; k++)
@@ -286,11 +321,19 @@ export const soundKit = (ac, out) => {
     },
   };
   return {
-    names: Object.keys(S),
+    names: /** @type {SoundName[]} */ (Object.keys(S)),
+    // how many sounds are in the graph, loops apart
     get live() {
-      return live;
+      return sounding.size;
     },
-    play(name, o = {}, t = ac.currentTime + 0.005) {
+    /**
+     * `v` is how loud, 1 is the sound as it was made.
+     * @template {SoundName} N
+     * @param {N} name
+     * @param {SoundOptions[N] & { v?: number }} [o]
+     * @param {number} [t]
+     */
+    play(name, o = /** @type {SoundOptions[N] & { v?: number }} */ ({}), t = ac.currentTime + 0.005) {
       S[name](voice(o.v ?? 1), t, o);
     },
     // The sea and the far hum of the town: two loops that breathe. set(0..1) changes how loud, stop() takes them away.
@@ -325,18 +368,27 @@ export const soundKit = (ac, out) => {
         l.start();
         all.push(s, k, e, l, m);
       }
-      return {
-        set: (v) => g.gain.setTargetAtTime(v, ac.currentTime, 0.6),
-        stop: () =>
-          all.forEach((n) => {
-            n.stop?.();
-            n.disconnect();
-          }),
+      const stop = () => {
+        for (const n of all) {
+          n.stop?.();
+          n.disconnect();
+        }
+        loops.delete(stop);
       };
+      loops.add(stop);
+      return { set: (/** @type {number} */ v) => g.gain.setTargetAtTime(v, ac.currentTime, 0.6), stop };
+    },
+    // everything that sounds or waits for its time leaves the graph
+    stop() {
+      for (const drop of [...sounding, ...loops]) drop();
     },
   };
 };
 // The way out for everything: two volumes, the main one, and a soft roof at -4 dB, so that many sounds at once never clip.
+/**
+ * @param {BaseAudioContext} ac
+ * @param {AudioNode} [to]
+ */
 export const soundDesk = (ac, to = ac.destination) => {
   const [fx, city, main] = [0, 1, 2].map(() => ac.createGain()),
     roof = ac.createWaveShaper(),
@@ -347,5 +399,8 @@ export const soundDesk = (ac, to = ac.destination) => {
   city.connect(main);
   main.connect(roof);
   roof.connect(to);
-  return { fx, city, main };
+  const close = () => {
+    for (const node of [fx, city, main, roof]) node.disconnect();
+  };
+  return { fx, city, main, close };
 };
