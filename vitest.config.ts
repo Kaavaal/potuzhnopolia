@@ -8,8 +8,8 @@ export default defineConfig({
       { test: { name: 'node', include: ['{test,packages/*/test,apps/server/test}/**/*.test.ts'] } },
       { extends: 'apps/web/vite.config.ts', test: { name: 'web', root: 'apps/web', include: ['test/**/*.test.ts'] } },
     ],
-    // Counted by `pnpm test:coverage`, a CI job of its own, over the tests of the rules without the simulation:
-    // under the instrumentation the seeded games are slow and reach no line the other tests miss.
+    // Counted by `pnpm test:coverage`, a CI job of its own, over the aimed tests of the rules, without the whole
+    // games of simulation.test.ts and saved.test.ts: those reach most lines by chance and can hide deleted tests.
     // Below a floor: add a test for the lines the table lists. The floors are not lowered.
     coverage: {
       include: ['packages/rules/src/**'],
