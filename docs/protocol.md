@@ -25,7 +25,7 @@ Every message is a JSON object with `type`, at most 4 KB. An unknown field or ty
 
 | Message | Fields | Who | Meaning |
 | --- | --- | --- | --- |
-| `hello` | `token: string \| null`, `after: number \| null` | everybody, first and once | who I am and the version I have; `after: null` = I have nothing. A socket that has not said it gets nothing |
+| `hello` | `token: string \| null`, `after: number \| null`, `rules: number` | everybody, first and once | who I am, the version I have (`after: null` = I have nothing) and the `RULES_VERSION` I was built with. A socket that has not said it gets nothing |
 | `start` | | the host, while gathering | bots take the free seats, the game begins |
 | `act` | `version: number`, `action: Action` | a seat | the action was decided at this version |
 | `back` | | a seat that is away | I am here again |
@@ -41,12 +41,14 @@ waking the room; the page sends it every 30 s and reconnects when no answer come
 | `snapshot` | `yourSeat`, `host`, `version`, `state: GameState`, `recent: GameEvent[]` | after `hello` when `after` is `null`, unknown or not the end of a batch; to everybody when the host starts |
 | `events` | `from: number`, `version: number`, `events: GameEvent[]` | one accepted action with the bot decisions after it; after `hello` one for each missed batch |
 | `table` | `seats`: 4 of `{ online, away }`, `deadline: { seat, leftMs } \| null` | after every `snapshot`, after the missed batches of a `hello`, and when something in it changes |
-| `refused` | `code`, `message` | to the sender only. Codes: `invalid`, `unauthorized`, `conflict` |
+| `refused` | `code`, `message` | to the sender only. Codes: `invalid`, `unauthorized`, `conflict`, `outdated` |
 
 - `recent` holds the last 40 events, oldest first, for the journal. They are not played
 - `online` and `away` are `true` and `false` for a bot
 - `leftMs` is a duration and not a time of day: the clocks of two devices differ
 - a wrong token gets `refused` with `unauthorized` and the socket goes on as a viewer
+- `rules` other than the room's gets `refused` with `outdated` and the socket is closed. The page reloads, at most once for one
+  `RULES_VERSION` of its own, and after that shows a message with a button
 - a viewer gets everything a seat gets, with `yourSeat: null`. A game holds at most 20 sockets; when a new one comes the room
   first closes one that never said `hello`, else the new one, with code 1013
 

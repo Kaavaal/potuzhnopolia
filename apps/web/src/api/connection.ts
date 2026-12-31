@@ -1,8 +1,9 @@
 // The one socket of a page (docs/architecture.md section 7, docs/protocol.md): hello, ping, reconnects with growing
 // pauses. It knows nothing of the game: what comes in goes to `message`, what to say in hello comes from `hello`.
 import type { ClientMessage, ServerMessage } from '@game/protocol';
+import { RULES_VERSION } from '@game/rules';
 
-export type ConnectionState = 'connecting' | 'live' | 'lost' | 'gone';
+export type ConnectionState = 'connecting' | 'live' | 'lost' | 'gone' | 'outdated';
 
 export interface Socket {
   send(text: string): void;
@@ -51,6 +52,13 @@ export function connect(options: ConnectionOptions) {
     old?.close();
   }
 
+  // Nothing will come of another try.
+  function end(state: 'gone' | 'outdated') {
+    over = true;
+    drop();
+    options.state(state);
+  }
+
   function lost() {
     drop();
     options.state('lost');
@@ -70,10 +78,7 @@ export function connect(options: ConnectionOptions) {
 
   async function checkGone() {
     const code = await status(url).catch(() => null);
-    if (code !== 404 || over) return;
-    over = true;
-    drop();
-    options.state('gone');
+    if (code === 404 && !over) end('gone');
   }
 
   function start() {
@@ -83,19 +88,22 @@ export function connect(options: ConnectionOptions) {
     current.onopen = () => {
       if (socket !== current) return;
       opened = true;
-      current.send(JSON.stringify({ type: 'hello', ...options.hello() } satisfies ClientMessage));
+      const hello: ClientMessage = { type: 'hello', ...options.hello(), rules: RULES_VERSION };
+      current.send(JSON.stringify(hello));
       ping = setInterval(sendPing, PING_EVERY);
     };
     current.onmessage = ({ data }) => {
       if (socket !== current) return;
       clearTimeout(answer);
       if (data === 'pong') return;
+      const message = JSON.parse(String(data)) as ServerMessage;
+      if (message.type === 'refused' && message.code === 'outdated') return end('outdated');
       if (!live) {
         live = true;
         tries = 0;
         options.state('live');
       }
-      options.message(JSON.parse(String(data)) as ServerMessage);
+      options.message(message);
     };
     current.onclose = () => {
       if (socket !== current) return;

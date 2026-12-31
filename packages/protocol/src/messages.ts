@@ -6,7 +6,7 @@ export const MODES: readonly Mode[] = ['long', 'short'];
 export const MAX_MESSAGE = 4096;
 
 export type ClientMessage =
-  | { type: 'hello'; token: string | null; after: number | null }
+  | { type: 'hello'; token: string | null; after: number | null; rules: number }
   | { type: 'start' }
   | { type: 'act'; version: number; action: Action }
   | { type: 'back' };
@@ -24,7 +24,7 @@ export interface Deadline {
   seat: SeatId;
   leftMs: number;
 }
-export type RefusalCode = 'invalid' | 'unauthorized' | 'conflict';
+export type RefusalCode = 'invalid' | 'unauthorized' | 'conflict' | 'outdated';
 
 export type ServerMessage =
   | { type: 'gathering'; yourSeat: SeatId | null; host: SeatId; mode: Mode; seats: (GatheringSeat | null)[] }
@@ -115,6 +115,7 @@ const message = oneOf({
     type,
     token: (value) => value === null || typeof value === 'string',
     after: (value) => value === null || count(value),
+    rules: count,
   }),
   start: bare,
   act: fields({ type, version: count, action }),

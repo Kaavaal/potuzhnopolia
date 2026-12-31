@@ -33,7 +33,7 @@ describe('connection', () => {
   it('says hello first and is live at the first answer', () => {
     const { room, states, messages } = page();
     room.accept();
-    expect(room.socket.sent).toEqual(['{"type":"hello","token":"secret","after":null}']);
+    expect(room.socket.sent).toEqual(['{"type":"hello","token":"secret","after":null,"rules":1}']);
     expect(states).toEqual(['live']);
     expect(messages.map((message) => message.type)).toEqual(['snapshot', 'table']);
   });
@@ -57,7 +57,12 @@ describe('connection', () => {
     room.head = 5;
     await vi.advanceTimersByTimeAsync(500);
     room.accept();
-    expect(JSON.parse(room.socket.sent[0] ?? '')).toEqual({ type: 'hello', token: 'secret', after: room.version(3) });
+    expect(JSON.parse(room.socket.sent[0] ?? '')).toEqual({
+      type: 'hello',
+      token: 'secret',
+      after: room.version(3),
+      rules: 1,
+    });
     expect(states).toEqual(['live', 'lost', 'live']);
     expect(messages.slice(3).map((message) => message.type)).toEqual(['events', 'events', 'table']);
   });
@@ -130,6 +135,18 @@ describe('connection', () => {
     connection.wake();
     connection.reconnect();
     expect(states).toEqual(['lost', 'gone']);
+    expect(room.sockets).toHaveLength(1);
+  });
+
+  it('stops at rules newer than its own', async () => {
+    const { room, states, messages, connection } = page();
+    room.socket.open();
+    room.socket.receive({ type: 'refused', code: 'outdated', message: 'reload' });
+    room.socket.drop();
+    connection.wake();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states).toEqual(['outdated']);
+    expect(messages).toEqual([]);
     expect(room.sockets).toHaveLength(1);
   });
 
