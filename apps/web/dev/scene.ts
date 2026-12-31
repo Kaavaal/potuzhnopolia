@@ -21,9 +21,12 @@ function pad(): Partial<Pad> {
   return PADS[`${innerWidth}x${innerHeight}`] ?? {};
 }
 
-async function mount(state: SceneState = MOCKUP, me = Number(query.get('me') ?? 0)) {
+async function mount(state: SceneState = MOCKUP, me: number | null = Number(query.get('me') ?? 0)) {
   const reduced = () => dev.reduced ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const scene = await loadScene({ stage, board: BOARD, state, me, reduced, still: query.has('still') });
+  const onDice = () => {
+    dev.presses++;
+  };
+  const scene = await loadScene({ stage, board: BOARD, state, me, reduced, onDice, still: query.has('still') });
   const view = query.get('view');
   scene.setPad(pad());
   scene.setMode(view === 'all' || view === 'follow' || view === 'far' ? view : narrow ? 'follow' : 'all');
@@ -39,6 +42,8 @@ export const dev = {
   scene: undefined as Scene | undefined,
   /** A test switches motion with it in the middle of a task, where no frame can come between. */
   reduced: undefined as boolean | undefined,
+  /** How many times the dice were pressed while armed. */
+  presses: 0,
 };
 Object.assign(window, { dev });
 if (!query.has('empty')) dev.scene = await mount();

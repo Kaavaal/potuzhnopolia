@@ -40,6 +40,39 @@ test('a lost context hands the same handle over to the still board', async ({ pa
   expect(await page.evaluate(() => dev.scene?.tileOf(0))).toBe(13);
 });
 
+test('dice armed before the context was lost can still be thrown', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    if (dev.scene) dev.scene.armed = true;
+    document.querySelector('canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  await expect.poll(() => kind(page)).toBe('still');
+  await page.locator('.still-die').first().click();
+  expect(await page.evaluate(() => dev.presses)).toBe(1);
+});
+
+test('a font that does not load leaves the 3D scene', async ({ page }) => {
+  await page.route('**/*.woff2', (route) => route.abort());
+  await open(page);
+  expect(await kind(page)).toBe('3d');
+});
+
+test('pieces of the still board slide only where motion is wanted and never after a snapshot', async ({ page }) => {
+  await open(page, '?still');
+  const sliding = await page.evaluate(() => {
+    const seats = dev.state.seats.map((s) => ({ ...s, position: 26 }));
+    const count = () => document.getAnimations().length;
+    dev.scene?.move(0, [12, 13]);
+    const reduced = count();
+    dev.reduced = false;
+    dev.scene?.move(0, [14, 15]);
+    const wanted = count();
+    dev.scene?.reset({ ...dev.state, seats });
+    return { reduced, wanted: wanted > 0, snapshot: count() };
+  });
+  expect(sliding).toEqual({ reduced: 0, wanted: true, snapshot: 0 });
+});
+
 // AC-60. One scene that stays behind holds about 220 MB, so a few megabytes of warm-up are no leak.
 test('a scene that is left gives its memory back', async ({ page }) => {
   await open(page, '?empty');
@@ -75,6 +108,44 @@ test('the camera follows the piece of `me`, the walk included', async ({ page })
   await page.waitForTimeout(900);
   expect((await camera(page)).tx).toBeLessThan(0); // on the way it looks after its own piece
   await expect.poll(async () => (await camera(page)).tz ?? 0).toBeGreaterThan((start.tz ?? 0) + 1);
+});
+
+test('a snapshot in the middle of a ride keeps the camera on the new space', async ({ page }) => {
+  await open(page, '?empty&view=follow');
+  const mount = (position: number) =>
+    page.evaluate(async (position) => {
+      dev.scene?.dispose();
+      const seats = dev.state.seats.map((s, seat) => (seat === 0 ? { ...s, position } : s));
+      dev.scene = await dev.mount({ ...dev.state, seats });
+    }, position);
+  await mount(26);
+  const there = await camera(page);
+  await mount(11);
+  await page.evaluate(async () => {
+    dev.reduced = false;
+    const ride = dev.scene?.move(0, [12, 13]);
+    await new Promise((riding) => setTimeout(riding, 200));
+    const seats = dev.state.seats.map((s, seat) => (seat === 0 ? { ...s, position: 26 } : s));
+    dev.scene?.reset({ ...dev.state, seats });
+    await ride;
+  });
+  await page.waitForTimeout(1500);
+  const after = await camera(page);
+  expect(after.tx).toBeCloseTo(there.tx ?? 0, 1);
+  expect(after.tz).toBeCloseTo(there.tz ?? 0, 1);
+});
+
+test('a viewer has a camera that follows nobody', async ({ page }) => {
+  await open(page, '?empty&view=follow');
+  await page.evaluate(async () => {
+    dev.scene = await dev.mount(dev.state, null);
+  });
+  const start = await camera(page);
+  await page.evaluate(async () => {
+    await dev.scene?.move(0, [12, 13, 14]);
+    await dev.scene?.usualView();
+  });
+  expect(await camera(page)).toEqual(start);
 });
 
 // With reduced motion nothing in the picture moves by itself, so two ways to one state must give the same pixels.

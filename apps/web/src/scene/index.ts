@@ -16,9 +16,8 @@ export interface SceneOptions extends SceneEvents {
   stage: HTMLElement;
   board: readonly BoardSpace[];
   state: SceneState;
-  /** The seat of this browser: the camera follows its piece. */
-  me: number;
-  phone?: boolean;
+  /** The seat of this browser, `null` for a viewer: the camera follows its piece. */
+  me: number | null;
   reduced?: () => boolean;
   /** Draws the still board even where WebGL works. */
   still?: boolean;
@@ -39,7 +38,7 @@ function hasWebGL() {
 
 // The signs of the buildings are drawn once, when the scene is made: their fonts have to be there.
 const fonts = () =>
-  Promise.all([
+  Promise.allSettled([
     document.fonts.load('600 20px "oswald"', 'Їжак 1₴Az'),
     document.fonts.load('700 20px "oswald"', 'Їжак 1₴Az'),
     document.fonts.load('800 20px "unbounded"', 'НОВАAz'),
@@ -48,7 +47,7 @@ const fonts = () =>
 type Players = { id: number; token: Piece; pos: number }[];
 type Create = (canvas: HTMLCanvasElement, options: object) => Look & { recast(): void };
 
-async function create3d(options: SceneOptions, model: Model, lost: () => void): Promise<Look> {
+async function create3d(options: SceneOptions, model: Model, reduced: () => boolean, lost: () => void): Promise<Look> {
   await fonts();
   const { create } = await import('./look/src/table-scene.js');
   const canvas = document.createElement('canvas');
@@ -56,7 +55,6 @@ async function create3d(options: SceneOptions, model: Model, lost: () => void): 
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
   options.stage.append(canvas);
   const players: Players = model.seats.map((s, id) => ({ id, token: s.piece, pos: s.position }));
-  const reduced = options.reduced ?? (() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   let api: ReturnType<Create>;
   try {
     api = (create as unknown as Create)(canvas, {
@@ -64,7 +62,7 @@ async function create3d(options: SceneOptions, model: Model, lost: () => void): 
       players,
       colors: SEAT_COLORS,
       me: options.me,
-      phone: options.phone ?? matchMedia(PHONE).matches,
+      phone: matchMedia(PHONE).matches,
       reduced,
       onTile: options.onTile,
       onView: options.onView,
@@ -109,21 +107,25 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
     dice: options.state.dice,
     pad: { left: 0, right: 0, top: 0, bottom: 0 },
   };
+  const reduced = options.reduced ?? (() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   let kind: Scene['kind'] = 'still';
   let look: Look;
   let fast = false;
+  let armed = false;
   let disposed = false;
   const still = () => {
     kind = 'still';
-    return createStill(options.stage, model, SEAT_COLORS, options);
+    return createStill(options.stage, model, SEAT_COLORS, options, reduced);
   };
   const lost = () => {
     if (disposed) return;
     look = still();
+    look.setFast(fast);
+    look.armed = armed;
   };
   if (!options.still && hasWebGL()) {
     try {
-      look = await create3d(options, model, lost);
+      look = await create3d(options, model, reduced, lost);
       kind = '3d';
     } catch (error) {
       console.error(error);
@@ -140,6 +142,13 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
   const own = {
     get kind() {
       return kind;
+    },
+    get armed() {
+      return armed;
+    },
+    set armed(on: boolean) {
+      armed = on;
+      look.armed = on;
     },
     sync(state: SceneState) {
       state.seats.forEach((s, seat) => {
@@ -207,7 +216,7 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
 
   const handle = new Proxy(own, {
     get: (target, key) => (key in target ? target[key as keyof typeof target] : look[key as keyof Look]),
-    set: (_, key, value) => Reflect.set(look, key, value),
+    set: (target, key, value) => Reflect.set(key in target ? target : look, key, value),
   }) as unknown as Scene;
   handle.sync(options.state);
   if (options.state.dice) handle.showDice(options.state.dice);
