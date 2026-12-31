@@ -67,7 +67,7 @@ const mid = ([a, b]) => (a + b) / 2;
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-export function create(canvas, { tiles, players, colors, phone, reduced, onTile, onView, onTown, onZoom, onDice, onStep }) {
+export function create(canvas, { tiles, players, colors, me = 0, phone, reduced, onTile, onView, onTown, onZoom, onDice, onStep }) {
   const zone = (i) => ZONES[side(i) % 2 ? 1 : side(i)];
   // the middle of the lower edge of the words: the amount always stands on one line, a longer name grows up from it
   const labelAt = (i) => (corner(i) ? tilePos(i).add(V3(0, 0, place4(i).words)) : side(i) % 2 ? spot(i, mid(zone(i).words)).add(V3(0, 0, CZ / 2 - 0.15)) : spot(i, zone(i).words[side(i) ? 0 : 1]));
@@ -208,7 +208,7 @@ export function create(canvas, { tiles, players, colors, phone, reduced, onTile,
   // Only a visit (a space that was asked for or is on sale, out of sight) moves it for a while, and then it comes back.
   const cam = { tx: 0, ty: 0, tz: 0, r: 100, polar: 0.5, az: 0, ox: 0, oy: 0 };
   let world = null, wdt = 0, shadeAt = 0, dayAt = 0.35, dawn = 0; const end = post(renderer, { board: [HX + 0.1, HZ + 0.1, -0.05, 0], phone });
-  let W0 = 1, H0 = 1, pad = { top: 0, bottom: 0, left: 0, right: 0 }, mode = 'all', at = players[0]?.pos ?? 0, visit = null, glide = 0, walking = false, hold = 0;
+  let W0 = 1, H0 = 1, pad = { top: 0, bottom: 0, left: 0, right: 0 }, mode = 'all', at = players[me]?.pos ?? 0, visit = null, glide = 0, walking = false, hold = 0;
   const AZ = 0.22, FAR = phone ? 1 / 1.45 : 1 / 1.6, user = { az: 0, z: null, dx: 0, dz: 0 }, F = 2 * Math.tan((FOV * Math.PI) / 360), soft = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
   const aimCam = (c) => {
     camera.position.set(c.tx + c.r * Math.sin(c.polar) * Math.sin(c.az), c.ty + c.r * Math.cos(c.polar), c.tz + c.r * Math.sin(c.polar) * Math.cos(c.az));
@@ -246,7 +246,7 @@ export function create(canvas, { tiles, players, colors, phone, reduced, onTile,
   // where to look for a space: from afar at the table, near by towards the space, closest right at it. A walking piece is followed by its own place
   const lookAt = (i, z) => {
     const n = near(), k = z <= 1 ? 0 : z < n ? soft((z - 1) / (n - 1)) * (phone ? 0.86 : 0.72) : phone ? 0.86 + 0.14 * soft((z - n) / (closest() - n)) : 0.72 + 0.28 * soft((z - n) / (closest() - n)), p = tilePos(i);
-    if (walking && !visit) { const q = tokens[0].position, on = tokens[0].userData.step, s = side(on); p.copy(tilePos(on)); if (!corner(on)) p.set(s % 2 ? Math.sign(q.x) * (X + DS / 2) : q.x, 0, s % 2 ? q.z : Math.sign(q.z) * (Z + DR / 2)); }
+    if (walking && !visit) { const q = tokens[me].position, on = tokens[me].userData.step, s = side(on); p.copy(tilePos(on)); if (!corner(on)) p.set(s % 2 ? Math.sign(q.x) * (X + DS / 2) : q.x, 0, s % 2 ? q.z : Math.sign(q.z) * (Z + DR / 2)); }
     else if (z > n) p.lerp(visit ? tilePos(i) : slotOf(i), soft((z - n) / (closest() - n)));
     return [p.x * k, p.z * k];
   };
@@ -397,14 +397,14 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
     },
     // `speed` 1 is the usual step; the game gives it for the bots
     async move(who, path, speed = 1) {
-      const o = tokens[who], q = o.userData.piece, lead = who === 0 && mode === 'follow', to = path.at(-1);
-      if (who === 0) { visit = null; if (lead) { user.dx = user.dz = 0; tellZoom(); } }
-      if (reduced() || fast) { o.userData.tile = to; settle(); if (who === 0) { at = to; if (lead) jumpTo(); } dirty(); return; }
+      const o = tokens[who], q = o.userData.piece, lead = who === me && mode === 'follow', to = path.at(-1);
+      if (who === me) { visit = null; if (lead) { user.dx = user.dz = 0; tellZoom(); } }
+      if (reduced() || fast) { o.userData.tile = to; settle(); if (who === me) { at = to; if (lead) jumpTo(); } dirty(); return; }
       const start = o.userData.tile, from = o.position.clone(), s0 = o.scale.x; o.userData.tile = to; const s1 = q.size;
       const r = boardRoute({ from, start, path, slot: (i, last) => (last ? slot(who, i) : slotOf(i)), busy: (i) => tokens.some((t, k) => k !== who && t.userData.tile === i) });
       if (lead) { walking = true; slide(5); } dirty();
       await Promise.all([q.move(r.points, { pace: paceOf(path.length) * speed, yaw: heading(to), onMark: (n) => { const i = r.tileAt(n); if (i !== undefined) { if (i !== start && o.userData.step !== i) onStep?.(who); o.userData.step = i; } } }), anim(260, (t) => o.scale.setScalar(s0 + (s1 - s0) * ease(t)))]);
-      if (who === 0) { at = to; walking = false; if (lead) slide(5); } if (fast) return;
+      if (who === me) { at = to; walking = false; if (lead) slide(5); } if (fast) return;
       // those who share the space make room for each other
       const others = tokens.map((t) => [t.position.clone(), t.scale.x]);
       await anim(200, (t) => tokens.forEach((q, id) => { q.position.lerpVectors(others[id][0], slot(id, q.userData.tile), ease(t)); q.scale.setScalar(others[id][1] + (sizeOf(id) - others[id][1]) * ease(t)); }));
@@ -413,10 +413,10 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
     // the tow truck takes a piece from the space 30 to the pound; the promise is kept when the piece stands there
     async tow(who, speed = 1) {
       const o = tokens[who], from = o.position.clone(); o.userData.tile = o.userData.step = 10; const to = slot(who, 10);
-      if (who === 0) { at = 10; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal(), 3200 / speed); } }
+      if (who === me) { at = 10; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal(), 3200 / speed); } }
       dirty(); await troupe.tow(o.userData.piece, [from, ...towRoute(from, to).slice(1)], { pace: 2.2 * speed, yaw: heading(10) }); settle(); dirty();
     },
-    jump(who, i, speed) { if (i === 10 && tokens[who].userData.tile === 30 && !fast && !reduced()) return api.tow(who, speed); tokens[who].userData.tile = i; settle(); if (who === 0) { at = i; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal()); } } dirty(); },
+    jump(who, i, speed) { if (i === 10 && tokens[who].userData.tile === 30 && !fast && !reduced()) return api.tow(who, speed); tokens[who].userData.tile = i; settle(); if (who === me) { at = i; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal()); } } dirty(); },
     highlight(i) { for (const k in marks) marks[k].visible = false; if (i !== null) { const p = tilePos(i), m = marks[i % 10 === 0 ? 'corner' : Math.floor(i / 10) % 2 ? 'side' : 'row']; m.position.set(p.x, TOP + 0.03, p.z); m.visible = true; } dirty(false); },
     async raiseFlag(i, S) { if (!fast) tokens[S.owner[i]].userData.piece.play('buy'); setOwners(S.owner, S.houses); flags.setColorAt(i, new Color(colors[S.owner[i]])); flags.instanceColor.needsUpdate = true; poles.computeBoundingSphere(); flags.computeBoundingSphere(); await anim(900, (t) => flagAt(i, t < 0.4 ? 1 - (1 - t / 0.4) ** 3 : t < 0.75 ? 1 : t < 1 ? (1 - t) * 4 : 0)); },
     async pay(from, to, n = 7) {
@@ -424,7 +424,7 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
       await Promise.all(Array.from({ length: n }, async (_, k) => { await new Promise((r) => setTimeout(r, k * 70)); if (fast) return; const c = new Mesh(coinGeo, coinMat); c.castShadow = true; scene.add(c); await anim(650, (t) => { c.position.lerpVectors(a, b, ease(t)); c.position.y = 0.6 + Math.sin(Math.PI * t) * (1.6 + (k % 3) * 0.25); c.rotation.set(t * 9 + k, 0, t * 5); }); scene.remove(c); dirty(); }));
     },
     // ---- the person's camera. A quick view forgets their own turn, distance and place; pressing it again too
-    setMode(m) { mode = m; at = tokens[0]?.userData.tile ?? 0; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
+    setMode(m) { mode = m; at = tokens[me]?.userData.tile ?? 0; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
     // the third button: from the land back to the table, else back to the usual distance of the same view
     usualView() { return api.setMode(mode === 'far' ? 'all' : mode); },
     zoomBy(f) { grip(...middle(), ...middle(), f); slide(9); },
