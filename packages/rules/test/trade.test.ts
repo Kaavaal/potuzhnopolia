@@ -201,6 +201,8 @@ describe('tradeAllowed', () => {
     ['cash above what the seat has', deal(PERSON, BUBLIK, side([], 1_100_000), rozetka)],
     ['cash above what the asked seat has', deal(PERSON, BUBLIK, side([FOXTROT]), side([], 2_100_000))],
     ['a deal with itself', deal(BUBLIK, BUBLIK, rozetka)],
+    ['a deal with itself, the asked seat sent as text', deal(BUBLIK, `${BUBLIK}` as unknown as SeatId, rozetka)],
+    ['the asked seat sent as text', deal(PERSON, `${BUBLIK}` as unknown as SeatId, side([FOXTROT]), side([], 100_000))],
     ['a bankrupt seat that is asked', deal(PERSON, 3, side([FOXTROT]))],
     ['a bankrupt seat that offers', deal(3, BUBLIK, side(), rozetka)],
     ['a seat that is not at the table', deal(PERSON, 4 as SeatId, side([FOXTROT]))],

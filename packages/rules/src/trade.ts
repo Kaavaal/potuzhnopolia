@@ -72,7 +72,8 @@ export function tradeAllowed(state: GameState, { from, to, give, take }: Trade):
   const holds = (id: SeatId, { deeds, cash }: TradeSide) => {
     const seat = state.seats[id];
     return (
-      seat?.bankrupt === false &&
+      seat?.id === id &&
+      !seat.bankrupt &&
       Number.isInteger(cash) &&
       cash >= 0 &&
       cash % TRADE_STEP === 0 &&
