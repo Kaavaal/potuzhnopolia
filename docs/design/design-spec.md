@@ -6,8 +6,8 @@ components are in [design-system.md](design-system.md), behaviour in [../PRD.md]
 Reference pictures are `join/shots/`; slice 1 copies them to `docs/design/screens/`.
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
-text from `i18n/uk.ts`. Sections 8 to 11 and 18 describe screens the mock-up does not have; there is no picture of them, and their
-Ukrainian texts are proposals to be read by a native speaker.
+text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
+the mock-up does not have; there is no picture of them, and their Ukrainian texts are proposals to be read by a native speaker.
 
 ## 1. Words
 
@@ -431,8 +431,9 @@ Again: «Меню», «Як грати».
 ## 20. Sound
 
 Made in code, no files. Two materials, wood that is knocked and a wooden bar that sings: dice, steps in the voice of each piece,
-purchase, a whole district, coins in and out, the tow truck, a good and a bad card, own turn, windows, the win, applause,
-fireworks; and the city: birds by day, crickets in the evening, sea, train, plane, rain, bell.
+purchase, a whole district, coins in and out, the tow truck, a good and a bad card, a trade offered, agreed and
+refused, own turn, windows, the win, applause, fireworks; and the city: birds by day, crickets in the evening, sea, train, plane,
+rain, bell.
 
 - it starts with the first press; the button beside the title turns it off, and «Ефекти» and «Місто» have their own volume
 - the person's own events sound in full, the others' softer; at «Швидко» and «Миттєво» they thin out; the same sound does not pile up

@@ -103,7 +103,7 @@ apps/web/                       @game/web
                                 Settings, PlaceCard, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules, Result
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
-  src/talk/                     the look's talk/: when.js as it is, talk.js, places.js and town.js as texts
+  src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes
   src/finale/                   the facts of this game, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
@@ -128,7 +128,7 @@ because two shells and the tests stand behind it.
 - space types say what a space is: `transport`, `connection`, `cashback`, `notice`. The look's `ferry`, `util`, `mail` and
   `bottle` come from an old theme of a port; they are translated by one map in `scene/index.ts` and occur nowhere else. Renamed
   before the first stored game, later it would be an upgrade of every room
-- a bot profile is `cautious`, `steady` or `bold` everywhere; `careful` in the look's `talk.js` is renamed when the file moves
+- a bot profile is `cautious`, `steady` or `bold` everywhere, in `talk/` too; the look's `careful` is `cautious`
 - actions are verbs in the imperative (`roll`, `buy`), events are facts in the past (`rolled`, `deedBought`)
 - a space is referred to by its index `i` in state, events and messages; `id` is for texts and art. No text is looked up by a
   Ukrainian name
@@ -281,9 +281,9 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `jailWaited`, `buildStarted` | | toast for others; the build controls for me | |
 | `floorBuilt` | `sync`, `worldEvent('floor')` | toast, label | purchase |
 | `floorSold`, `deedSold` | `sync` | collected into one toast: a window for me, a recap line for others | coins in |
-| `tradeProposed` | | the offer window for `trade.to`; for others a toast | open |
-| `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | purchase; a whole district |
-| `tradeDeclined` | | toast | |
+| `tradeProposed` | | the offer window for `trade.to`; for others a toast | a proposal |
+| `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
+| `tradeDeclined` | | toast | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
 | `turnStarted` | `day()` and, in the last round, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn |
 | `gameFinished` | `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
@@ -355,7 +355,7 @@ so the list is checked against the folder first.
 | `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
 | `pieces/` | the four pieces, their walk, gestures and the tow truck |
 | `world/` | the world "Вся Україна", its light and events |
-| `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. They are not modules yet: `export` and `import` are added, `careful` becomes `cautious` |
+| `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. Changed on the way: they are modules, the caller gives the clock and the randomness, `careful` is `cautious`, the lines of places and cards are keyed by the ids of the engine |
 | `soundKit` and `soundDesk` of `src/table-sound.js` | the sounds, made in code without files, and the volumes |
 | `icons/`, `src/table-poster.json` | the scripts that draw the still board and the small pictures, and their result, saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB |
 | `vendor/fonts/` | Unbounded, Golos Text and Oswald only; the other families are not used by the look |
