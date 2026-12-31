@@ -35,7 +35,7 @@ export class Store implements GameView, BoardView {
   recap = $state.raw<RecapRow[] | null>(null);
   sale = $state.raw<Sale | null>(null);
 
-  // The version at the end of the queue, what this browser has.
+  // The version at the end of the queue, what this browser has; null asks the next hello for a snapshot.
   version: number | null = null;
   // Grows with every snapshot: what was being played is dropped.
   epoch = 0;

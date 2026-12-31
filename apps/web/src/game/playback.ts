@@ -44,7 +44,14 @@ export class Pace {
 
 const tabHidden = () => typeof document !== 'undefined' && document.hidden;
 
-export function createPlayback(store: Store, subscribers: Subscriber[], pace: Pace, hidden = tabHidden) {
+// `resync` asks the room for a snapshot.
+export function createPlayback(
+  store: Store,
+  subscribers: Subscriber[],
+  pace: Pace,
+  resync: () => void,
+  hidden = tabHidden,
+) {
   // The epoch of the store that `run` is playing, and the one the subscribers have drawn.
   let playing: number | null = null;
   let drawn = store.epoch;
@@ -69,7 +76,16 @@ export function createPlayback(store: Store, subscribers: Subscriber[], pace: Pa
     while (epoch === store.epoch && store.queue.length > 0) {
       for (const event of store.queue[0] ?? []) {
         const shown = store.shown as GameState;
-        const after = evolve(shown, event);
+        let after: GameState;
+        try {
+          after = evolve(shown, event);
+        } catch (error) {
+          // The room is newer than this page. The queue stays, so nothing is asked on a state that is half played.
+          console.error(`cannot play ${event.type}`, error);
+          playing = null;
+          resync();
+          return;
+        }
         pace.botsTurn = after.seats[after.turn]?.kind === 'bot';
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
@@ -99,7 +115,8 @@ export function createPlayback(store: Store, subscribers: Subscriber[], pace: Pa
           }
         }
       }
-      if (store.queue.length === 0) return;
+      // Without a version the page waits for a snapshot.
+      if (store.queue.length === 0 || store.version === null) return;
       if (playing !== epoch) void run(epoch);
       else if (inHurry(shown)) hurry();
     },

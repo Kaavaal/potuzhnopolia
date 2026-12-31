@@ -176,6 +176,32 @@ describe('playback', () => {
     expect(store.shown).toEqual(room.state());
   });
 
+  it('asks for a snapshot at an event it does not know, and plays on from it', async () => {
+    let hidden = false;
+    const { room, session, store, heard, played } = page({ hidden: () => hidden });
+    room.accept();
+    const known = events(0)[0] as GameEvent;
+    const unknown = { type: 'fromNewerRules', seat: 0 } as unknown as GameEvent;
+    room.head = 1;
+    room.socket.receive({ type: 'events', from: 0, version: room.version(), events: [known, unknown] });
+    await vi.advanceTimersByTimeAsync(1800);
+    expect(store.connection).toBe('lost');
+    expect(console.error).toHaveBeenCalledTimes(1);
+    // Until the snapshot comes nothing is played again and nothing is asked.
+    hidden = true;
+    session.visibility();
+    hidden = false;
+    expect([heard, store.choices()]).toEqual([[known], []]);
+    await vi.advanceTimersByTimeAsync(500);
+    room.accept();
+    expect(JSON.parse(room.socket.sent[0] ?? '')).toMatchObject({ type: 'hello', after: null });
+    expect(store.shown).toEqual(room.state());
+    room.publish();
+    await played();
+    expect(heard).toEqual([known, ...events(1)]);
+    expect(store.shown).toEqual(room.state());
+  });
+
   it('does not pace what comes while the tab is hidden', async () => {
     let hidden = false;
     const { room, store, session } = page({ hidden: () => hidden });
@@ -193,7 +219,13 @@ describe('playback', () => {
   it('plays the game out at once after the last person went bankrupt', async () => {
     const store = new Store();
     const pace = new Pace();
-    const playback = createPlayback(store, [watcher(() => pace)], pace, () => false);
+    const playback = createPlayback(
+      store,
+      [watcher(() => pace)],
+      pace,
+      () => {},
+      () => false,
+    );
     const bankrupt: GameEvent = { type: 'wentBankrupt', seat: recording.yourSeat, creditor: null, place: 4 };
     const state = recording.start;
     store.receive({

@@ -16,7 +16,7 @@ the mock-up does not have; there is no picture of them, and their Ukrainian text
 - names stay as the businesses write themselves; only those in the accusative list change («за Аврору», «за Нову пошту»)
 - a verb about another player is in the present tense, so it has no gender. The person of this browser is «ви», every other person is
   called by their name
-- a bot's name has its forms (Бублик, Бублика, Бублику) in `i18n/names.ts`. **A person's name is never changed**: where the
+- a bot's name has its four forms (Гречка, Гречки, Гречці, Гречко) in `i18n/names.ts`. **A person's name is never changed**: where the
   sentence wants a case, a noun takes it, «платить гравцеві Оля», «місце гравця Оля»
 - names are shown as text, cut with an ellipsis when too long, never put into HTML
 - `{n}`, `{round}` are numbers, `{place}` a name, `{sum}` money
@@ -84,7 +84,7 @@ bottom, focus on «Купити»; Esc does not refuse. While a purchase or an a
 marked.
 
 **Recap.** When the turn comes back: who paid the person, what the others bought, built, swapped, won or lost. It stays until the
-next roll or until it is closed. «Останнє коло!» in the last round, also in the round line.
+next roll, a waited turn in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
 
 **Journal.** Every event in one line, newest first, sums in full.
 
