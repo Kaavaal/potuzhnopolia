@@ -202,6 +202,7 @@ export const uk = {
     total: 'Разом',
     paidYou: (name: string, place: string) => `${name} платить вам за ${place}`,
     bought: (name: string, place: string, sum: string) => `${name} купує ${place} за ${sum}`,
+    won: (name: string, place: string, sum: string) => `${name} забирає ${place} за ${sum}`,
     wholeDistrict: 'район зібрано',
     sold: (name: string, place: string, sum: string) => `${name} продає банку ${place} за ${sum}`,
     bankrupt: (name: string) => `${name} вибуває з гри`,
@@ -213,8 +214,15 @@ export const uk = {
     salary: (who: Who, sum: string) => (who.you ? `Зарплата +${sum}` : `${who.name}: зарплата +${sum}`),
     salaryNote: (start: string) => `Пройдено коло: ${start}`,
     cannotAfford: (place: string) => `Не вистачає на ${place}`,
-    cannotAffordNote: (who: Who) => `${who.you ? '' : `${who.name}. `}Лишається в банку`,
-    declined: (place: string) => `${place} лишається в банку`,
+    // The auction follows at once: the lines of design-spec.md section 8.
+    cannotAffordNote: (who: Who, missing: string) =>
+      who.you ? `Вам бракує ${missing} до ціни банку. Може, вдасться дешевше.` : `${who.name} не має стільки грошей.`,
+    declined: (who: Who) => (who.you ? 'Ви відмовились' : `${who.name} не бере`),
+    declinedNote: (who: Who) => (who.you ? 'Тепер торгуються всі, ви теж.' : 'Хто дасть більше?'),
+    won: (who: Who, place: string, placeAcc: string, sum: string) =>
+      who.you ? `${place} ваше за ${sum}` : `${who.name} забирає ${placeAcc} за ${sum}`,
+    unsold: 'Ніхто не взяв',
+    unsoldNote: (place: string) => `${place} лишається в банку`,
     bought: (who: Who, place: string, placeAcc: string) =>
       who.you ? `Тепер ваше: ${place}!` : `${who.name} купує ${placeAcc}`,
     wholeDistrict: (group: string) => `Район «${group}» зібрано, оренда подвоюється. Потужно!`,
@@ -234,7 +242,9 @@ export const uk = {
     salary: (who: Who, sum: string) => `${does(who, 'отримуєте', 'отримує')} зарплату, +${sum}`,
     offered: (who: Who, place: string, sum: string) => `${does(who, 'можете', 'може')} купити ${place} за ${sum}`,
     cannotAfford: (who: Who, place: string) => `${capital(who.to)} не вистачає на ${place}`,
-    declined: (who: Who, place: string) => `${does(who, 'не купуєте', 'не купує')} ${place}, лишається в банку`,
+    declined: (who: Who, place: string) => `${does(who, 'не купуєте', 'не купує')} ${place}`,
+    won: (who: Who, place: string, sum: string) => `${does(who, 'забираєте', 'забирає')} ${place} за ${sum}`,
+    unsold: (place: string) => `Ніхто не взяв. ${place} лишається в банку`,
     bought: (who: Who, place: string, sum: string) => `${does(who, 'купуєте', 'купує')} ${place} за ${sum}`,
     rent: (who: Who, owner: Who, sum: string, place: string) =>
       `${does(who, 'платите', 'платить')} ${owner.to} ${sum} за ${place}`,

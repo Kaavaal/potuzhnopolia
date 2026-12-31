@@ -1,4 +1,4 @@
-// One line of the journal for every event, newest first and with sums in full, and the recap of what the others did
+// One line of the journal for every event (of an auction only its result), newest first and with sums in full, and the recap of what the others did
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
 import type { GameEvent, GameState, SeatId } from '@game/rules';
 import type { Store } from '../game/store.svelte.js';
@@ -26,6 +26,10 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.declined(by(event.seat), placeAcc(event.space));
     case 'deedBought':
       return uk.journal.bought(by(event.seat), placeAcc(event.space), inFull(event.price));
+    case 'auctionWon':
+      return uk.journal.won(by(event.seat), placeAcc(event.space), inFull(event.amount));
+    case 'auctionUnsold':
+      return uk.journal.unsold(placeName(event.space));
     case 'rentPaid':
       return uk.journal.rent(by(event.seat), by(event.to), inFull(event.amount), placeAcc(event.space));
     case 'taxPaid':
@@ -38,7 +42,7 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.turn(by(event.seat), event.round);
     case 'gameFinished':
       return uk.journal.finished(by(event.winner));
-    // The other events start with their slices.
+    // An auction gets one line, its result (design-spec.md section 8). The other events start with their slices.
     default:
       return null;
   }
@@ -70,8 +74,12 @@ export function journal(store: Store): Subscriber {
           rows.push({ seat, text: uk.recap.paidYou(other.name, placeAcc(event.space)), sum: event.amount });
         }
         return;
-      case 'deedBought': {
-        const text = uk.recap.bought(other.name, placeAcc(event.space), money(event.price));
+      case 'deedBought':
+      case 'auctionWon': {
+        const text =
+          event.type === 'deedBought'
+            ? uk.recap.bought(other.name, placeAcc(event.space), money(event.price))
+            : uk.recap.won(other.name, placeAcc(event.space), money(event.amount));
         const whole = wholeDistrict(after, event.space, seat);
         rows.push({ seat, text: whole ? `${text}, ${uk.recap.wholeDistrict}` : text, sum: 0 });
         return;

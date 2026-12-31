@@ -19,6 +19,8 @@ const TIMES: Partial<Record<GameEvent['type'], [number, number]>> = {
   cannotAfford: [600, 1200],
   purchaseDeclined: [600, 600],
   deedBought: [650, 1100],
+  auctionWon: [650, 1100],
+  auctionUnsold: [600, 600],
   rentPaid: [750, 1300],
   taxPaid: [500, 1200],
   deedSold: [650, 1100],
@@ -39,13 +41,22 @@ export function toastFor(
       return { title: uk.toast.rolled(by(event.seat), ...event.dice) };
     case 'salaryPaid':
       return { title: uk.toast.salary(by(event.seat), sum(event.amount)), note: uk.toast.salaryNote(placeShort(0)) };
-    case 'cannotAfford':
+    case 'cannotAfford': {
+      const missing = sum(event.price - (after.seats[event.seat]?.cash ?? 0));
       return {
         title: uk.toast.cannotAfford(placeAcc(event.space)),
-        note: uk.toast.cannotAffordNote(by(event.seat)),
+        note: uk.toast.cannotAffordNote(by(event.seat), missing),
       };
+    }
     case 'purchaseDeclined':
-      return { title: uk.toast.declined(placeShort(event.space)) };
+      return { title: uk.toast.declined(by(event.seat)), note: uk.toast.declinedNote(by(event.seat)) };
+    case 'auctionWon': {
+      const district = wholeDistrict(after, event.space, event.seat);
+      const title = uk.toast.won(by(event.seat), placeShort(event.space), placeAcc(event.space), sum(event.amount));
+      return { title, ...(district && { note: uk.toast.wholeDistrict(district) }), seat: event.seat };
+    }
+    case 'auctionUnsold':
+      return { title: uk.toast.unsold, note: uk.toast.unsoldNote(placeShort(event.space)) };
     case 'deedBought': {
       const district = wholeDistrict(after, event.space, event.seat);
       return {
