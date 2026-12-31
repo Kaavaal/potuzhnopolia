@@ -235,6 +235,7 @@ export const uk = {
     sold: (who: Who, sum: string) => `${who.name} продає банку майно на ${sum}`,
     bankrupt: (who: Who) => `${who.name} вибуває з гри`,
     conflict: 'Хід уже зроблено, можливо в іншій вкладці',
+    stamp: 'Продано!',
   },
 
   journal: {

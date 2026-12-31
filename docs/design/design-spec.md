@@ -52,6 +52,9 @@ screen at a time.
 **Hint.** «{Name}, ваш хід!» stands over the dice, or in a free spot when they are out of sight. It goes with the throw and comes
 back quietly after 9 s; the dice hop.
 
+**Toast.** It stands over the dice, or on the nearest place without words and pieces. An open card counts as taken: the
+message stays readable beside it.
+
 **Standings.** Four rows of one height in the order of net worth: place (a crown instead of 1), the sign of the piece, the name
 and net worth, below them «4 місця» and cash; a ★ for every whole district. Marks: «хід» for the seat in turn, «штраф» in the
 pound, «грає бот» for a person who is away, «банкрут» on a grey row. In an auction «хід» stays with the seat in turn; who is asked
