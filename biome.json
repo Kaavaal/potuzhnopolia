@@ -1,9 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": {
-    "includes": ["**", "!proposals", "!apps/web/src/talk", "!apps/web/src/sound", "!**/*.md", "!**/*.yaml", "!**/*.yml"]
-  },
+  "files": { "includes": ["**", "!proposals", "!**/*.md", "!**/*.yaml", "!**/*.yml"] },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } }
 }
