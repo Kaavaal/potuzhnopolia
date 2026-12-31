@@ -167,7 +167,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
 | state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
 
-`pnpm check` runs the format and lint check, types, tests with coverage and `arch:check` for the whole workspace and is the gate before a commit.
+What `pnpm check` runs is in section 1.
 
 ## 5. One action, one synchronous call
 
