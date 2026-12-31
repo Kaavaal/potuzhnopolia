@@ -1,4 +1,5 @@
-// The spare (ADR-0007): http, ws, node:sqlite and timers around Room. One file of data per game.
+// The spare (ADR-0007): http, ws, node:sqlite and timers around Room and Counter. One file of data per game, one for the
+// counter.
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
