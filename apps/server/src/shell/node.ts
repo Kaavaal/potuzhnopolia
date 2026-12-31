@@ -165,7 +165,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
 const files = sirv(page, { single: true, dev: true, etag: true });
 const address = (request: IncomingMessage) => new URL(request.url ?? '/', 'http://localhost');
 
-const server = createServer((request, response) => {
+const server = createServer({ keepAlive: true, keepAliveInitialDelay: 30_000 }, (request, response) => {
   const bad = (error: unknown) => {
     console.error(error);
     if (response.headersSent) response.destroy();
