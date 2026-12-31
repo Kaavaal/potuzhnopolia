@@ -154,7 +154,7 @@ CREATE TABLE games (
   game_id     TEXT PRIMARY KEY,
   mode        TEXT NOT NULL CHECK (mode IN ('long', 'short')),
   people      INTEGER NOT NULL CHECK (people BETWEEN 1 AND 4),
-  started_at  TEXT NOT NULL,                           -- of the game; the row appears with the first accepted action
+  started_at  TEXT NOT NULL,                           -- of the game; the row appears with the first report
   finished_at TEXT
 ) WITHOUT ROWID;                                       -- one written row for a game instead of two
 ```

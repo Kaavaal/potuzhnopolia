@@ -1,4 +1,5 @@
-// The Worker and the Durable Object class around Room (ADR-0007). The built page is served by the assets of wrangler.
+// The Worker and the Durable Object classes around Room and Counter (ADR-0007). The built page is served by the assets
+// of wrangler.
 import { DurableObject } from 'cloudflare:workers';
 import type { NewGame, Person } from '@game/protocol';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
