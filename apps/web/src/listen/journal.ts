@@ -7,6 +7,7 @@ import type { RecapRow } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
+import { CARD_TEXT } from '../talk/places.js';
 import { placeAcc, placeName } from './board.js';
 
 export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId | null): string | null {
@@ -31,7 +32,7 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
     case 'auctionUnsold':
       return uk.journal.unsold(placeName(event.space));
     case 'cardDrawn':
-      return uk.journal.card(by(event.seat), uk.cards[event.card]);
+      return uk.journal.card(by(event.seat), CARD_TEXT[event.card]);
     case 'cardCollected':
       return uk.journal.cardCollected(by(event.seat), inFull(event.amount));
     case 'cardPaid':

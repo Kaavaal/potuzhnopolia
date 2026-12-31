@@ -115,7 +115,7 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), pictures.mjs
   e2e/                          the scene in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
-  src/i18n/uk.ts                every other text; names of spaces, groups and cards by id
+  src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
   src/tokens.css                palette and roles from the look
