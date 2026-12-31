@@ -319,10 +319,15 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     const state = crowded();
     const seats = state.seats.map((seat, i) => ({ ...seat, inJail: i < 2 }));
-    await showing(page, { ...state, phase: 'roll', seats }, [], [
-      { type: 'finePaid', seat: 0, amount: 600_000 },
-      { type: 'rentPaid', seat: 0, to: 2, space: 39, amount: 10_640_000 },
-    ]);
+    await showing(
+      page,
+      { ...state, phase: 'roll', seats },
+      [],
+      [
+        { type: 'finePaid', seat: 0, amount: 600_000 },
+        { type: 'rentPaid', seat: 0, to: 2, space: 39, amount: 10_640_000 },
+      ],
+    );
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: /^Сплатити/ }).click();
     if (width < 600) {
