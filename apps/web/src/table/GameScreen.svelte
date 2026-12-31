@@ -1,0 +1,407 @@
+<!-- The game: what stands beside the board and the windows over it (design-spec.md section 3). The board itself, the
+     words on it, the toasts and the hint are not here. -->
+<script lang="ts">
+import { ROUND_LIMIT, type SeatId } from '@game/rules';
+import type { GameView } from '../game/view.js';
+import { uk } from '../i18n/uk.js';
+import '../scene/still.css';
+import ConnectionBar from './ConnectionBar.svelte';
+import Journal from './Journal.svelte';
+import MainButton from './MainButton.svelte';
+import Menu from './Menu.svelte';
+import { mainButton } from './mainButton.js';
+import { newGame } from './newGame.js';
+import PlaceCard from './PlaceCard.svelte';
+import { settling } from './press.js';
+import Recap from './Recap.svelte';
+import Refuse from './Refuse.svelte';
+import Result from './Result.svelte';
+import SaleWindow from './SaleWindow.svelte';
+import Standings from './Standings.svelte';
+
+let { view }: { view: GameView } = $props();
+
+const shown = $derived(view.shown);
+const last = $derived(shown ? shown.round >= ROUND_LIMIT[shown.mode] : false);
+
+// The space whose card is read; the board gives it by `select`.
+let selected = $state<number | null>(null);
+export function select(space: number | null) {
+  selected = space;
+}
+
+let journalOpen = $state(false);
+
+// The purchase: asked by the choices, and after «Купити» it stays with its stamp while the purchase is shown.
+let pressed = $state<number | null>(null);
+const offered = $derived(
+  shown && view.yourSeat !== null && view.choices().some((choice) => choice.type === 'buy')
+    ? (shown.seats[view.yourSeat]?.position ?? null)
+    : null,
+);
+const sold = $derived(pressed !== null && view.playing && !shown?.deeds[pressed] ? pressed : null);
+const buying = $derived(offered ?? sold);
+// Nothing came of the press: it was refused.
+$effect(() => {
+  if (view.ready && !view.playing) pressed = null;
+});
+
+const refusable = $derived(view.choices().some((c) => c.type === 'pass' || c.type === 'declineTrade'));
+const waitable = $derived.by(() => {
+  const choices = view.choices();
+  return choices.some((c) => c.type === 'payFine') && choices.some((c) => c.type === 'wait');
+});
+
+const finished = $derived(shown?.status === 'finished' && !view.playing);
+let dismissed = $state(false);
+let bankruptRound = $state<number | null>(null);
+$effect(() => {
+  if (view.sale && view.sale.bankrupt !== null) bankruptRound = view.sale.bankrupt;
+});
+
+let creating = $state(false);
+let failed = $state<string | null>(null);
+async function again() {
+  const me = view.yourSeat === null ? undefined : shown?.seats[view.yourSeat];
+  if (!me) return location.assign('/');
+  if (creating) return;
+  creating = true;
+  failed = await newGame(me);
+  creating = failed === null;
+  // With the window closed the failure has to be seen somewhere.
+  if (failed) dismissed = false;
+}
+
+// The windows that ask, the first open one is shown and the main button is not there. `holds`: the playback waits
+// for the person. A later slice adds its line here.
+const windows = $derived([
+  { open: view.sale !== null, show: sale, holds: true },
+  { open: buying !== null, show: purchase },
+  { open: refusable, show: refusal },
+  { open: finished && !dismissed, show: result },
+]);
+const asking = $derived(windows.find((window) => window.open));
+const holds = $derived(asking?.holds === true);
+$effect(() => {
+  if (holds) return view.hold();
+});
+
+const main = $derived(mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready }));
+
+function press() {
+  if (main?.kind === 'move' && main.action) view.act(main.action);
+  else if (main?.kind === 'skip') view.skip();
+  else if (main?.kind === 'again') void again();
+}
+
+let root: HTMLElement;
+let controls = $state<HTMLElement>();
+// Space throws the dice too, and Enter, while nothing else has the focus.
+function key(event: KeyboardEvent) {
+  const space = event.type === 'keyup' && event.key === ' ';
+  const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
+  if ((!space && !enter) || document.activeElement !== document.body) return;
+  if (document.querySelector('dialog[open]')) return;
+  controls?.querySelector<HTMLButtonElement>('.roll')?.click();
+}
+
+// What the layer over the board asks for (over/, mounted by the assembly): it flies coins to a seat and keeps its notes
+// off the plates. A closed table on a phone shows a seat only as its sign in the line.
+export function row(seat: SeatId): Element | null {
+  const listed = root.querySelector(`li[data-seat="${seat}"]`);
+  return listed?.getBoundingClientRect().width ? listed : root.querySelector(`.order [data-seat="${seat}"]`);
+}
+export const card = (): Element | null => root.querySelector('.card');
+export const plates = (): Element[] => [...root.querySelectorAll('.recap')];
+
+// Windows larger than 1600x900 in landscape: everything grows evenly.
+let width = $state(0);
+let height = $state(0);
+const zoom = $derived(Math.max(1, Math.min(1.35, width / 1600, height / 900)));
+</script>
+
+<svelte:window bind:innerWidth={width} bind:innerHeight={height} onkeydown={key} onkeyup={key} />
+
+{#snippet sale()}
+  {#if view.sale && shown}<SaleWindow {view} {shown} sale={view.sale} />{/if}
+{/snippet}
+{#snippet purchase()}
+  {#if buying !== null && shown}
+    {#key buying}
+      <PlaceCard {view} {shown} space={buying} buying sold={sold !== null} onbuy={() => (pressed = buying)} />
+    {/key}
+  {/if}
+{/snippet}
+{#snippet refusal()}
+  <Refuse {view} />
+{/snippet}
+{#snippet result()}
+  {#if shown}
+    <Result
+      {view}
+      {shown}
+      {bankruptRound}
+      error={failed}
+      busy={creating}
+      onagain={again}
+      onclose={() => (dismissed = true)}
+    />
+  {/if}
+{/snippet}
+
+<div class="table" style:--zoom={zoom} bind:this={root}>
+  <!-- the scene is mounted here; until then the picture of the board lies in it -->
+  <div class="still stage" aria-hidden="true"><div class="still-board"></div></div>
+
+  {#if shown}
+    <div class="ui">
+      <header class="head plate">
+        <h1>{uk.title}</h1>
+        <p class={['round', { last }]}>
+          {last ? uk.head.lastRound : uk.head.round(shown.round, ROUND_LIMIT[shown.mode])}
+        </p>
+      </header>
+      <div class="players-area"><Standings {view} /></div>
+      <div class="menu-area"><Menu onjournal={() => (journalOpen = true)} /></div>
+    </div>
+
+    <div class="controls" bind:this={controls}>
+      <div>
+        {#if asking?.show === refusal}
+          {@render refusal()}
+        {:else if !asking && main}
+          {#if waitable}
+            <button class="quiet" type="button" onclick={() => view.act({ type: 'wait' })} {@attach settling()}>
+              {uk.button.wait}
+            </button>
+          {/if}
+          <MainButton {main} onpress={press} />
+        {/if}
+      </div>
+    </div>
+
+    <div class="middle">
+      <div>
+        {#if asking?.show === purchase}
+          {@render purchase()}
+        {:else if selected !== null}
+          <PlaceCard {view} {shown} space={selected} onclose={() => (selected = null)} />
+        {:else if !asking && view.recap}
+          <Recap {view} {shown} />
+        {/if}
+      </div>
+    </div>
+
+    {#if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
+    {#if journalOpen}<Journal {view} onclose={() => (journalOpen = false)} />{/if}
+  {/if}
+  <ConnectionBar {view} />
+</div>
+
+<style>
+  .table {
+    position: fixed;
+    inset: 0;
+  }
+  .stage {
+    --top: 120px;
+    --bottom: 80px;
+  }
+  .ui {
+    position: absolute;
+    z-index: 2;
+    inset: 8px;
+    display: grid;
+    grid-template:
+      "head head" auto
+      "players players" auto
+      ". ." 1fr
+      ". menu" auto / minmax(0, 1fr) 72px;
+    gap: 8px 0;
+    zoom: var(--zoom);
+    pointer-events: none;
+  }
+  .ui > * {
+    pointer-events: auto;
+  }
+  .ui:has(:global([aria-expanded="true"])) {
+    z-index: 7;
+  }
+  .head {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 46px;
+    padding: 0 14px;
+  }
+  h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font:
+      800 18px/1.3 var(--font-display);
+    letter-spacing: -0.04em;
+  }
+  .round {
+    margin-left: auto;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .round.last {
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--color-accent);
+  }
+  .players-area {
+    grid-area: players;
+  }
+  .menu-area {
+    grid-area: menu;
+    display: grid;
+    margin: 0 0 4px 8px;
+  }
+  .controls {
+    position: absolute;
+    z-index: 2;
+    left: 8px;
+    right: 88px;
+    bottom: 8px;
+    zoom: var(--zoom);
+  }
+  .controls > div {
+    display: grid;
+    gap: 8px;
+  }
+  .middle {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    zoom: var(--zoom);
+  }
+  .middle > div {
+    display: grid;
+    justify-items: center;
+    width: min(500px, calc(100vw - 16px));
+  }
+  .middle > div > :global(*) {
+    pointer-events: auto;
+  }
+  .middle :global(.recap) {
+    translate: 0 110px;
+  }
+
+  @media (min-width: 761px) and (max-aspect-ratio: 115/100) {
+    .middle > div {
+      width: 450px;
+    }
+  }
+  /* a rail beside the board on a landscape window */
+  @media (min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px) {
+    .stage {
+      --left: calc(284px * var(--zoom));
+      --top: 0px;
+      --bottom: 0px;
+    }
+    .ui {
+      right: auto;
+      bottom: auto;
+      width: 268px;
+      grid-template:
+        "head menu" auto
+        "players players" auto / minmax(0, 1fr) 60px;
+      column-gap: 8px;
+    }
+    .head {
+      display: grid;
+      gap: 2px;
+      padding: 7px 12px;
+    }
+    h1 {
+      font-size: 17px;
+    }
+    .round {
+      margin: 0;
+      justify-self: start;
+    }
+    .menu-area {
+      margin: 0;
+    }
+    .controls {
+      left: calc(284px);
+      right: 8px;
+      display: grid;
+      justify-content: center;
+    }
+    .controls > div {
+      width: 340px;
+      max-width: calc(100vw / var(--zoom) - 292px);
+    }
+    .middle {
+      left: 284px;
+    }
+  }
+  /* a phone */
+  @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
+    .stage {
+      --top: 100px;
+    }
+    .ui {
+      inset: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+        calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+    }
+    .controls {
+      left: calc(8px + env(safe-area-inset-left));
+      right: calc(88px + env(safe-area-inset-right));
+      bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+    .head {
+      min-height: 34px;
+      padding: 0 12px;
+    }
+    h1 {
+      font-size: 17px;
+    }
+    /* what asks or tells stands over the button, under the thumb */
+    .middle {
+      top: auto;
+      bottom: calc(82px + env(safe-area-inset-bottom));
+    }
+    .middle > div {
+      width: calc(100vw - 16px);
+    }
+    .middle :global(.recap) {
+      translate: none;
+    }
+  }
+  /* a phone on its side: the button in the rail, the cards at the right edge */
+  @media (min-width: 600px) and (max-height: 500px) {
+    .ui {
+      width: 250px;
+      gap: 6px 8px;
+    }
+    .controls {
+      left: 8px;
+      right: auto;
+      bottom: 6px;
+    }
+    .controls > div {
+      width: 250px;
+    }
+    .middle {
+      left: auto;
+      right: 8px;
+      top: auto;
+      bottom: 10px;
+    }
+    .middle > div {
+      width: min(330px, calc(100vw - 280px));
+    }
+    .middle :global(.recap) {
+      translate: none;
+    }
+  }
+</style>

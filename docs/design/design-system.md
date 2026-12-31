@@ -17,6 +17,7 @@ split in two, palette and roles, and components use roles only.
 | `--c-red-dark` | `#a92b16` | `--red-d`, a loss |
 | `--c-sun`, `--c-sun-light` | `#ffce2e`, `#ffdc65` | `--sun`, the hover of `.buy` |
 | `--c-mist`, `--c-mist-line` | `#e8e6dc`, `#dcd8cb` | disabled fill, quiet hover, heads of the list; dividers |
+| `--c-tile` | `#efeadb` | the tray of a group, the ground of a piece on the start screen |
 | `--c-green` | `#0b6b3a` | `.up` |
 | `--c-seat-0..3` | `#dc321a`, `#1747d1`, `#c4148a`, `#14191e` | `--p0..--p3`, `PC` |
 | `--c-group-0..7` | `#4f4238`, `#5fd3ee`, `#9d48d2`, `#eb9c4c`, `#821d04`, `#fbe338`, `#377c60`, `#1b2a82` | `GC`, the scene's `BARS`: brown, sky, lilac, orange, brick, yellow, green, navy, for Щодня to Відпочинок |
@@ -51,6 +52,7 @@ drawn in their own files; nothing there is brighter than the ring. The time of d
 | `--color-action`, `--color-action-hover` | sun, sun-light | the main button, "buy", "raise" and the button of the usual game |
 | `--color-accent` | sun | the seat in turn, the selected space and row |
 | `--color-disabled`, `--color-divider`, `--color-hover` | mist, mist-line, mist | disabled button; list dividers; quiet hover |
+| `--color-tile` | tile | a piece to choose; mixed with paper, the panel of rents on a card |
 | `--color-gain`, `--color-loss` | green, red-dark | a cash counter going up or down |
 | `--color-on-seat`, `--color-focus-ring` | white | text on a seat colour; the ring of the focus |
 | `--color-seat` (set per element) | seat 0..3 | the sign of a piece, rent tag, tile of an owned place, rent toast, stamp «Продано!» |

@@ -13,6 +13,7 @@
   --c-sun-light: #ffdc65;
   --c-mist: #e8e6dc;
   --c-mist-line: #dcd8cb;
+  --c-tile: #efeadb;
   --c-green: #0b6b3a;
   --c-seat-0: #dc321a;
   --c-seat-1: #1747d1;
@@ -41,6 +42,7 @@
   --color-disabled: var(--c-mist);
   --color-divider: var(--c-mist-line);
   --color-hover: var(--c-mist);
+  --color-tile: var(--c-tile);
   --color-gain: var(--c-green);
   --color-loss: var(--c-red-dark);
   --color-on-seat: var(--c-white);

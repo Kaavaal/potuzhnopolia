@@ -1,0 +1,68 @@
+<!-- A window in the middle of the screen that keeps the focus inside. With `onclose` it also closes by Esc and a press
+     beside it; without, it waits for one of its own buttons. The focus goes back where it was. -->
+<script lang="ts">
+import type { Snippet } from 'svelte';
+
+let {
+  labelledby,
+  onclose,
+  wide = false,
+  children,
+}: { labelledby: string; onclose?: () => void; wide?: boolean; children: Snippet } = $props();
+
+const open = (dialog: HTMLDialogElement) => {
+  const from = document.activeElement;
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
+  return () => {
+    dialog.close();
+    // After the element is gone, so that the browser does not move the focus once more.
+    queueMicrotask(() => from instanceof HTMLElement && from.isConnected && from.focus({ preventScroll: true }));
+  };
+};
+
+// The close request of a dialog comes from the key: it is answered here, so that the page decides what closes.
+function keydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) onclose?.();
+}
+
+function press(event: MouseEvent) {
+  const dialog = event.currentTarget as HTMLDialogElement;
+  const box = dialog.getBoundingClientRect();
+  const beside =
+    event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+  // A press on the backdrop is a press on the dialog itself; one made by the keyboard has no place.
+  if (event.target === dialog && beside && event.detail > 0) onclose?.();
+}
+</script>
+
+<dialog aria-labelledby={labelledby} class={{ wide }} onkeydown={keydown} onclick={press} {@attach open}>
+  {@render children()}
+</dialog>
+
+<style>
+  dialog {
+    margin: auto;
+    padding: 0;
+    width: min(500px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 3px solid var(--color-border);
+    border-radius: 22px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 7px 0 var(--color-border);
+    animation: pop 0.25s var(--ease);
+  }
+  dialog.wide {
+    width: min(600px, calc(100vw - 24px));
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--color-border) 55%, transparent);
+  }
+</style>
