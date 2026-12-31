@@ -69,7 +69,7 @@ packages/rules/                 @game/rules
   src/queries.ts                actor, legalActions, canOffer, holdsDistrict, rentFor, nextBid, netWorth, standings
   src/bots.ts                   botAction, runBots
   src/index.ts                  the public API of rules.md section 1, nothing else
-  test/                         unit tests, the simulation of 1000 games of each mode
+  test/                         unit tests, the simulation of 1000 games of each mode, a saved game in fixtures/
 
 packages/protocol/              @game/protocol
   src/messages.ts               types of protocol.md, bodies of openapi.yaml; parseClientMessage(text): ClientMessage | null
