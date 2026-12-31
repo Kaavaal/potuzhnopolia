@@ -107,7 +107,7 @@ apps/web/                       @game/web
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
-  src/sound/                    the sounds made in code, the desk with its volumes
+  src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the facts of this game, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import
@@ -237,7 +237,8 @@ The store keeps `shown` (the state on the screen) and a queue of batches not yet
 5. An event `evolve` does not know (the tab is older than the room) cannot be applied: the page logs it, forgets its version and
    says `hello` again, so a snapshot brings the state.
 
-**Subscribers.** Nobody knows the others, and playback knows only the list:
+**Subscribers.** Nobody knows the others, and playback knows only the list. The footsteps are the one sound that is not an
+event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they keep the time of the walk.
 
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
