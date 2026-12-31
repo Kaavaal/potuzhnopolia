@@ -25,7 +25,7 @@ Every message is a JSON object with `type`, at most 4 KB. An unknown field or ty
 
 | Message | Fields | Who | Meaning |
 | --- | --- | --- | --- |
-| `hello` | `token: string \| null`, `after: number \| null`, `rules: number` | everybody, first and once | who I am and what I have: `after` is the version at the end of the page's queue, `null` when it has nothing. `rules` is the `RULES_VERSION` the page was built with. A socket that has not said it gets nothing |
+| `hello` | `token: string \| null`, `after: number \| null`, `rules: number` | everybody, first and once | who I am and what I have: `after` is the version at the end of the page's queue, `null` when it has nothing. `rules` is the `RULES_VERSION` the page was built with. A socket that has not said it hears nothing of the game: only a malformed message is answered, with `invalid` |
 | `start` | | the host, while gathering | bots take the free seats, the game begins |
 | `act` | `version: number`, `action: Action` | a seat | the action was decided at this version |
 | `back` | | a seat that is away | I am here again |
