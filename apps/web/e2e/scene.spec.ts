@@ -76,3 +76,51 @@ test('the camera follows the piece of `me`, the walk included', async ({ page })
   expect((await camera(page)).tx).toBeLessThan(0); // on the way it looks after its own piece
   await expect.poll(async () => (await camera(page)).tz ?? 0).toBeGreaterThan((start.tz ?? 0) + 1);
 });
+
+// With reduced motion nothing in the picture moves by itself, so two ways to one state must give the same pixels.
+async function picture(page: Page) {
+  await page.waitForTimeout(400);
+  return (await page.screenshot()).toString('base64');
+}
+
+// Seat 1 stands beside seat 0, so that its leaving also gives seat 0 its full size back.
+const crowded = (page: Page, gone: number[], query = '') =>
+  open(page, `?empty${query}`).then(() =>
+    page.evaluate(async (gone) => {
+      const seats = dev.state.seats.map((s, seat) => ({
+        ...s,
+        position: seat === 1 ? 11 : s.position,
+        bankrupt: gone.includes(seat),
+      }));
+      dev.scene = await dev.mount({ ...dev.state, seats });
+    }, gone),
+  );
+
+for (const [name, query] of [
+  ['the 3D board', ''],
+  ['the still board', '&still'],
+] as const) {
+  test(`the piece of a bankrupt seat leaves ${name}`, async ({ page }) => {
+    await crowded(page, [], query);
+    const full = await picture(page);
+    await crowded(page, [1], query);
+    const without = await picture(page);
+    expect(without).not.toBe(full);
+
+    await crowded(page, [], query);
+    await page.evaluate(() =>
+      dev.scene?.sync({ ...dev.state, seats: dev.state.seats.map((s, seat) => ({ ...s, bankrupt: seat === 1 })) }),
+    );
+    expect(await picture(page)).toBe(without);
+  });
+}
+
+test('the camera stays where it was when its own piece has left', async ({ page }) => {
+  await open(page, '?view=follow');
+  const before = await camera(page);
+  await page.evaluate(async () => {
+    dev.scene?.sync({ ...dev.state, seats: dev.state.seats.map((s, seat) => ({ ...s, bankrupt: seat === 0 })) });
+    await dev.scene?.setMode('follow');
+  });
+  expect(await camera(page)).toEqual(before);
+});

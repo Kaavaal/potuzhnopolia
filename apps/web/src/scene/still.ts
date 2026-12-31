@@ -172,6 +172,7 @@ export function createStill(stage: HTMLElement, model: Model, colors: readonly s
     showDice: draw,
     setFast: none,
     recast: draw,
+    leaveBoard: draw,
     sync: draw,
     highlight: none,
     turn: none,
