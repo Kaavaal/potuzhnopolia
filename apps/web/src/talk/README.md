@@ -32,7 +32,7 @@ the piece of the person at this screen. `place` comes with `buy`; `sum`, a whole
 
 | Event | When | Speaks |
 | --- | --- | --- |
-| `buy`, `refuse`, `build`, `start` | `deedBought`, `purchaseDeclined`, `houseBuilt`, `salaryPaid` | the bot itself |
+| `buy`, `refuse`, `build`, `start` | `deedBought`, `purchaseDeclined`, `floorBuilt`, `salaryPaid` | the bot itself |
 | `group` | the purchase completes a group, sent instead of `buy` | the bot itself |
 | `payYou` / `rentYou` | `rentPaid` to the person / by the person | the payer / the owner |
 | `tow`, `park` | `sentToJail`; stops on Парковка | the bot itself |
