@@ -14,3 +14,14 @@ it('has three panels, each over metrics the game has', () => {
   expect([...new Set(shown)].sort()).toEqual(known.sort());
   expect(panels).toHaveLength(3);
 });
+
+// Prometheus answers a range on the marks of its step: a step above the minute between two readings holds new values back.
+it('asks for a point a minute over the range it opens with', () => {
+  const file = new URL('../../../../monitoring/grafana/games.json', import.meta.url);
+  const { time, panels } = JSON.parse(readFileSync(file, 'utf8')) as {
+    time: { from: string };
+    panels: { maxDataPoints?: number }[];
+  };
+  const minutes = Number(/^now-(\d+)h$/.exec(time.from)?.[1]) * 60;
+  for (const { maxDataPoints = 0 } of panels) expect(minutes / maxDataPoints).toBeLessThanOrEqual(1);
+});
