@@ -113,8 +113,9 @@ apps/web/                       @game/web
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import
   src/scene/lookInput.ts        the look's inputs from the board and the state, the map of space types
   src/scene/still.ts            the still board without WebGL
-  dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), pictures.mjs
-  e2e/                          the scene in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
+  dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the sound alone
+                                (/dev/sound.html), pictures.mjs
+  e2e/                          the scene and the sound in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -296,7 +297,7 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
 | `tradeDeclined` | | toast | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
-| `turnStarted` | `day()` and, in the last round, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn |
+| `turnStarted` | `day()` and, in the last round, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
 | `gameFinished` | `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
 
 **The layer over the scene.** Names and prices lie in the plane of their spaces and follow the camera every frame; toasts, the
