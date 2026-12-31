@@ -307,6 +307,24 @@ for (const [name, query] of [
   });
 }
 
+for (const [name, query] of [
+  ['the 3D board', ''],
+  ['the still board', '&still'],
+] as const) {
+  test(`a bankrupt seat of ${name} stands on no space, its last place stays known`, async ({ page }) => {
+    await crowded(page, [], query);
+    const [before, after, tile] = await page.evaluate(() => {
+      const before = dev.scene?.head(1);
+      dev.scene?.sync({ ...dev.state, seats: dev.state.seats.map((s, seat) => ({ ...s, bankrupt: seat === 1 })) });
+      return [before, dev.scene?.head(1), dev.scene?.tileOf(1)] as const;
+    });
+    expect(tile).toBe(-1);
+    expect(before?.x).toBeGreaterThan(100);
+    expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
+    expect(after?.foot).toBeCloseTo(before?.foot ?? 0, 0);
+  });
+}
+
 test('the camera stays where it was when its own piece has left', async ({ page }) => {
   await open(page, '?view=follow');
   const before = await camera(page);

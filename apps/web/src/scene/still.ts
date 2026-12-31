@@ -133,13 +133,12 @@ export function createStill(
   const draw = () => {
     model.seats.forEach(({ piece, position, bankrupt }, seat) => {
       const token = pieces[seat] as HTMLElement;
-      token.hidden = bankrupt;
-      token.style.display = bankrupt ? 'none' : '';
+      token.style.visibility = bankrupt ? 'hidden' : '';
       if (token.dataset.piece !== piece) {
         token.dataset.piece = piece;
         token.replaceChildren(sign(piece));
       }
-      const here = model.seats.flatMap((s, k) => (!s.bankrupt && s.position === position ? [k] : []));
+      const here = model.seats.flatMap((s, k) => ((k === seat || !s.bankrupt) && s.position === position ? [k] : []));
       const [x, y] = PTS[position] ?? [0, 0];
       token.style.left = `calc(${x}% + ${(here.indexOf(seat) - (here.length - 1) / 2) * 16}px)`;
       token.style.top = `${y}%`;
@@ -233,7 +232,10 @@ export function createStill(
     skipIntro: none,
     day: none,
     worldEvent: none,
-    tileOf: (seat) => model.seats[seat]?.position ?? -1,
+    tileOf(seat) {
+      const here = model.seats[seat];
+      return here && !here.bankrupt ? here.position : -1;
+    },
     head(seat) {
       const f = within(pieces[seat] as HTMLElement);
       return { x: f.left + f.width / 2, y: f.top, foot: f.top + f.height };
