@@ -2,11 +2,12 @@
 import type { Person } from '@game/protocol';
 import { ApiError, createGame } from '../api/client.js';
 import { uk } from '../i18n/uk.js';
+import { go } from './go.js';
 
 export async function newGame({ name, piece }: Person): Promise<string | null> {
   try {
     const { gameId } = await createGame({ name, piece, mode: 'long', friends: false });
-    location.assign(`/g/${gameId}`);
+    go(`/g/${gameId}`);
     return null;
   } catch (error) {
     return error instanceof ApiError && error.status === 429 ? uk.start.tooMany : uk.start.failed;

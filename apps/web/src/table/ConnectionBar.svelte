@@ -5,6 +5,7 @@
 import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import { go } from './go.js';
 
 let { view, children }: { view: GameView; children: Snippet } = $props();
 
@@ -34,7 +35,7 @@ $effect(() => {
 {:else if view.shown && view.yourSeat === null}
   <div class="bar plate">
     <p>{uk.connection.viewer}</p>
-    <button class="quiet" type="button" onclick={() => location.assign('/')}>{uk.connection.ownGame}</button>
+    <button class="quiet" type="button" onclick={() => go('/')}>{uk.connection.ownGame}</button>
   </div>
 {:else}
   {@render children()}

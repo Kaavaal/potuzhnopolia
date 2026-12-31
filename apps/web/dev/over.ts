@@ -106,7 +106,7 @@ if (query.has('page')) {
     import('svelte'),
     import('../src/table/GameScreen.svelte'),
   ]);
-  table = mount(GameScreen, { target: document.body, props: { view: still } });
+  table = mount(GameScreen, { target: document.body, props: { view: still, picture: undefined } });
 }
 
 function mountLayer(pace: { hurried: boolean }) {

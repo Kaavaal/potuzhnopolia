@@ -1,0 +1,227 @@
+// One open game: the session, the table, the board under it, the layer over it and the sounds, put together. The board
+// comes late; until then, and without WebGL, the game goes on over the still one.
+import { BOARD, type GameState } from '@game/rules';
+import { flushSync, mount, unmount } from 'svelte';
+import { tokenFor } from './api/client.js';
+import { createSession, type SessionOptions } from './game/session.js';
+import { journal } from './listen/journal.js';
+import { sceneMoves } from './listen/scene.js';
+import { sound } from './listen/sound.js';
+import { toasts } from './listen/toasts.js';
+import { mountOver } from './over/index.js';
+import { type LabelPlace, loadScene, PHONE, type Scene } from './scene/index.js';
+import { LABELS } from './scene/stillPlaces.js';
+import { pageSound } from './sound/page.js';
+import GameScreen from './table/GameScreen.svelte';
+
+// A press that moves further is a drag of the camera.
+const DRAG = 8;
+
+// What breaks on the board or over it is said in the console and stops neither the game nor the rest of the page.
+function safely(what: string, act: () => unknown) {
+  try {
+    act();
+  } catch (error) {
+    console.error(`${what} failed`, error);
+  }
+}
+
+// The still picture is taken from another point than the camera's. While the scene comes up over it, it moves under what
+// the camera sees, corner on corner, so that the board does not jump.
+function meet(stage: HTMLElement, places: LabelPlace[]) {
+  const picture = stage.querySelector<HTMLElement>('.waiting');
+  const [start, pound, far] = [places[0], places[10], places[30]];
+  const [from, right, up] = [LABELS[0], LABELS[10], LABELS[30]];
+  if (!picture || !start || !pound || !far || !from || !right || !up) return;
+  const box = picture.getBoundingClientRect();
+  const zero = stage.getBoundingClientRect();
+  const wide = (pound.x - start.x) / (((right[0] - from[0]) / 100) * box.width);
+  const high = (far.y - start.y) / (((up[1] - from[1]) / 100) * box.height);
+  const x = start.x - (box.left - zero.left) - (from[0] / 100) * box.width * wide;
+  const y = start.y - (box.top - zero.top) - (from[1] / 100) * box.height * high;
+  picture.style.transform = `translate(${x}px, ${y}px) scale(${wide}, ${high})`;
+}
+
+export function openGame(gameId: string, target: HTMLElement, open?: SessionOptions['open']) {
+  const url = new URL(`/api/games/${gameId}/socket`, location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+
+  let scene = $state.raw<Scene>();
+  let left = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const walks = () => scene?.kind === '3d' && !reduced.matches;
+
+  // The building of the open card, drawn by the scene. A new card may open before the old one has closed.
+  let drawn: HTMLCanvasElement | null = null;
+  function picture(canvas: HTMLCanvasElement, space: number, floors: number) {
+    const density = Math.min(2, devicePixelRatio * 1.5);
+    canvas.width = Math.round(canvas.offsetWidth * density);
+    canvas.height = Math.round(canvas.offsetHeight * density);
+    drawn = canvas;
+    safely('the picture of a card', () => scene?.show(canvas, space, floors));
+    return () => {
+      if (drawn !== canvas) return;
+      drawn = null;
+      safely('the picture of a card', () => scene?.show(null));
+    };
+  }
+
+  const page = pageSound();
+
+  // The table is there before the first message, so the layer has its stage.
+  function assemble(...[store, pace]: Parameters<SessionOptions['subscribers']>) {
+    const props = {
+      view: store,
+      get picture() {
+        return scene && picture;
+      },
+    };
+    const table = mount(GameScreen, { target, props });
+    // Now, not a moment later: the layer needs the elements of the table.
+    flushSync();
+    const over = mountOver({
+      stage: table.stage(),
+      pace,
+      scene: () => scene,
+      row: table.row,
+      card: table.card,
+      plates: table.plates,
+    });
+    const moves = sceneMoves(pace, { scene: () => scene, walks, dusk: (dusk) => page.around({ dusk }) });
+    const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: false }));
+    return {
+      table,
+      over,
+      moves,
+      sounds,
+      list: [moves, toasts(store, pace, moves.settled), journal(store), sounds, over],
+    };
+  }
+
+  let parts: ReturnType<typeof assemble> | undefined;
+  const session = createSession({
+    url: url.href,
+    ...(open && { open }),
+    token: () => tokenFor(gameId),
+    subscribers(store, pace) {
+      parts = assemble(store, pace);
+      return parts.list;
+    },
+  });
+  const { table, over, moves, sounds } = parts as ReturnType<typeof assemble>;
+  const { store } = session;
+  const stage = table.stage();
+
+  // A press on the board that is not on a space nor on the dice hurries the turn that is being played.
+  let press: { x: number; y: number } | null = null;
+  stage.addEventListener('pointerdown', (event) => {
+    press = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+  });
+  stage.addEventListener('click', (event) => {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= DRAG) store.hurry();
+  });
+
+  let met = false;
+  async function bring(state: GameState) {
+    const made = await loadScene({
+      stage,
+      board: BOARD,
+      state,
+      me: store.yourSeat,
+      onView(places: LabelPlace[]) {
+        safely('the layer over the board', () => over.places(places));
+        if (scene && !met) {
+          met = true;
+          meet(stage, places);
+        }
+        page.around({ zoom: scene?.camera().zoom ?? null });
+      },
+      onTile(space) {
+        press = null;
+        table.select(space);
+      },
+      onDice() {
+        press = null;
+        table.toss();
+      },
+      onStep: sounds.step,
+    });
+    if (left) return made.dispose();
+    scene = made;
+    safely('the board', () => {
+      void made.setMode(matchMedia(PHONE).matches ? 'follow' : 'all');
+      moves.arrived();
+    });
+  }
+
+  let loading = false;
+  const stopEffects = $effect.root(() => {
+    $effect(() => {
+      const { shown, yourSeat } = store;
+      if (!shown) return;
+      safely('the layer over the board', () => over.show(shown, yourSeat));
+      if (loading) return;
+      loading = true;
+      bring(shown).catch((error) => console.error('the board did not load', error));
+    });
+    $effect(() => safely('a toast', () => over.toast(store.toast)));
+    $effect(() => over.heard(store.heard));
+    // The one place that arms the dice.
+    $effect(() => {
+      const name = table.thrower();
+      safely('the hint', () => over.turn(name));
+      if (scene) scene.armed = name !== null;
+    });
+    // The space of the open card, of a purchase and of an auction: marked, and in sight.
+    $effect(() => {
+      const space = table.marked();
+      over.select(space);
+      safely('the marked space', () => {
+        scene?.highlight(space);
+        void (space === null ? scene?.leave() : scene?.reveal(space));
+      });
+    });
+    let last: unknown;
+    $effect(() => {
+      const { pad, cover, zoom } = table.room();
+      if (!pad) return;
+      document.body.style.setProperty('--z', String(zoom));
+      safely('the room of the board', () => {
+        over.setPad(pad);
+        // For a card alone the camera moves over softly.
+        scene?.setPad(scene.kind === '3d' ? { ...pad, ...cover } : pad, pad === last);
+      });
+      last = scene && pad;
+    });
+  });
+
+  addEventListener('online', session.wake);
+  document.addEventListener('visibilitychange', session.visibility);
+
+  return {
+    view: session.view,
+    table,
+    get scene() {
+      return scene;
+    },
+    // Takes everything down. What breaks on the way does not keep the rest alive.
+    leave() {
+      left = true;
+      removeEventListener('online', session.wake);
+      document.removeEventListener('visibilitychange', session.visibility);
+      for (const end of [
+        session.close,
+        stopEffects,
+        sounds.stop,
+        page.stop,
+        over.dispose,
+        () => void unmount(table),
+        () => scene?.dispose(),
+      ]) {
+        safely('leaving the game', end);
+      }
+      scene = undefined;
+      document.body.style.removeProperty('--z');
+    },
+  };
+}

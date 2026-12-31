@@ -1,12 +1,14 @@
 <!-- The game: what stands beside the board and the windows over it (design-spec.md section 3). The board itself, the
-     words on it, the toasts and the hint are not here. -->
+     words on it, the toasts and the hint are not here: openGame.svelte.ts puts them in and asks this one what it needs. -->
 <script lang="ts">
 import { ROUND_LIMIT, type SeatId } from '@game/rules';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import { type Pad, PHONE } from '../scene/index.js';
 import '../scene/still.css';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
+import { go } from './go.js';
 import Journal from './Journal.svelte';
 import MainButton from './MainButton.svelte';
 import Menu from './Menu.svelte';
@@ -21,7 +23,15 @@ import SaleWindow from './SaleWindow.svelte';
 import Standings from './Standings.svelte';
 import { zoomOf } from './zoom.js';
 
-let { view }: { view: GameView } = $props();
+let {
+  view,
+  picture,
+}: {
+  view: GameView;
+  // Draws a building into the canvas of its card, and stops when the returned function is called. Not there before the
+  // scene is.
+  picture: ((canvas: HTMLCanvasElement, space: number, floors: number) => () => void) | undefined;
+} = $props();
 
 const shown = $derived(view.shown);
 const last = $derived(shown ? shown.round >= ROUND_LIMIT[shown.mode] : false);
@@ -43,6 +53,11 @@ const offered = $derived(
 );
 const sold = $derived(pressed !== null && view.playing && !shown?.deeds[pressed] ? pressed : null);
 const buying = $derived(offered ?? sold);
+// A purchase takes the place of the card that was read, and leaves none behind.
+$effect(() => {
+  void buying;
+  selected = null;
+});
 // Nothing came of the press: it was refused.
 $effect(() => {
   if (view.ready && !view.playing) pressed = null;
@@ -65,7 +80,7 @@ let creating = $state(false);
 let failed = $state<string | null>(null);
 async function again() {
   const me = view.yourSeat === null ? undefined : shown?.seats[view.yourSeat];
-  if (!me) return location.assign('/');
+  if (!me) return go('/');
   if (creating) return;
   creating = true;
   failed = await newGame(me);
@@ -91,24 +106,39 @@ $effect(() => {
 const main = $derived(mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready }));
 
 function press() {
+  selected = null;
   if (main?.kind === 'move' && main.action) view.act(main.action);
   else if (main?.kind === 'skip') view.skip();
   else if (main?.kind === 'again') void again();
 }
 
 let root: HTMLElement;
+let board: HTMLElement;
 let controls = $state<HTMLElement>();
+const pressMain = () => controls?.querySelector<HTMLButtonElement>('.roll')?.click();
 // Space makes the person's move too, and Enter, while nothing else has the focus. In any other turn they hurry it.
 function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
   if ((!space && !enter) || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;
-  if (main?.kind === 'move' && !main.off) controls?.querySelector<HTMLButtonElement>('.roll')?.click();
+  if (main?.kind === 'move' && !main.off) pressMain();
   else view.hurry();
 }
 
-// What the layer over the board asks for (over/, mounted by the assembly): it flies coins to a seat and keeps its notes
+// The person may throw the dice, by a press on them too: their name for the hint.
+const throws = $derived(!asking && selected === null && main?.action?.type === 'roll' && !main.off);
+export const thrower = () => (throws && view.yourSeat !== null ? (shown?.seats[view.yourSeat]?.name ?? null) : null);
+export const toss = pressMain;
+
+// The space that is asked about: marked on the board and brought into sight.
+const asked = $derived(selected ?? buying ?? shown?.auction?.space ?? null);
+export const marked = () => asked;
+
+// The scene goes in here, under everything else.
+export const stage = () => board;
+
+// What the layer over the board asks for (over/): it flies coins to a seat and keeps its notes
 // off the plates. A closed table on a phone shows a seat only as its sign in the line.
 export function row(seat: SeatId): Element | null {
   const listed = root.querySelector(`li[data-seat="${seat}"]`);
@@ -120,6 +150,32 @@ export const plates = (): Element[] => [...root.querySelectorAll('.recap')];
 let width = $state(0);
 let height = $state(0);
 const zoom = $derived(zoomOf(width, height));
+
+// What the page keeps of the window for itself, by the look's numbers: beside a rail the main button lies on the edge
+// of the table, else the board stands between the standings and the buttons.
+let pad = $state.raw<Pad | null>(null);
+let playersHeight = $state(0);
+const started = $derived(shown !== null);
+$effect(() => {
+  void [width, height, zoom, playersHeight];
+  if (!started) return;
+  const box = (part: string) => (root.querySelector(part) as Element).getBoundingClientRect();
+  const ui = box('.ui');
+  pad =
+    ui.width < innerWidth / 2
+      ? { left: ui.right + 8, right: 4, top: 2, bottom: 34 }
+      : { left: 0, right: 0, top: box('.players-area').bottom + 6, bottom: innerHeight - box('.menu-area').top + 6 };
+});
+// On a phone the board makes room for an open card, so that the piece stays in sight.
+let cover = $state.raw<Partial<Pad>>({});
+let middle = $state<HTMLElement>();
+$effect(() => {
+  void [pad, buying, selected];
+  const at = root.querySelector('.card') && matchMedia(PHONE).matches && middle?.getBoundingClientRect();
+  if (!at) cover = {};
+  else cover = height <= 500 ? { right: innerWidth - at.left + 6 } : { bottom: innerHeight - at.top + 6 };
+});
+export const room = () => ({ pad, cover, zoom });
 </script>
 
 <svelte:window
@@ -127,7 +183,6 @@ const zoom = $derived(zoomOf(width, height));
   bind:innerHeight={height}
   onkeydown={key}
   onkeyup={key}
-  onpageshow={(event) => event.persisted && (creating = false)}
 />
 
 {#snippet sale()}
@@ -136,7 +191,7 @@ const zoom = $derived(zoomOf(width, height));
 {#snippet purchase()}
   {#if buying !== null && shown}
     {#key buying}
-      <PlaceCard {view} {shown} space={buying} buying sold={sold !== null} onbuy={() => (pressed = buying)} />
+      <PlaceCard {view} {shown} {picture} space={buying} buying sold={sold !== null} onbuy={() => (pressed = buying)} />
     {/key}
   {/if}
 {/snippet}
@@ -158,8 +213,18 @@ const zoom = $derived(zoomOf(width, height));
 {/snippet}
 
 <div class={['table', { waitable }]} style:--zoom={zoom} bind:this={root}>
-  <!-- the scene is mounted here; until then the picture of the board lies in it -->
-  <div class="still stage" aria-hidden="true"><div class="still-board"></div></div>
+  <!-- until the scene has come the picture of the board lies here, then it goes from under it -->
+  <div
+    class={['still', 'stage', { ready: picture }]}
+    aria-hidden="true"
+    bind:this={board}
+    style:--left={pad && `${pad.left}px`}
+    style:--right={pad && `${pad.right}px`}
+    style:--top={pad && `${pad.top}px`}
+    style:--bottom={pad && `${pad.bottom}px`}
+  >
+    <div class="still-board waiting"></div>
+  </div>
 
   {#if shown}
     <div class="ui">
@@ -169,7 +234,7 @@ const zoom = $derived(zoomOf(width, height));
           {last ? uk.head.lastRound : uk.head.round(shown.round, ROUND_LIMIT[shown.mode])}
         </p>
       </header>
-      <div class="players-area"><Standings {view} {zoom} /></div>
+      <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} /></div>
       <div class="menu-area"><Menu onjournal={() => (journalOpen = true)} /></div>
     </div>
   {/if}
@@ -199,11 +264,11 @@ const zoom = $derived(zoomOf(width, height));
 
   {#if shown}
     <div class="middle">
-      <div>
+      <div bind:this={middle}>
         {#if asking?.show === purchase}
           {@render purchase()}
         {:else if selected !== null}
-          <PlaceCard {view} {shown} space={selected} onclose={() => (selected = null)} />
+          <PlaceCard {view} {shown} {picture} space={selected} onclose={() => (selected = null)} />
         {:else if !asking && view.recap}
           <Recap {view} {shown} />
         {/if}
@@ -227,8 +292,26 @@ const zoom = $derived(zoomOf(width, height));
     --foot: 144px;
   }
   .stage {
-    --top: calc(120px + env(safe-area-inset-top));
-    --bottom: calc(80px + env(safe-area-inset-bottom));
+    --top: calc(114px + env(safe-area-inset-top));
+    --bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  .stage > :global(canvas) {
+    animation: come 0.5s;
+  }
+  .waiting {
+    transform-origin: 0 0;
+    transition: transform 0.35s ease-out;
+  }
+  .ready > .waiting {
+    visibility: hidden;
+    transition:
+      transform 0.35s ease-out,
+      visibility 0s 0.6s;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
   }
   .ui {
     position: absolute;
@@ -332,8 +415,9 @@ const zoom = $derived(zoomOf(width, height));
   @media (min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px) {
     .stage {
       --left: calc(284px * var(--zoom) + env(safe-area-inset-left));
-      --top: 0px;
-      --bottom: 0px;
+      --right: 4px;
+      --top: 2px;
+      --bottom: 34px;
     }
     .ui {
       right: auto;
@@ -376,7 +460,7 @@ const zoom = $derived(zoomOf(width, height));
   /* a phone */
   @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
     .stage {
-      --top: calc(100px + env(safe-area-inset-top));
+      --top: calc(94px + env(safe-area-inset-top));
     }
     .ui {
       top: calc(6px + env(safe-area-inset-top));

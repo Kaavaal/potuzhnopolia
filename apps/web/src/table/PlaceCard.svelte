@@ -14,6 +14,7 @@ import Token from './Token.svelte';
 let {
   view,
   shown,
+  picture,
   space,
   buying = false,
   sold = false,
@@ -22,6 +23,7 @@ let {
 }: {
   view: GameView;
   shown: GameState;
+  picture: ((canvas: HTMLCanvasElement, space: number, floors: number) => () => void) | undefined;
   space: number;
   buying?: boolean;
   sold?: boolean;
@@ -33,6 +35,7 @@ const facts = $derived(cardFacts(shown, space, buying ? view.yourSeat : null));
 const { type, id, price, fee, floorCost } = $derived(facts.space);
 const owner = $derived(facts.owner === null ? undefined : shown.seats[facts.owner]);
 const name = $derived(placeName(space));
+const floors = $derived(shown.deeds[space]?.floors ?? 0);
 const dice = $derived(type === 'connection');
 // A connection place: what one point of the dice costs.
 const rent = $derived(dice ? money(facts.rent).replace('₴', '×') : money(facts.rent, true));
@@ -115,6 +118,7 @@ function key(event: KeyboardEvent) {
 >
   <div class="show">
     <span class="pic" style:background-position="{((space % 8) / 7) * 100}% {(Math.floor(space / 8) / 4) * 100}%"></span>
+    {#if picture}<canvas {@attach (canvas) => picture(canvas, space, floors)}></canvas>{/if}
   </div>
   <div class="cap">
     {#if facts.group}
@@ -218,6 +222,12 @@ function key(event: KeyboardEvent) {
     height: 100%;
     aspect-ratio: 4 / 3;
     background: url(/img/spaces.webp) 0 0 / 800% 500%;
+  }
+  .show canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .card.place .show {
     grid-area: 1 / 2;

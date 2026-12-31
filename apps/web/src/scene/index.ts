@@ -23,7 +23,8 @@ export interface SceneOptions extends SceneEvents {
   still?: boolean;
 }
 
-const PHONE =
+/** A phone, upright or on its side: the scene is lighter there and the camera begins beside the person's piece. */
+export const PHONE =
   '(max-width:599.98px),(max-width:760px) and (min-height:500.02px),(min-width:600px) and (max-height:500px)';
 
 function hasWebGL() {
