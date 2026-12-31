@@ -95,12 +95,12 @@ apps/web/                       @game/web
   public/img/                   the still board, the pictures of the 40 spaces and of the pieces, made from the models
   src/main.ts                   picks the screen by location.pathname: "/" or "/g/{gameId}"
   src/api/client.ts             createGame, takeSeat; the player token in localStorage
-  src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, act
+  src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, send
   src/game/store.svelte.ts      shown state, version, the queue of events, table (presence, deadline)
   src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
   src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
-  src/game/subscribers.ts       the type Subscriber and the list
+  src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
                                 Settings, PlaceCard, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules, Result
@@ -327,7 +327,8 @@ is lost, `scene/index.ts` returns the same interface drawn on the still board, s
 - **no token** (another browser, cleared storage): `yourSeat` is `null`. While gathering the page offers a seat, after the start
   it is a viewer with a button to the start screen
 - **away**: a stand-in played meanwhile. The page says so and shows in the recap what happened
-- **the room restarted or a new version was published**: sockets close, the same path; the game is in the room's database
+- **the room restarted or a new version was published**: sockets close, the same path; the game is in the room's database.
+  A page with other rules than the room's is `outdated` (section 7)
 
 ## 10. Who may act without accounts
 
