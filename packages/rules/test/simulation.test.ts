@@ -9,9 +9,7 @@ import {
   apply,
   botAction,
   type CardId,
-  type Chance,
   createGame,
-  type Die,
   drawDeal,
   evolve,
   type GameEvent,
@@ -26,7 +24,7 @@ import {
   type TradeSide,
 } from '../src/index.js';
 import { seeded } from './seeded.js';
-import { BOTS } from './table.js';
+import { BOTS, CARD_IDS, chances } from './table.js';
 
 // Thousands of hryvnias, by space.
 const PRICES: Record<number, number> = {
@@ -97,23 +95,7 @@ const canBuild = (state: GameState, seat: number) =>
 const COLLECTS: Partial<Record<CardId, number>> = { grandma: 1_000_000, 'water-refund': 800_000 };
 const PAYS: Partial<Record<CardId, number>> = { 'cat-vase': 600_000, 'colleague-gift': 400_000 };
 const TARGETS: Partial<Record<CardId, number>> = { 'to-start': 0, 'to-post': 5 };
-const CARD_IDS: CardId[] = [
-  'grandma',
-  'water-refund',
-  'cat-vase',
-  'colleague-gift',
-  'repairs',
-  'to-start',
-  'to-post',
-  'to-pound',
-];
 const CARD_SPACES = [2, 7, 17, 22, 33, 36];
-
-function chances(random: () => number) {
-  const die = () => (1 + Math.floor(random() * 6)) as Die;
-  const card = () => CARD_IDS[Math.floor(random() * 8)] as CardId;
-  return (): Chance => ({ dice: [die(), die()], card: card(), nerve: 85 + Math.floor(random() * 16) });
-}
 
 // A write to a state the engine was given throws.
 function frozen<T>(value: T): T {

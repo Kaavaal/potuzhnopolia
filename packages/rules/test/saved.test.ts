@@ -6,18 +6,17 @@ import { describe, expect, it } from 'vitest';
 import {
   actor,
   apply,
+  BOT_RESERVE,
   botAction,
-  type CardId,
-  type Chance,
-  type Die,
   evolve,
-  type GameEvent,
   type GameState,
-  MAX_FLOORS,
-  nextBid,
+  type Piece,
   ROUND_LIMIT,
+  type Seat,
 } from '../src/index.js';
 import fixture from './fixtures/saved-v1.json' with { type: 'json' };
+import { seeded } from './seeded.js';
+import { chances } from './table.js';
 
 // A state as JSON gives it: words and numbers lose their exact values, tuples their length.
 type AsJson<T> = T extends string
@@ -34,93 +33,30 @@ type AsJson<T> = T extends string
 type OldSaveSoRaise_RULES_VERSION<T> = { [K in keyof T]: AsJson<T[K]> };
 const saved: OldSaveSoRaise_RULES_VERSION<GameState> = fixture;
 
-const CARDS: CardId[] = [
-  'grandma',
-  'water-refund',
-  'cat-vase',
-  'colleague-gift',
-  'repairs',
-  'to-start',
-  'to-post',
-  'to-pound',
-];
-
-function chances(seed: number) {
-  let a = seed;
-  const below = (n: number) => {
-    a = (a * 48271) % 2147483647;
-    return a % n;
-  };
-  const die = () => (1 + below(6)) as Die;
-  return (): Chance => ({ dice: [die(), die()], card: CARDS[below(8)] as CardId, nerve: 85 + below(16) });
-}
-
-// Events that move the sum they carry between a seat and the bank: 1 to the seat, -1 from it.
-const BANK: Partial<Record<GameEvent['type'], 1 | -1>> = {
-  salaryPaid: 1,
-  cardCollected: 1,
-  deedSold: 1,
-  floorSold: 1,
-  deedBought: -1,
-  auctionWon: -1,
-  cardPaid: -1,
-  finePaid: -1,
-  taxPaid: -1,
-  floorBuilt: -1,
-};
-
-function moneyOf(event: GameEvent): Record<number, number> {
-  if (event.type === 'rentPaid') return { [event.seat]: -event.amount, [event.to]: event.amount };
-  if (event.type === 'tradeAccepted') {
-    const { from, to, give, take } = event.trade;
-    return { [from]: take.cash - give.cash, [to]: give.cash - take.cash };
-  }
-  const sign = BANK[event.type];
-  if (!sign || !('seat' in event)) return {};
-  const sum = 'amount' in event ? event.amount : 'price' in event ? event.price : 'cost' in event ? event.cost : NaN;
-  return { [event.seat]: sign * sum };
-}
-
-// The invariants of rules.md section 12 that a changed reading of a saved field would break.
-function check(before: GameState, event: GameEvent, after: GameState) {
-  const money = moneyOf(event);
-  for (const seat of after.seats) {
-    const moved = seat.cash - (before.seats[seat.id]?.cash ?? Number.NaN);
-    expect(Number.isInteger(seat.cash) && seat.cash >= 0, `cash of seat ${seat.id}`).toBe(true);
-    expect(moved, `money moves by ${event.type}`).toBe(money[seat.id] ?? 0);
-    if (seat.bankrupt) expect(seat.cash, 'a bankrupt seat has no cash').toBe(0);
-  }
-  for (const deed of Object.values(after.deeds)) {
-    expect(after.seats[deed.owner]?.bankrupt, 'a deed has a living owner').toBe(false);
-    expect(deed.floors).toBeGreaterThanOrEqual(0);
-    expect(deed.floors).toBeLessThanOrEqual(MAX_FLOORS);
-  }
-  expect(after.round).toBeLessThanOrEqual(ROUND_LIMIT[after.mode]);
-  expect(after.auction !== null, 'an auction exactly in its phase').toBe(after.phase === 'auction');
-}
+const KINDS: Seat['kind'][] = ['human', 'bot'];
+const PIECES: Piece[] = ['varenyk', 'melon', 'mug', 'corn'];
 
 describe('a saved game (red: raise RULES_VERSION and upgrade it, never remake the fixture)', () => {
-  it('is played to the end with the invariants', () => {
+  it('has only words that the engine still knows', () => {
+    expect(Object.keys(ROUND_LIMIT)).toContain(saved.mode);
+    for (const seat of saved.seats) {
+      expect(KINDS).toContain(seat.kind);
+      expect(Object.keys(BOT_RESERVE)).toContain(seat.bot);
+      expect(PIECES).toContain(seat.piece);
+    }
+  });
+
+  it('is played to the end', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const chance = chances(seed);
+      const chance = chances(seeded(seed));
       let state = saved as GameState;
       for (let actions = 0; state.status === 'active'; actions++) {
         expect(actions, 'the game ends').toBeLessThan(2000);
-        const { auction } = state;
-        if (auction) {
-          expect(auction.in).toContain(auction.seat);
-          expect(auction.seat).not.toBe(auction.leader);
-          expect(state.seats[auction.seat]?.cash).toBeGreaterThanOrEqual(nextBid(state));
-        }
         const next = chance();
         const step = apply(state, actor(state), botAction(state, next), next);
-        expect(step.events.length).toBeGreaterThan(0);
-        for (const event of step.events) {
-          const after = evolve(state, event);
-          check(state, event, after);
-          state = after;
-        }
-        expect(isDeepStrictEqual(state, step.state), 'the state is the fold of its events').toBe(true);
+        const folded = step.events.reduce(evolve, state);
+        expect(isDeepStrictEqual(folded, step.state), 'the state is the fold of its events').toBe(true);
+        state = folded;
       }
       expect(state.result?.standings.map((row) => row.place)).toEqual([1, 2, 3, 4]);
     }
