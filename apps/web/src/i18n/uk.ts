@@ -215,8 +215,6 @@ export const uk = {
     bought: (name: string, place: string, sum: string) => `${name} купує ${place} за ${sum}`,
     won: (name: string, place: string, sum: string) => `${name} забирає ${place} за ${sum}`,
     wholeDistrict: 'район зібрано',
-    sold: (name: string, place: string, sum: string) => `${name} продає банку ${place} за ${sum}`,
-    bankrupt: (name: string) => `${name} вибуває з гри`,
     yourTurn: (name: string) => `${name}, ваш хід.`,
   },
 

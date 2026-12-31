@@ -1,15 +1,9 @@
 // The two HTTP calls of openapi.yaml. The player token of a seat stays in localStorage under its game.
-import type { Mode, Piece, SeatId } from '@game/rules';
-
-export interface SeatTaken {
-  gameId: string;
-  seat: SeatId;
-  playerToken: string;
-}
+import type { ErrorCode, NewGame, Person, SeatTaken } from '@game/protocol';
 
 export class ApiError extends Error {
   constructor(
-    readonly code: string,
+    readonly code: ErrorCode,
     readonly status: number,
   ) {
     super(code);
@@ -32,8 +26,7 @@ async function takeAt(path: string, body: object): Promise<SeatTaken> {
   return taken;
 }
 
-export const createGame = (body: { mode: Mode; name: string; piece: Piece; friends: boolean }) =>
-  takeAt('/api/games', body);
+export const createGame = (body: NewGame) => takeAt('/api/games', body);
 
-export const takeSeat = (gameId: string, body: { name: string; piece: Piece }) =>
+export const takeSeat = (gameId: string, body: Person) =>
   takeAt(`/api/games/${encodeURIComponent(gameId)}/seats`, body);

@@ -39,6 +39,25 @@ const pairs: [string, string][] = [
   ...[0, 1, 2, 3].map((seat): [string, string] => [`--c-seat-${seat}`, '--color-surface']),
 ];
 
+// The roles table of docs/design/design-system.md with the values of its palette.
+const roles: [string, string][] = [
+  ['--color-page', '#a9b985'],
+  ['--color-surface', '#fffdf7'],
+  ['--color-text', '#14262d'],
+  ['--color-text-muted', '#4a5f66'],
+  ['--color-border', '#14262d'],
+  ['--color-action', '#ffce2e'],
+  ['--color-action-hover', '#ffdc65'],
+  ['--color-accent', '#ffce2e'],
+  ['--color-disabled', '#e8e6dc'],
+  ['--color-divider', '#dcd8cb'],
+  ['--color-hover', '#e8e6dc'],
+  ['--color-gain', '#0b6b3a'],
+  ['--color-loss', '#a92b16'],
+  ['--color-on-seat', '#ffffff'],
+  ['--color-focus-ring', '#ffffff'],
+];
+
 describe('tokens', () => {
   it.each(pairs)('%s on %s reads: 4.5 or more', (text, ground) => {
     expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
@@ -50,9 +69,7 @@ describe('tokens', () => {
     }
   });
 
-  it('keeps colour values in the palette: every role points at it', () => {
-    for (const [name = '', value] of declared) {
-      if (name.startsWith('--color-')) expect(value).toMatch(/^var\(--c-[\w-]+\)$/);
-    }
+  it.each(roles)('%s is %s', (role, value) => {
+    expect(colour(role)).toBe(value);
   });
 });

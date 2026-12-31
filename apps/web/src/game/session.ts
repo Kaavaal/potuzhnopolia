@@ -32,7 +32,11 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
   const store = new Store();
   const pace = new Pace();
   const list = subscribers(store, pace);
-  const playback = createPlayback(store, list, pace, hidden);
+  const resync = () => {
+    store.version = null;
+    connection.reconnect();
+  };
+  const playback = createPlayback(store, list, pace, resync, hidden);
 
   const connection = connect({
     url,

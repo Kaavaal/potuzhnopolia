@@ -234,13 +234,15 @@ The store keeps `shown` (the state on the screen) and a queue of batches not yet
 3. A person's buttons come from `legalActions(shown, yourSeat)` and work only while the queue is empty.
 4. **An event is applied even if showing it failed.** Each subscriber is called in its own `try`; a scene promise that throws or
    takes longer than 10 s is dropped with a line in the console. One broken animation froze the whole mock-up for good.
+5. An event `evolve` does not know (the tab is older than the room) cannot be applied: the page logs it, forgets its version and
+   says `hello` again, so a snapshot brings the state.
 
 **Subscribers.** Nobody knows the others, and playback knows only the list:
 
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
-| `listen/toasts.ts` | the toast over the board, the live region | only its reading time |
+| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come), the live region | only its reading time |
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |

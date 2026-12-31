@@ -68,7 +68,8 @@ export interface GameView {
   readonly heard: string;
   // Newest first.
   readonly journal: string[];
-  // Set when the turn comes back, empty when nothing concerned anybody; null after the next roll or `closeRecap`.
+  // Set when the turn comes back, empty when nothing concerned anybody; null after the next roll, a waited turn or
+  // `closeRecap`.
   readonly recap: RecapRow[] | null;
   readonly sale: Sale | null;
   closeRecap(): void;

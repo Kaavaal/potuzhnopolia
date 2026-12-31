@@ -5,6 +5,26 @@ import { game, roll } from './table.js';
 
 const owns = (...spaces: number[]) => game({ owns: Object.fromEntries(spaces.map((space) => [space, 1 as SeatId])) });
 
+describe('a whole district', () => {
+  it('is held by the owner of all its streets, at each of them', () => {
+    const state = owns(16, 18, 19);
+    expect([16, 18, 19].map((space) => holdsDistrict(state, 1, space))).toEqual([true, true, true]);
+    expect(holdsDistrict(state, 0, 16)).toBe(false);
+  });
+
+  it('is not held while a street is free or belongs to another seat', () => {
+    expect(holdsDistrict(owns(16, 18), 1, 16)).toBe(false);
+    expect(holdsDistrict(owns(16, 18), 1, 19)).toBe(false);
+    expect(holdsDistrict(game({ owns: { 1: 1, 3: 2 } }), 1, 1)).toBe(false);
+  });
+
+  it('is never made of transport, connection or a space without an owner', () => {
+    expect(holdsDistrict(owns(5, 15, 25, 35), 1, 5)).toBe(false);
+    expect(holdsDistrict(owns(12, 28), 1, 12)).toBe(false);
+    expect(holdsDistrict(game(), 1, 0)).toBe(false);
+  });
+});
+
 describe('rent', () => {
   it('of a street is its base rent', () => {
     expect(rentFor(owns(16), 16, 7)).toBe(150_000);

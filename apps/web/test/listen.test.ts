@@ -110,6 +110,33 @@ describe('toasts', () => {
     expect(read).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(read).toHaveBeenCalled();
+    expect(store.toast).toBeNull();
+  });
+
+  it('leaves no toast when the page waits for a person', async () => {
+    const { store, toasts } = page();
+    const { start } = recording;
+    const fine: GameEvent = { type: 'finePaid', seat: ME, amount: 600_000 };
+    void toasts.hear(fine, start, evolve(start, fine));
+    expect(plain(store.toast?.title ?? '')).toBe('Ви сплачуєте штраф 600 тис ₴');
+    await vi.runAllTimersAsync();
+    expect(store.toast).toBeNull();
+  });
+
+  it('keeps the sum over the dice while the piece walks', async () => {
+    const { store, toasts } = page();
+    const seen: (string | undefined)[] = [];
+    await play(
+      toasts,
+      [
+        { type: 'rolled', seat: ME, dice: [2, 3] },
+        { type: 'moved', seat: ME, from: 0, to: 5 },
+        { type: 'purchaseOffered', seat: ME, space: 5, price: 2_000_000 },
+      ],
+      recording.start,
+      () => seen.push(store.toast?.title),
+    );
+    expect(seen).toEqual(['2 + 3 = 5', '2 + 3 = 5', undefined]);
   });
 
   it('tells how an auction opens and ends', () => {
@@ -156,6 +183,9 @@ describe('toasts', () => {
     const payment = events.slice(first).findIndex((event) => event.type === 'taxPaid' || event.type === 'rentPaid');
     const forced = events.slice(first, first + payment + 1);
     const after = await play(toasts, forced, before, () => {});
+    // Only the next event tells that the payment was enough.
+    expect(store.sale).toBeNull();
+    await play(toasts, events.slice(first + payment + 1, first + payment + 2), after, () => {});
     const paid = forced.at(-1) as Extract<GameEvent, { type: 'rentPaid' | 'taxPaid' }>;
     expect(store.sale).toEqual({
       rows: forced
@@ -170,6 +200,7 @@ describe('toasts', () => {
 
   it('keeps the window for the bankruptcy of the person, with its round', async () => {
     const { store, toasts } = page();
+    const windows: unknown[] = [];
     await play(
       toasts,
       [
@@ -180,9 +211,54 @@ describe('toasts', () => {
         { type: 'wentBankrupt', seat: ME, creditor: 0, place: 4 },
       ],
       recording.start,
-      () => {},
+      () => windows.push(store.sale),
     );
+    expect(windows.slice(0, -1)).toEqual([null, null, null, null]);
     expect(store.sale).toMatchObject({ rows: [{ space: 1, amount: 300_000 }], paid: 100_000, bankrupt: 7 });
+  });
+
+  it('counts a sold floor and a sold place into one window', async () => {
+    const { store, toasts } = page();
+    // The engine sells floors from slice 3, so the states are given by hand.
+    const state = (cash: number): GameState => ({
+      ...recording.start,
+      seats: recording.start.seats.map((seat) => (seat.id === ME ? { ...seat, cash } : seat)),
+    });
+    void toasts.hear({ type: 'floorSold', seat: ME, space: 1, amount: 250_000 }, state(100_000), state(350_000));
+    void toasts.hear({ type: 'deedSold', seat: ME, space: 1, amount: 300_000 }, state(350_000), state(650_000));
+    void toasts.hear({ type: 'taxPaid', seat: ME, space: 4, amount: 600_000 }, state(650_000), state(50_000));
+    void toasts.hear({ type: 'turnStarted', seat: 3, round: 1 }, state(50_000), state(50_000));
+    expect(store.sale).toEqual({
+      rows: [
+        { space: 1, amount: 250_000 },
+        { space: 1, amount: 300_000 },
+      ],
+      paid: 600_000,
+      missing: 500_000,
+      left: 50_000,
+      bankrupt: null,
+    });
+  });
+
+  it('does not carry a sale before a card to the next payment of another seat', async () => {
+    const { store, toasts } = page();
+    const titles: string[] = [];
+    let state = recording.start;
+    for (const event of [
+      { type: 'deedSold', seat: 1, space: 1, amount: 300_000 },
+      { type: 'cardPaid', seat: 1, card: 'cat-vase', amount: 600_000 },
+      { type: 'taxPaid', seat: ME, space: 4, amount: 1_500_000 },
+      { type: 'turnStarted', seat: 3, round: 1 },
+    ] satisfies GameEvent[]) {
+      const after = evolve(state, event);
+      const busy = toasts.hear(event, state, after);
+      if (store.toast) titles.push(plain(store.toast.title));
+      await vi.runAllTimersAsync();
+      await busy;
+      state = after;
+    }
+    expect(titles).toEqual(['Бублик продає банку майно на 300 тис ₴', 'Комуналка: −1,5 млн ₴']);
+    expect(store.sale).toBeNull();
   });
 
   it('tells of another seat’s sale before its payment, with no window', async () => {
@@ -201,19 +277,23 @@ describe('toasts', () => {
       void Promise.resolve(busy).then(heard);
       state = evolve(state, event);
     }
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(1100);
     titles.push(plain(store.toast?.title ?? ''));
+    await vi.runAllTimersAsync();
     expect(titles).toEqual(['Бублик продає банку майно на 700 тис ₴', 'Комуналка: −700 тис ₴']);
     expect(store.sale).toBeNull();
     expect(heard).toHaveBeenCalledTimes(3);
   });
 
-  it('tells a refused action of a conflict, and clears with a snapshot', () => {
+  it('tells a refused action of a conflict, and clears with a snapshot', async () => {
     const { store, toasts } = page();
     toasts.refused?.('invalid');
     expect(store.toast).toBeNull();
     toasts.refused?.('conflict');
     expect(store.toast?.title).toBe('Хід уже зроблено, можливо в іншій вкладці');
+    await vi.runAllTimersAsync();
+    expect(store.toast).toBeNull();
+    toasts.refused?.('conflict');
     toasts.snapshot?.(recording.start, []);
     expect([store.toast, store.heard]).toEqual([null, '']);
   });
@@ -230,6 +310,14 @@ describe('journal', () => {
     store.journal = [];
     journal.snapshot?.(state, list);
     expect(store.journal).toEqual(lines);
+  });
+
+  it('leaves out an event of `recent` that it does not know', () => {
+    const { store, journal } = page();
+    const unknown = { type: 'fromNewerRules', seat: 0 } as unknown as GameEvent;
+    const turn: GameEvent = { type: 'turnStarted', seat: ME, round: 3 };
+    journal.snapshot?.(recording.start, [unknown, turn]);
+    expect(store.journal).toEqual(['Коло 3. Ваш хід']);
   });
 
   it('opens the recap when the turn comes back and closes it at the next roll', async () => {
@@ -254,9 +342,32 @@ describe('journal', () => {
       { seat: 1, text: 'Бублик продає банку майно на 700 тис ₴', sum: 0 },
       { seat: 1, text: 'Бублик вибуває з гри', sum: 0 },
     ]);
-    expect(store.heard.startsWith('Оля, ваш хід. Калач платить вам за Укрпошту 250')).toBe(true);
+    expect(plain(store.heard)).toBe(
+      [
+        'Оля, ваш хід.',
+        'Калач платить вам за Укрпошту 250 000 ₴.',
+        'Гречка купує Aroma Kava за 1 000 000 ₴.',
+        'Гречка забирає Аврору за 400 000 ₴.',
+        'Бублик продає банку майно на 700 000 ₴.',
+        'Бублик вибуває з гри.',
+      ].join(' '),
+    );
     await play(journal, [{ type: 'rolled', seat: ME, dice: [1, 2] }], state, () => {});
     expect(store.recap).toBeNull();
+  });
+
+  it('closes the recap at a turn waited in the pound, and collects the next one', async () => {
+    const { store, journal } = page();
+    const opened = await play(journal, [{ type: 'turnStarted', seat: ME, round: 2 }], recording.start, () => {});
+    expect(store.recap).toEqual([]);
+    const waited = await play(journal, [{ type: 'jailWaited', seat: ME }], opened, () => {});
+    expect(store.recap).toBeNull();
+    const list: GameEvent[] = [
+      { type: 'deedBought', seat: 0, space: 6, price: 1_000_000 },
+      { type: 'turnStarted', seat: ME, round: 3 },
+    ];
+    await play(journal, list, waited, () => {});
+    expect(store.recap?.map((row) => plain(row.text))).toEqual(['Гречка купує Aroma Kava за 1 млн ₴']);
   });
 
   it('opens an empty recap when nothing concerned anybody', async () => {

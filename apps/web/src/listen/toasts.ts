@@ -1,6 +1,6 @@
 // The toast over the board and the polite live region (docs/architecture.md section 8), and the data of the window of a
 // forced sale. Waited for only as long as the toast is read.
-import type { GameEvent, GameState, SeatId } from '@game/rules';
+import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
 import type { Pace } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
@@ -8,12 +8,13 @@ import type { Sale, Toast } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
-import { placeAcc, placeId, placeShort, wholeDistrict } from './board.js';
+import { districtName, placeAcc, placeId, placeShort } from './board.js';
 
 type Sum = (amount: number) => string;
 
+const SILENT: [number, number] = [0, 0];
 // The base of the reading time on a bot's turn and on a person's, from the look.
-const TIMES: Partial<Record<GameEvent['type'], [number, number]>> = {
+const TIMES: Record<GameEvent['type'], [number, number]> = {
   rolled: [500, 250],
   salaryPaid: [600, 1100],
   cannotAfford: [600, 1200],
@@ -30,10 +31,27 @@ const TIMES: Partial<Record<GameEvent['type'], [number, number]>> = {
   rentPaid: [750, 1300],
   taxPaid: [500, 1200],
   deedSold: [650, 1100],
+  floorSold: [650, 1100],
   wentBankrupt: [750, 1300],
+  moved: SILENT,
+  purchaseOffered: SILENT,
+  auctionStarted: SILENT,
+  bidAsked: SILENT,
+  bidPlaced: SILENT,
+  bidPassed: SILENT,
+  turnStarted: SILENT,
+  gameFinished: SILENT,
+  // Their toasts come with slices 3 and 8.
+  buildStarted: SILENT,
+  floorBuilt: SILENT,
+  tradeProposed: SILENT,
+  tradeAccepted: SILENT,
+  tradeDeclined: SILENT,
 };
 // Between one turn and the next.
 const BREATH = 200;
+// How long a refusal is read. It is no event, so it has no pace and a hurry does not take it away.
+const REFUSAL = 1200;
 
 export function toastFor(
   event: GameEvent,
@@ -57,17 +75,17 @@ export function toastFor(
     case 'purchaseDeclined':
       return { title: uk.toast.declined(by(event.seat)), note: uk.toast.declinedNote(by(event.seat)) };
     case 'auctionWon': {
-      const district = wholeDistrict(after, event.space, event.seat);
+      const whole = holdsDistrict(after, event.seat, event.space);
       const title = uk.toast.won(by(event.seat), placeShort(event.space), placeAcc(event.space), sum(event.amount));
-      return { title, ...(district && { note: uk.toast.wholeDistrict(district) }), seat: event.seat };
+      return { title, ...(whole && { note: uk.toast.wholeDistrict(districtName(event.space)) }), seat: event.seat };
     }
     case 'auctionUnsold':
       return { title: uk.toast.unsold, note: uk.toast.unsoldNote(placeShort(event.space)) };
     case 'deedBought': {
-      const district = wholeDistrict(after, event.space, event.seat);
+      const whole = holdsDistrict(after, event.seat, event.space);
       return {
         title: uk.toast.bought(by(event.seat), placeShort(event.space), placeAcc(event.space)),
-        note: district ? uk.toast.wholeDistrict(district) : `−${sum(event.price)}`,
+        note: whole ? uk.toast.wholeDistrict(districtName(event.space)) : `−${sum(event.price)}`,
       };
     }
     case 'rentPaid':
@@ -95,7 +113,26 @@ export function toastFor(
       return { title: uk.toast.waited(by(event.seat)) };
     case 'wentBankrupt':
       return event.seat === yourSeat ? null : { title: uk.toast.bankrupt(by(event.seat)) };
-    default:
+    // `toasts` collects the sales of one payment into one toast.
+    case 'deedSold':
+    case 'floorSold':
+      return null;
+    // Seen on the board and in the windows.
+    case 'moved':
+    case 'purchaseOffered':
+    case 'auctionStarted':
+    case 'bidAsked':
+    case 'bidPlaced':
+    case 'bidPassed':
+    case 'turnStarted':
+    case 'gameFinished':
+      return null;
+    // Their toasts come with slices 3 and 8.
+    case 'buildStarted':
+    case 'floorBuilt':
+    case 'tradeProposed':
+    case 'tradeAccepted':
+    case 'tradeDeclined':
       return null;
   }
 }
@@ -103,17 +140,33 @@ export function toastFor(
 export function toasts(store: Store, pace: Pace): Subscriber {
   // The forced sales of one payment, until the payment itself comes.
   let sold: { seat: SeatId; rows: Sale['rows']; cash: number } | null = null;
-  // The last payment of the person, for the window of their bankruptcy.
+  // The last payment of the person, until the next event tells whether it was enough.
   let paid: Sale | null = null;
+
+  // The window of a forced sale or of the bankruptcy, which always follows its payment at once.
+  function settle(event: GameEvent, shown: GameState) {
+    if (!paid) return;
+    if (event.type === 'wentBankrupt') store.sale = { ...paid, missing: 0, bankrupt: shown.round };
+    else if (paid.rows.length > 0) store.sale = paid;
+    paid = null;
+  }
+
+  function put(toast: Toast) {
+    store.toast = toast;
+    return () => {
+      if (store.toast === toast) store.toast = null;
+    };
+  }
 
   function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
     // The play-out is not announced, the recap says what happened.
     if (pace.hurried) return;
-    store.toast = { ...said, at: type === 'rolled' ? 'dice' : 'board' };
+    const remove = put({ ...said, at: type === 'rolled' ? 'dice' : 'board' });
     store.heard = live.note ? `${live.title}. ${live.note}` : live.title;
-    const [bot, person] = TIMES[type] ?? [0, 0];
+    const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
-    return type === 'rolled' ? pace.sleep(ms) : pace.read(ms, `${said.title} ${said.note ?? ''}`);
+    // The sum stays over the dice while the piece walks.
+    return type === 'rolled' ? pace.sleep(ms) : pace.read(ms, `${said.title} ${said.note ?? ''}`).then(remove);
   }
 
   function say(event: GameEvent, after: GameState) {
@@ -125,9 +178,11 @@ export function toasts(store: Store, pace: Pace): Subscriber {
   return {
     name: 'toasts',
     hear(event, shown, after) {
-      const mine = 'seat' in event && event.seat === store.yourSeat;
+      if (event.type !== 'moved') store.toast = null;
+      settle(event, shown);
       switch (event.type) {
         case 'deedSold':
+        case 'floorSold':
           sold ??= { seat: event.seat, rows: [], cash: shown.seats[event.seat]?.cash ?? 0 };
           sold.rows.push({ space: event.space, amount: event.amount });
           return;
@@ -136,7 +191,7 @@ export function toasts(store: Store, pace: Pace): Subscriber {
         case 'cardPaid': {
           const sales = sold;
           sold = null;
-          if (mine) {
+          if (event.seat === store.yourSeat) {
             paid = {
               rows: sales?.rows ?? [],
               paid: event.amount,
@@ -144,7 +199,6 @@ export function toasts(store: Store, pace: Pace): Subscriber {
               left: after.seats[event.seat]?.cash ?? 0,
               bankrupt: null,
             };
-            if (sales) store.sale = paid;
           } else if (sales) {
             const total = sales.rows.reduce((all, row) => all + row.amount, 0);
             const seller = who(after.seats[sales.seat] as GameState['seats'][number], store.yourSeat);
@@ -158,19 +212,8 @@ export function toasts(store: Store, pace: Pace): Subscriber {
           }
           return say(event, after);
         }
-        case 'wentBankrupt':
-          if (mine && paid) store.sale = { ...paid, missing: 0, bankrupt: shown.round };
-          return say(event, after);
-        case 'purchaseOffered':
-          // The card asks now.
-          if (mine) store.toast = null;
-          return;
         case 'turnStarted':
-          if (mine) store.toast = null;
           return pace.sleep(BREATH);
-        case 'gameFinished':
-          store.toast = null;
-          return;
         default:
           return say(event, after);
       }
@@ -184,7 +227,7 @@ export function toasts(store: Store, pace: Pace): Subscriber {
     },
     refused(code) {
       if (code !== 'conflict') return;
-      store.toast = { title: uk.toast.conflict, at: 'board' };
+      setTimeout(put({ title: uk.toast.conflict, at: 'board' }), REFUSAL);
       store.heard = uk.toast.conflict;
     },
   };

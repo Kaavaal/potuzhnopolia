@@ -1,13 +1,13 @@
 // One line of the journal for every event (of an auction only its result), newest first and with sums in full, and the recap of what the others did
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
-import type { GameEvent, GameState, SeatId } from '@game/rules';
+import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { RecapRow } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
-import { placeAcc, placeName, wholeDistrict } from './board.js';
+import { placeAcc, placeName } from './board.js';
 
 export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId | null): string | null {
   const by = (seat: SeatId) => who(state.seats[seat] as GameState['seats'][number], yourSeat);
@@ -54,14 +54,35 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.turn(by(event.seat), event.round);
     case 'gameFinished':
       return uk.journal.finished(by(event.winner));
-    // An auction gets one line, its result (design-spec.md section 8). The other events start with their slices.
-    default:
+    // An auction gets one line, its result (design-spec.md section 8).
+    case 'auctionStarted':
+    case 'bidAsked':
+    case 'bidPlaced':
+    case 'bidPassed':
+      return null;
+    // Their lines come with slices 3 and 8.
+    case 'buildStarted':
+    case 'floorBuilt':
+    case 'floorSold':
+    case 'tradeProposed':
+    case 'tradeAccepted':
+    case 'tradeDeclined':
       return null;
   }
 }
 
+// A row and what the live region says of it, with the sums in full.
+interface Line {
+  row: RecapRow;
+  live: string;
+}
+const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): Line => ({
+  row: { seat, text: text(money), sum: 0 },
+  live: text(inFull),
+});
+
 export function journal(store: Store): Subscriber {
-  let rows: RecapRow[] = [];
+  let rows: Line[] = [];
   // The forced sales of one seat come in a row and make one line of the recap.
   let sales: { seat: SeatId; total: number; row: number } | null = null;
 
@@ -70,9 +91,9 @@ export function journal(store: Store): Subscriber {
     if (me === null || !('seat' in event)) return;
     const { seat } = event;
     const other = who(after.seats[seat] as GameState['seats'][number], me);
-    if (event.type !== 'deedSold') sales = null;
+    if (event.type !== 'deedSold' && event.type !== 'floorSold') sales = null;
     if (seat === me) {
-      if (event.type === 'rolled') {
+      if (event.type === 'rolled' || event.type === 'jailWaited') {
         rows = [];
         store.recap = null;
       } else if (event.type === 'turnStarted') {
@@ -83,54 +104,57 @@ export function journal(store: Store): Subscriber {
     switch (event.type) {
       case 'rentPaid':
         if (event.to === me) {
-          rows.push({ seat, text: uk.recap.paidYou(other.name, placeAcc(event.space)), sum: event.amount });
+          const text = uk.recap.paidYou(other.name, placeAcc(event.space));
+          rows.push({ row: { seat, text, sum: event.amount }, live: `${text} ${inFull(event.amount)}` });
         }
         return;
       case 'deedBought':
       case 'auctionWon': {
-        const text =
-          event.type === 'deedBought'
-            ? uk.recap.bought(other.name, placeAcc(event.space), money(event.price))
-            : uk.recap.won(other.name, placeAcc(event.space), money(event.amount));
-        const whole = wholeDistrict(after, event.space, seat);
-        rows.push({ seat, text: whole ? `${text}, ${uk.recap.wholeDistrict}` : text, sum: 0 });
+        const place = placeAcc(event.space);
+        const whole = holdsDistrict(after, seat, event.space) ? `, ${uk.recap.wholeDistrict}` : '';
+        rows.push(
+          line(seat, (sum) =>
+            event.type === 'deedBought'
+              ? `${uk.recap.bought(other.name, place, sum(event.price))}${whole}`
+              : `${uk.recap.won(other.name, place, sum(event.amount))}${whole}`,
+          ),
+        );
         return;
       }
-      case 'deedSold': {
+      case 'deedSold':
+      case 'floorSold': {
         if (sales?.seat !== seat) sales = { seat, total: 0, row: rows.length };
         sales.total += event.amount;
-        rows[sales.row] = { seat, text: uk.toast.sold(other, money(sales.total)), sum: 0 };
+        const { total, row } = sales;
+        rows[row] = line(seat, (sum) => uk.toast.sold(other, sum(total)));
         return;
       }
       case 'wentBankrupt':
-        rows.push({ seat, text: uk.toast.bankrupt(other), sum: 0 });
+        rows.push(line(seat, () => uk.toast.bankrupt(other)));
     }
   }
 
   // The turn is the person's again: the recap opens, and the live region says it with the sums in full.
   function announce(after: GameState) {
-    store.recap = rows;
-    rows = [];
     const name = after.seats[store.yourSeat as SeatId]?.name ?? '';
-    const full = store.recap.map((row) => (row.sum ? `${row.text} ${inFull(row.sum)}` : row.text));
-    store.heard = [uk.recap.yourTurn(name), ...full].join(' ');
+    store.recap = rows.map(({ row }) => row);
+    store.heard = [uk.recap.yourTurn(name), ...rows.map(({ live }) => `${live}.`)].join(' ');
+    rows = [];
   }
 
   return {
     name: 'journal',
     hear(event, _shown, after) {
-      const line = journalLine(event, after, store.yourSeat);
-      if (line) store.journal = [line, ...store.journal];
+      const said = journalLine(event, after, store.yourSeat);
+      if (said) store.journal = [said, ...store.journal];
       recap(event, after);
     },
     snapshot(state, recent) {
       rows = [];
       sales = null;
       store.recap = null;
-      store.journal = recent
-        .map((event) => journalLine(event, state, store.yourSeat))
-        .filter((line) => line !== null)
-        .reverse();
+      // An event of a newer room has no line in an old tab.
+      store.journal = recent.flatMap((event) => journalLine(event, state, store.yourSeat) ?? []).reverse();
     },
   };
 }
