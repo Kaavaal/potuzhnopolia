@@ -1,6 +1,6 @@
 // Every text of the page by id (design-spec.md). Sums come in already written by money.ts, numbers of the game from
 // @game/rules: none stands here.
-import type { Piece } from '@game/rules';
+import type { CardId, Piece } from '@game/rules';
 import type { Who } from './names.js';
 
 export function plural(n: number, one: string, few: string, many: string): string {
@@ -100,6 +100,17 @@ export const uk = {
     transport: 'Транспорт і доставка',
     connection: 'Зв’язок і світло',
   } as Record<string, string>,
+  // By CardId, from the table of rules.md section 9.
+  cards: {
+    grandma: 'Бабуся передала пиріжки. На дні пакета конверт.',
+    'water-refund': 'Перерахунок за воду на вашу користь. Квитанцію в рамку!',
+    'cat-vase': 'Кіт скинув вазу. Дивився вам просто в очі.',
+    'colleague-gift': 'Скинулися на подарунок колезі. Якому, ніхто не знає.',
+    repairs: 'Сезон ремонту. Кожен поверх просить фарби.',
+    'to-start': 'Навігатор каже повертати додому. Ви знову на Старті.',
+    'to-post': 'Прийшла посилка. Паспорт узяли, номер забули. Ідемо на пошту.',
+    'to-pound': 'Аварійка блимала чесно. Не допомогло.',
+  } satisfies Record<CardId, string>,
   pieces: { varenyk: 'вареник', melon: 'кавун', mug: 'кава', corn: 'кукурудза' } satisfies Record<Piece, string>,
   plural,
   places,
@@ -221,6 +232,15 @@ export const uk = {
     declinedNote: (who: Who) => (who.you ? 'Тепер торгуються всі, ви теж.' : 'Хто дасть більше?'),
     won: (who: Who, place: string, placeAcc: string, sum: string) =>
       who.you ? `${place} ваше за ${sum}` : `${who.name} забирає ${placeAcc} за ${sum}`,
+    card: (who: Who, text: string) => (who.you ? { title: text } : { title: text, note: who.name }),
+    cardCollected: (who: Who, sum: string) => `${who.you ? '' : `${who.name}: `}+${sum}`,
+    cardPaid: (who: Who, sum: string) => `${who.you ? '' : `${who.name}: `}−${sum}`,
+    jail: (who: Who) =>
+      who.you
+        ? { title: 'Евакуатор! Ви на штрафмайданчику', note: 'Без зарплати' }
+        : { title: `${who.name}: евакуатор! Без зарплати` },
+    fine: (who: Who, sum: string) => `${does(who, 'сплачуєте', 'сплачує')} штраф ${sum}`,
+    waited: (who: Who) => `${does(who, 'перечікуєте', 'перечікує')} хід`,
     unsold: 'Ніхто не взяв',
     unsoldNote: (place: string) => `${place} лишається в банку`,
     bought: (who: Who, place: string, placeAcc: string) =>
@@ -252,6 +272,13 @@ export const uk = {
     sold: (who: Who, place: string, sum: string) => `${does(who, 'продаєте', 'продає')} банку ${place} за ${sum}`,
     bankrupt: (who: Who) => `${does(who, 'вибуваєте', 'вибуває')} з гри: банкрутство`,
     turn: (who: Who, round: number) => `Коло ${round}. ${who.you ? 'Ваш хід' : `Ходить ${who.name}`}`,
+    // The card's own words speak to whoever drew it, so they stand in quotes.
+    card: (who: Who, text: string) => `${does(who, 'тягнете', 'тягне')} картку «${text}»`,
+    cardCollected: (who: Who, sum: string) => `${does(who, 'отримуєте', 'отримує')} за карткою +${sum}`,
+    cardPaid: (who: Who, sum: string) => `${does(who, 'платите', 'платить')} за карткою ${sum}`,
+    jail: (who: Who) => `Евакуатор! ${who.name} на штрафмайданчику`,
+    fine: (who: Who, sum: string) => `${does(who, 'сплачуєте', 'сплачує')} штраф ${sum}`,
+    waited: (who: Who) => `${does(who, 'перечікуєте', 'перечікує')} хід на штрафмайданчику`,
     finished: (who: Who) => `Гру завершено. ${does(who, 'перемагаєте', 'перемагає')}`,
     empty: 'Тут буде все, що сталося',
   },

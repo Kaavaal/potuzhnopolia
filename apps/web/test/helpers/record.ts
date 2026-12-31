@@ -4,6 +4,7 @@ import {
   actor,
   apply,
   botAction,
+  CARDS,
   type Chance,
   createGame,
   type Die,
@@ -40,7 +41,8 @@ function seeded(seed: number) {
 export function record(seed: number): Recording {
   const random = seeded(seed);
   const die = () => (1 + Math.floor(random() * 6)) as Die;
-  const chance = (): Chance => ({ dice: [die(), die()], card: 'grandma', nerve: 85 + Math.floor(random() * 16) });
+  const card = () => (CARDS[Math.floor(random() * CARDS.length)] as (typeof CARDS)[number]).id;
+  const chance = (): Chance => ({ dice: [die(), die()], card: card(), nerve: 85 + Math.floor(random() * 16) });
   const person: SeatId = 2;
   const start = createGame({
     mode: 'long',

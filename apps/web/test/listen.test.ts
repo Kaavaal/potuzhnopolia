@@ -5,6 +5,7 @@ import { Pace } from '../src/game/playback.js';
 import { Store } from '../src/game/store.svelte.js';
 import type { Subscriber } from '../src/game/subscribers.js';
 import { inFull, money } from '../src/i18n/money.js';
+import { uk } from '../src/i18n/uk.js';
 import { journal, journalLine } from '../src/listen/journal.js';
 import { toastFor, toasts } from '../src/listen/toasts.js';
 import { recording } from './helpers/room.js';
@@ -14,6 +15,8 @@ const events = recording.batches.flatMap((batch) => batch.events);
 const plain = (text: string) => text.replaceAll('\u00a0', ' ');
 // A word that speaks to the person: «ви», «вам», «ваш…».
 const toYou = (text: string) => text.split(/[^\p{L}]+/u).some((word) => /^(ви|вам|вас|ваш\p{L}*)$/iu.test(word));
+// What the page says of its own: the words of a card are the card's and speak to whoever drew it.
+const ownWords = (text: string) => Object.values(uk.cards).reduce((rest, card) => rest.replace(card, ''), text);
 const concernsMe = (event: GameEvent) =>
   ('seat' in event && event.seat === ME) ||
   ('to' in event && event.type === 'rentPaid' && event.to === ME) ||
@@ -61,7 +64,7 @@ describe('texts for seat 2', () => {
         continue;
       }
       expect(line, event.type).toBeTruthy();
-      expect([line, toYou(line ?? '')]).toEqual([line, concernsMe(event)]);
+      expect([line, toYou(ownWords(line ?? ''))]).toEqual([line, concernsMe(event)]);
     }
   });
 
@@ -76,7 +79,8 @@ describe('texts for seat 2', () => {
     for (const event of events) {
       state = evolve(state, event);
       const said = toastFor(event, state, ME, money);
-      if (said && !concernsMe(event)) expect(toYou(`${said.title} ${said.note ?? ''}`), said.title).toBe(false);
+      if (said && !concernsMe(event))
+        expect(toYou(ownWords(`${said.title} ${said.note ?? ''}`)), said.title).toBe(false);
     }
   });
 

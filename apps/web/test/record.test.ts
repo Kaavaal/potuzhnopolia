@@ -2,7 +2,7 @@ import { evolve } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { print, record } from './helpers/record.js';
 
-const game = record(362);
+const game = record(197);
 
 describe('the recorded game', () => {
   it('is the one of the engine', async () => {
@@ -36,6 +36,12 @@ describe('the recorded game', () => {
         'bidPlaced',
         'bidPassed',
         'auctionWon',
+        'cardDrawn',
+        'cardCollected',
+        'cardPaid',
+        'sentToJail',
+        'finePaid',
+        'jailWaited',
         'deedBought',
         'rentPaid',
         'taxPaid',
