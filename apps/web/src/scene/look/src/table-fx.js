@@ -90,7 +90,7 @@ export function addFx(api, x) {
   // ---- pieces: they walk and make gestures by themselves (pieces/), here is the light on the space they come to
   let turn = -1; const piece = (id) => tokens[id].userData.piece;
   const move0 = api.move;
-  api.move = (who, path, speed) => { const i = path.at(-1); if (!quiet()) pulse(i, colors[who], 0, 900); return Promise.resolve(move0(who, path, speed)).then(() => { if (!quiet()) pulse(i, colors[who], 0, 650); }); };
+  api.move = (who, path, speed) => { const i = path.at(-1); if (!quiet()) pulse(i, colors[who], 0, 900); return Promise.resolve(move0(who, path, speed)).then(() => { if (!quiet() && tokens[who].userData.tile === i) pulse(i, colors[who], 0, 650); }); };
   // whose turn it is: that token stands on a yellow plate
   api.turn = (id) => { if (id === turn) return; turn = id; tokens.forEach((o, k) => piece(k).setTurn(k === id)); dirty(); };
 

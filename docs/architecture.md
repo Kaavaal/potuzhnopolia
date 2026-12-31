@@ -297,8 +297,8 @@ bubble, the hint and the tour look for room between them, and an open card moves
 the mock-up is 0.4 ms a call.
 
 **The scene wrapper** builds the look's inputs from `GameState` in one function: `tiles` from `BOARD`, `owner` and `houses` maps from
-`deeds`, players with their piece and position, and `me`, the seat the camera follows. Its commands, the whole list the mock-up's
-page uses:
+`deeds`, players with their piece and position, and `me`, the seat the camera follows, `null` for a
+viewer. Its commands, the whole list the mock-up's page uses:
 
 | Group | Calls |
 | --- | --- |

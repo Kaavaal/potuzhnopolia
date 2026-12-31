@@ -406,7 +406,7 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
       const r = boardRoute({ from, start, path, slot: (i, last) => (last ? slot(who, i) : slotOf(i)), busy: (i) => tokens.some((t, k) => k !== who && t.userData.tile === i) });
       if (lead) { walking = true; slide(5); } dirty();
       await Promise.all([q.move(r.points, { pace: paceOf(path.length) * speed, yaw: heading(to), onMark: (n) => { const i = r.tileAt(n); if (i !== undefined) { if (i !== start && o.userData.step !== i) onStep?.(who); o.userData.step = i; } } }), anim(260, (t) => o.scale.setScalar(s0 + (s1 - s0) * ease(t)))]);
-      if (who === me) { at = to; walking = false; if (lead) slide(5); } if (fast) return;
+      if (who === me) { walking = false; if (o.userData.tile === to) { at = to; if (lead) slide(5); } } if (fast) return;
       // those who share the space make room for each other
       const others = tokens.map((t) => [t.position.clone(), t.scale.x]);
       await anim(200, (t) => tokens.forEach((q, id) => { q.position.lerpVectors(others[id][0], slot(id, q.userData.tile), ease(t)); q.scale.setScalar(others[id][1] + (sizeOf(id) - others[id][1]) * ease(t)); }));
@@ -426,7 +426,7 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
       await Promise.all(Array.from({ length: n }, async (_, k) => { await new Promise((r) => setTimeout(r, k * 70)); if (fast) return; const c = new Mesh(coinGeo, coinMat); c.castShadow = true; scene.add(c); await anim(650, (t) => { c.position.lerpVectors(a, b, ease(t)); c.position.y = 0.6 + Math.sin(Math.PI * t) * (1.6 + (k % 3) * 0.25); c.rotation.set(t * 9 + k, 0, t * 5); }); scene.remove(c); dirty(); }));
     },
     // ---- the person's camera. A quick view forgets their own turn, distance and place; pressing it again too
-    setMode(m) { mode = m; if (tokens[me].visible) at = tokens[me].userData.tile; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
+    setMode(m) { mode = m; if (tokens[me]?.visible) at = tokens[me].userData.tile; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
     // the third button: from the land back to the table, else back to the usual distance of the same view
     usualView() { return api.setMode(mode === 'far' ? 'all' : mode); },
     zoomBy(f) { grip(...middle(), ...middle(), f); slide(9); },

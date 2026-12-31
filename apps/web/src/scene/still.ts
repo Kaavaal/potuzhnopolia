@@ -72,7 +72,13 @@ function element(className: string, parent: Element) {
   return made;
 }
 
-export function createStill(stage: HTMLElement, model: Model, colors: readonly string[], events: SceneEvents): Look {
+export function createStill(
+  stage: HTMLElement,
+  model: Model,
+  colors: readonly string[],
+  events: SceneEvents,
+  reduced: () => boolean,
+): Look {
   const root = element('still', stage);
   const board = element('still-board', root);
   const pieces = model.seats.map((_, seat) => {
@@ -89,6 +95,7 @@ export function createStill(stage: HTMLElement, model: Model, colors: readonly s
     return die;
   });
 
+  let fast = false;
   const draw = () => {
     model.seats.forEach(({ piece, position, bankrupt }, seat) => {
       const token = pieces[seat] as HTMLElement;
@@ -103,6 +110,7 @@ export function createStill(stage: HTMLElement, model: Model, colors: readonly s
       token.style.left = `calc(${x}% + ${(here.indexOf(seat) - (here.length - 1) / 2) * 16}px)`;
       token.style.top = `${y}%`;
     });
+    if (fast || reduced()) for (const slide of board.getAnimations({ subtree: true })) slide.finish();
     dice.forEach((die, k) => {
       const value = model.dice?.[k];
       die.hidden = value === undefined;
@@ -170,7 +178,10 @@ export function createStill(stage: HTMLElement, model: Model, colors: readonly s
     raiseFlag: done,
     intro: done,
     showDice: draw,
-    setFast: none,
+    setFast(on) {
+      fast = on;
+      if (on) draw();
+    },
     recast: draw,
     leaveBoard: draw,
     sync: draw,
