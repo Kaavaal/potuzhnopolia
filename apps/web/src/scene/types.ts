@@ -109,6 +109,6 @@ export interface Scene extends SceneCommands {
 /** What the wrapper remembers, so that the still board can take over from a lost context. */
 export interface Model {
   seats: SceneSeat[];
-  dice: Dice | null;
+  dice: Dice;
   pad: Pad;
 }

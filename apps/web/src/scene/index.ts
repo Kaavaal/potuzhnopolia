@@ -105,7 +105,7 @@ async function create3d(options: SceneOptions, model: Model, reduced: () => bool
 export async function loadScene(options: SceneOptions): Promise<Scene> {
   const model: Model = {
     seats: options.state.seats.map((s) => ({ ...s, bankrupt: false })), // the first sync() takes them off
-    dice: options.state.dice,
+    dice: options.state.dice ?? [2, 5], // before the first throw they lie as in the 3D scene
     pad: { left: 0, right: 0, top: 0, bottom: 0 },
   };
   const reduced = options.reduced ?? (() => matchMedia('(prefers-reduced-motion: reduce)').matches);
