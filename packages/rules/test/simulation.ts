@@ -10,6 +10,7 @@ import {
   botAction,
   type CardId,
   createGame,
+  type Deed,
   drawDeal,
   evolve,
   type GameEvent,
@@ -70,7 +71,9 @@ const DISTRICTS: [floorCost: number, spaces: number[]][] = [
   [1600, [31, 32, 34]],
   [2000, [37, 39]],
 ];
-const district = (space: number) => DISTRICTS.find(([, spaces]) => spaces.includes(space));
+// Looked up after every event of thousands of games: a map, and below Object.keys instead of the slower Object.entries.
+const DISTRICT_OF = new Map(DISTRICTS.flatMap((row) => row[1].map((space) => [space, row] as const)));
+const district = (space: number) => DISTRICT_OF.get(space);
 const floorCost = (space: number) => (district(space)?.[0] ?? Number.NaN) * 1000;
 const floorsAt = (state: GameState, space: number) => state.deeds[space]?.floors ?? 0;
 const floorsOf = (state: GameState, seat: number) =>
@@ -99,7 +102,7 @@ const CARD_SPACES = [2, 7, 17, 22, 33, 36];
 // A write to a state the engine was given throws.
 export function frozen<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.values(value).forEach(frozen);
+    for (const key of Object.keys(value)) frozen(value[key as keyof T]);
     Object.freeze(value);
   }
   return value;
@@ -270,8 +273,9 @@ function check(before: GameState, event: GameEvent, after: GameState) {
   checkDeeds(before, event, after);
   checkTrade(before, event, after);
   // Invariant 3.
-  for (const [key, deed] of Object.entries(after.deeds)) {
+  for (const key of Object.keys(after.deeds)) {
     const space = Number(key);
+    const deed = after.deeds[space] as Deed;
     must(!Number.isNaN(price(space)), 'a deed is a property', space);
     must(!after.seats[deed.owner]?.bankrupt, 'a bankrupt seat has no deeds', space);
     must(Number.isInteger(deed.floors) && deed.floors >= 0 && deed.floors <= 5, 'from 0 to 5 floors', { space, deed });
