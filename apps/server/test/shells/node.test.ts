@@ -7,16 +7,8 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { PERSON } from '../helpers/room.js';
-import { alarmSuite, type Running, SEED, server, shellSuite, started } from './list.js';
-
-const start = async (data: string, home = server, entry = 'src/shell/node.ts'): Promise<Running> => {
-  const { line, pid, kill } = await started(
-    ['--import', join(home, 'ts-hooks.js'), join(home, entry)],
-    { PORT: '0', DATA_DIR: data, CHANCE_SEED: SEED },
-    /listening on (http:\S+)/,
-  );
-  return { url: line[1] as string, pid, kill };
-};
+import { alarmSuite, type Running, server, shellSuite } from './list.js';
+import { startSpare as start } from './servers.js';
 
 shellSuite('the Node spare', (data) => start(data));
 alarmSuite('the Node spare', (data) => start(data, server, 'test/shells/shortNode.ts'));

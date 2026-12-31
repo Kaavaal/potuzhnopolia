@@ -1,6 +1,6 @@
 // The Node spare with short times.
 import { listen } from '../../src/shell/node.js';
-import { loseReports, SHORT } from './short.js';
+import { loseReports, shortWith } from './short.js';
 
 loseReports();
-listen(SHORT);
+listen(shortWith(process.env.REPORT));
