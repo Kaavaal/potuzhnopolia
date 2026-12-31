@@ -11,7 +11,11 @@ const PEOPLE_WALK = 1.15;
 export class Pace {
   hurried = false;
   botsTurn = false;
+  // One person plays, so a window that is only read can make the bots wait for it.
+  alone = true;
   #sleepers = new Set<() => void>();
+  #holds = new Set<{ all: boolean }>();
+  #waiting: (() => void)[] = [];
 
   // Every pause of the page goes through here.
   sleep(ms: number): Promise<void> {
@@ -39,6 +43,25 @@ export class Pace {
   hurry() {
     this.hurried = true;
     for (const wake of [...this.#sleepers]) wake();
+  }
+
+  // The gate of a window: playback stands still before its next event until the returned function is called, however
+  // long the person takes. With `all` false only the bots wait.
+  hold(all = true): () => void {
+    const hold = { all };
+    this.#holds.add(hold);
+    return () => {
+      this.#holds.delete(hold);
+      for (const go of this.#waiting.splice(0)) go();
+    };
+  }
+
+  get held() {
+    return [...this.#holds].some((hold) => hold.all || (this.botsTurn && this.alone));
+  }
+
+  async passed() {
+    while (this.held) await new Promise<void>((go) => this.#waiting.push(go));
   }
 }
 
@@ -87,6 +110,12 @@ export function createPlayback(
           return;
         }
         pace.botsTurn = after.seats[after.turn]?.kind === 'bot';
+        pace.alone = shown.seats.filter((seat) => seat.kind === 'human').length === 1;
+        // Waited for here and not inside a subscriber, whose promise is given up after 10 s.
+        if (pace.held) {
+          await pace.passed();
+          if (epoch !== store.epoch) return;
+        }
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
         await tell(subscribers, event, shown, after);
