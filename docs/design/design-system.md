@@ -75,7 +75,8 @@ transition is off, and the scene finishes its moves at once.
 **Space and size.** Screen margin 8. Every control is at least 44px high; the main button 58 to 62. Focus: 3px
 outline in the border colour, offset 2px, with a white ring.
 
-**Breakpoints.** Phone up to 760px. Rows above and below the board from 761, a rail of 232px beside it in a landscape window from 961.
+**Breakpoints.** Phone up to 760px. Rows above and below the board from 761, a rail of 268px beside it in a landscape window from 961,
+of 250px on a phone on its side (from 600 wide, up to 500 high).
 From 1600x900 in landscape everything on the page grows evenly, up to 1.35.
 
 **The board.** Its sizes, camera and lanes live in `table-scene.js` and `pieces/route.js` and are not repeated here.
@@ -120,5 +121,5 @@ Not in the look, to be made of the same parts in their slice:
 | Card window, choice in the pound | 4 | Place card without rents; Main button and Quiet button |
 | Gift window | 5 | Plate, tiles of Places |
 | Gathering table | 6 | Plate, rows of Standings, the fields of the Start screen |
-| Time left, bar of a lost connection, bar «за вас грав бот» | 6 | Main button; Plate, Quiet button |
-| Viewer's bar, loading and error plates | 1 plain, 10 all | Plate, Quiet button |
+| Time left, bar «за вас грав бот» | 6 | Main button; Plate, Quiet button |
+| Viewer's bar, bar of a lost connection, loading and error plates | 1 plain, 10 all | Plate, Quiet button |

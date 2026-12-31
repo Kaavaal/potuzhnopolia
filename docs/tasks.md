@@ -104,7 +104,7 @@ Everybody sees every move at once. Who drops out comes back into the same game; 
 | --- | --- | --- | --- |
 | 6.1 Gathering | `friends: true`, `POST .../seats`, `gathering`, `start`; the gathering window for the host and for a guest | AC-51 | two windows, one invites the other |
 | 6.2 Deadline and stand-in | the alarm in both shells, `table`, `away`, `back`; the engine's `runBots` with `away` is there since 1.2 | AC-52, AC-53 | close one window and play on |
-| 6.3 Playing together | the turn of a friend, the countdown, «грає бот», the bar of a lost connection, the older batch finished at once, bankrupt people who watch, «Чекати на мене» off | AC-54, AC-18 with two people | a whole short game with a friend |
+| 6.3 Playing together | the turn of a friend, the countdown, «грає бот», the older batch finished at once, bankrupt people who watch, «Чекати на мене» off | AC-54, AC-18 with two people | a whole short game with a friend |
 
 Everything is shown on one machine with two browsers. From two networks it needs the address of task 1.7.
 

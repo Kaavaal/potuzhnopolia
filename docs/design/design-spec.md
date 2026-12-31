@@ -4,6 +4,7 @@ The look is the playable mock-up, the trade windows are in its `trade/` (state o
 board with 40 spaces round a small living town, standing in a model of Ukraine, seen from three quarters. Tokens and
 components are in [design-system.md](design-system.md), behaviour in [../PRD.md](../PRD.md), numbers in [../rules.md](../rules.md).
 Reference pictures are `join/shots/`; slice 1 copies them to `docs/design/screens/`.
+In its `table/` each picture has the mock-up at the left and the page at the right.
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
 text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
@@ -39,12 +40,13 @@ Whole hryvnias in two forms, made by one function:
 | landscape from 961 | a rail on the left: title, round and the sound button, menu, standings; the camera buttons under them; the main button at the bottom in the middle; the board takes the rest |
 | 761 and up, portrait | title and round, standings in one row above the board; main button and menu below, camera buttons beside |
 | up to 760 | the same rows; standings are one line that opens by a press; main button and menu at the bottom under the thumb; the camera moves by two fingers, one button brings it back |
+| a phone on its side: from 600 wide, up to 500 high | the rail on the left with the main button at its bottom; the place card and the recap at the right edge |
 
 Windows larger than 1600x900 in landscape: everything on the page grows evenly, up to 1.35 times.
 
-**The main button** stands at the bottom in the middle, on a phone over the whole width. It names the one next thing: «Кинути
+**The main button** stands at the bottom in the middle, on a phone over the width the menu leaves. It names the one next thing: «Кинути
 кубики», «Сплатити 600 тис ₴ і кинути», «Завершити хід», «Далі» (playback waits), «Зіграти ще раз». In the bots' turns it is dark,
-«До мого ходу»; in a friend's turn grey, «Ходить {Name}». The dice can also be thrown by a press on them or by Space. For 0.45 s
+«До мого ходу»; in a friend's turn grey, «Ходить {Name}». The dice can also be thrown by a press on them, by Space or by Enter. For 0.45 s
 after the button has changed a press does nothing, so a double click buys nothing.
 **While a window asks the person its two buttons are in that window and the main button is not there.** One yellow button on the
 screen at a time.
