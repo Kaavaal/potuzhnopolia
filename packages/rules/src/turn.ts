@@ -2,12 +2,15 @@
 import { ROUND_LIMIT } from './board.js';
 import type { Run } from './evolve.js';
 import { finish } from './payment.js';
+import { buildable } from './queries.js';
 
 // After-landing of the seat in turn, whoever acted last. Nothing while the auction waits for a bid.
-// The `build` phase joins here in slice 3.
 export function afterLanding(run: Run) {
-  if (run.state.status !== 'active' || run.state.auction) return;
-  endTurn(run);
+  const { status, auction, turn } = run.state;
+  if (status !== 'active' || auction) return;
+  // A bankrupt seat has no deeds, so it has nothing to build and its turn ends.
+  if (buildable(run.state, turn).length > 0) run.emit({ type: 'buildStarted', seat: turn });
+  else endTurn(run);
 }
 
 export function endTurn(run: Run) {
