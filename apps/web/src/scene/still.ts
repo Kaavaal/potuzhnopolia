@@ -63,7 +63,7 @@ function spaceAt(x: number, y: number) {
   return across ? 11 + up : 39 - up;
 }
 
-function sign(piece: Piece) {
+export function sign(piece: Piece) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'currentColor');

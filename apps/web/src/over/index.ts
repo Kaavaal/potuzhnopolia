@@ -15,8 +15,6 @@ import { createValues, type End } from './values.js';
 export interface OverOptions {
   // The stage of the scene. It fills the window, so its pixels are the window's.
   stage: HTMLElement;
-  // Where the notes and the coins go: above the page's own plates.
-  page?: HTMLElement;
   pace: Pick<Pace, 'hurried'>;
   // Asked each time: the scene loads after this layer is made.
   scene(): Scene | undefined;
@@ -32,10 +30,12 @@ export interface OverOptions {
 const IDLE = 9000;
 const LOOK = 500;
 
-export function mountOver({ stage, page = document.body, pace, scene, row, card, plates }: OverOptions) {
+export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions) {
   const labels = createLabels(stage);
   let state: GameState | null = null;
   let you: SeatId | null = null;
+  let stamped: GameState | null = null;
+  let sold: { space: number; amount: number } | null = null;
 
   const around = (): Around | null => {
     const table = scene();
@@ -59,8 +59,8 @@ export function mountOver({ stage, page = document.body, pace, scene, row, card,
     };
   };
 
-  const notes = createNotes(page, around);
-  const values = createValues(page, (seat) => row?.(seat) ?? null);
+  const notes = createNotes(document.body, around);
+  const values = createValues(document.body, (seat) => row?.(seat) ?? null);
 
   let touched = performance.now();
   const touch = () => {
@@ -76,25 +76,33 @@ export function mountOver({ stage, page = document.body, pace, scene, row, card,
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && notes.nudge()) void scene()?.hop();
   }, LOOK);
 
-  // The middle of the words of a space, kept inside what the page leaves to the board.
-  function spaceAt(space: number): End {
+  // The middle of the words of a space, kept inside what the page leaves to the board. Null until the scene is there.
+  function spaceAt(space: number): End | null {
     const at = labels.point(space);
+    if (!at) return null;
     const { left, right, top, bottom } = notes.pad();
     return {
-      x: Math.max(left + 20, Math.min(innerWidth - right - 20, at?.x ?? 0)),
-      y: Math.max(top + 20, Math.min(innerHeight - bottom - 20, at?.y ?? 0)),
+      x: Math.max(left + 20, Math.min(innerWidth - right - 20, at.x)),
+      y: Math.max(top + 20, Math.min(innerHeight - bottom - 20, at.y)),
     };
   }
 
-  function pay(from: End, to: End, amount: number) {
+  function pay(from: End | null, to: End | null, amount: number) {
     if (pace.hurried || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // In a rail the board begins beside the standings, not under them.
     values.pay(from, to, amount, notes.pad().top < 40);
   }
 
-  function stamp(seat: SeatId) {
+  function paySold(seat: SeatId) {
+    if (sold) pay(spaceAt(sold.space), seat, sold.amount);
+    sold = null;
+  }
+
+  function stamp(seat: SeatId, shown: GameState) {
     const open = card?.();
-    if (open && !pace.hurried && !document.hidden) values.stamp(open, seat);
+    if (!open || pace.hurried || document.hidden) return;
+    values.stamp(open, seat);
+    stamped = shown;
   }
 
   const over = {
@@ -103,31 +111,38 @@ export function mountOver({ stage, page = document.body, pace, scene, row, card,
       const standsOn = (seat: SeatId) => spaceAt(shown.seats[seat]?.position ?? 0);
       switch (event.type) {
         case 'deedBought':
-          if (event.seat === you) stamp(event.seat);
+          if (event.seat === you) stamp(event.seat, shown);
           return pay(event.seat, spaceAt(event.space), event.price);
         case 'auctionWon':
-          stamp(event.seat);
+          stamp(event.seat, shown);
           return pay(event.seat, spaceAt(event.space), event.amount);
         case 'salaryPaid':
           return pay(spaceAt(0), event.seat, event.amount);
         case 'rentPaid':
+          paySold(event.seat);
           return pay(event.seat, event.to, event.amount);
         case 'taxPaid':
+          paySold(event.seat);
           return pay(event.seat, spaceAt(event.space), event.amount);
         case 'finePaid':
           return pay(event.seat, spaceAt(JAIL_SPACE), event.amount);
         case 'cardPaid':
+          paySold(event.seat);
           return pay(event.seat, standsOn(event.seat), event.amount);
         case 'cardCollected':
           return pay(standsOn(event.seat), event.seat, event.amount);
         case 'deedSold':
         case 'floorSold':
-          return pay(spaceAt(event.space), event.seat, event.amount);
+          sold ??= { space: event.space, amount: 0 };
+          sold.amount += event.amount;
       }
     },
     // Playback is in a hurry: nothing stays in the air.
     hurry: () => values.clear(),
-    snapshot: () => values.clear(),
+    snapshot() {
+      sold = null;
+      values.clear();
+    },
     // The `onView` of the scene, every frame the camera moves.
     places(places: LabelPlace[]) {
       labels.place(places);
@@ -137,7 +152,7 @@ export function mountOver({ stage, page = document.body, pace, scene, row, card,
     show(next: GameState, yourSeat: SeatId | null) {
       state = next;
       you = yourSeat;
-      values.lift();
+      if (next !== stamped) values.lift();
       labels.draw(next);
       notes.place();
     },
