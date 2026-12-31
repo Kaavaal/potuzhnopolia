@@ -1,16 +1,17 @@
+// @ts-check
 // What the bots say. Plain data: TALK[bot][event] and REPLIES[bot][event], when to say it is in when.js.
-// {place} is the name of a space, {sum} is short money ("1,26 млн ₴"), {player} is another bot in the vocative (BOTS[x].voc).
+// {place} is the name of a space, {sum} is short money ("1,26 млн ₴"), {player} is another bot in the vocative.
 // A line with every place filled in is at most 45 characters.
 // A voice keeps its character and its gender; its name is drawn for every game from NAMES, so the lines always agree with it.
-export const BOTS = {
-  // Cautious. Money lives in labelled envelopes, she sighs before every purchase. Says «ви».
-  cautious: { seat: 1, profile: 'cautious' },
-  // Steady. Short dry sentences about tea and repairs, never an exclamation mark. Says «ви».
-  steady: { seat: 2, profile: 'steady' },
-  // Bold. A great man with an empty wallet, every sentence is an announcement. Says «ти».
-  bold: { seat: 3, profile: 'bold' },
-};
+// cautious: money lives in labelled envelopes, she sighs before every purchase. Says «ви».
+// steady: short dry sentences about tea and repairs, never an exclamation mark. Says «ви».
+// bold: a great man with an empty wallet, every sentence is an announcement. Says «ти».
+/** @typedef {import('@game/rules').BotProfile} BotProfile */
+/** @typedef {import('@game/rules').Piece} Piece */
+/** @typedef {'buy' | 'refuse' | 'start' | 'build' | 'payYou' | 'rentYou' | 'cardPlus' | 'cardMinus' | 'park' | 'low' |
+ *   'youThink' | 'youBold' | 'tow' | 'group' | 'bankrupt' | 'win'} TalkEvent */
 // who, у кого, кому, and the vocative
+/** @type {Readonly<Record<BotProfile, readonly (readonly [string, string, string, string])[]>>} */
 export const NAMES = {
   cautious: [
     ['Копійка', 'Копійки', 'Копійці', 'Копійко'],
@@ -30,6 +31,7 @@ export const NAMES = {
   ],
 };
 // Jokes about the piece a bot got this time, without gender; `call` is said to the person about theirs while they think.
+/** @type {Readonly<Record<Piece, { call: string } & Partial<Record<TalkEvent, readonly string[]>>>>} */
 export const PIECE_TALK = {
   varenyk: {
     call: 'Варенику, час спливати!',
@@ -58,6 +60,7 @@ export const PIECE_TALK = {
     win: ['Цариця полів виграла! Тобто я!'],
   },
 };
+/** @type {Readonly<Record<BotProfile, Readonly<Record<TalkEvent, readonly string[]>>>>} */
 export const TALK = {
   cautious: {
     buy: [
@@ -253,6 +256,7 @@ export const TALK = {
   },
 };
 // Said by a bot right after another bot's line about the same event.
+/** @type {Readonly<Record<BotProfile, Partial<Record<TalkEvent, readonly string[]>>>>} */
 export const REPLIES = {
   cautious: {
     buy: ['{player}, і навіть без знижки?', '{player}, а на зиму лишилося?'],

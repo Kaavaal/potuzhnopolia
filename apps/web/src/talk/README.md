@@ -2,8 +2,8 @@
 
 | File | What |
 | --- | --- |
-| `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, voices `BOTS`, ten names with their cases `NAMES`, jokes about the piece a bot got `PIECE_TALK` |
-| `when.js` | the rule below as `createTalk()`, no DOM and no timers; all numbers are in `WHEN` |
+| `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, ten names with their cases `NAMES`, jokes about the piece a bot got `PIECE_TALK` |
+| `when.js` | the rule below as `createTalk()`, no DOM, no timers, no clock and no randomness of its own; all numbers are in `WHEN` |
 | `places.js` | one line for each space, the 8 cards, 4 tax lines, keyed by the ids of `@game/rules` |
 | `town.js` | what the town says when clicked, keyed by the things in the middle of the board |
 
@@ -25,7 +25,10 @@
 
 ## Events and who speaks
 
-`bot` in `hear({ bot, event, place, sum, others })`. `sum` is a whole number of hryvnias; `money(n, full)` comes from the game.
+`createTalk({ money, now, random, names, pieces, own })` once a game, then `hear({ bot, event, place, sum, others })`.
+`bot` and `others` are bot profiles, `names` their name and vocative in this game, `pieces` the pieces they got and `own`
+the piece of the person at this screen. `place` comes with `buy`; `sum`, a whole number of hryvnias, with `payYou`,
+`rentYou`, `start`, `cardPlus` and `cardMinus`.
 
 | Event | When | Speaks |
 | --- | --- | --- |

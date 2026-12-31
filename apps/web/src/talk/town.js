@@ -1,5 +1,5 @@
 // What the town says when somebody clicks it, and a few lines for events of the game. Plain data, at most 45 characters a line.
-// The keys are the ids of the things in src/table-town.js.
+// The keys are the things of the town in the middle of the board, the look's table-town.js.
 export const TOWN = {
   tram: ['Дзень! Двері зачиняються, мрії ні.', 'Наступна зупинка: та сама.', 'Передайте за проїзд. І здачу назад.'],
   bus: ['На наступній зупиніть! Ні, на цій!', 'Проходьте в салон, там іще багато місця.', 'Здача буде. Колись.'],
