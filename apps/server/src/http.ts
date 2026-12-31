@@ -21,6 +21,12 @@ export interface RoomApi {
 // The room of this name; `make` when it may not exist yet and will be written to.
 export type Rooms = (name: string, make?: boolean) => RoomApi;
 
+// What a shell gives the routes.
+export interface Ways {
+  rooms: Rooms;
+  metrics(): string | Promise<string>; // the text of the shared counter
+}
+
 // Lower case only: the same id in capitals is another room, and on some disks the same file.
 const GAME = /^\/api\/games\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(seats|socket)$/;
 const HEALTH_ROOM = 'health';
@@ -76,7 +82,7 @@ function newGame(body: unknown): NewGame | null {
   return who && mode && typeof body.friends === 'boolean' ? { ...who, mode, friends: body.friends } : null;
 }
 
-async function route(request: Request, rooms: Rooms): Promise<Response> {
+async function route(request: Request, { rooms, metrics }: Ways): Promise<Response> {
   const { pathname } = new URL(request.url);
   const call = `${request.method} ${pathname}`;
 
@@ -119,16 +125,15 @@ async function route(request: Request, rooms: Rooms): Promise<Response> {
     }
     return json(200, { ok: true });
   }
-  // The counter is slice 11: until then there is nothing to report.
   if (call === 'GET /metrics') {
-    return new Response('', { headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' } });
+    return new Response(await metrics(), { headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' } });
   }
   return notFound();
 }
 
-export async function handle(request: Request, rooms: Rooms): Promise<Response> {
+export async function handle(request: Request, ways: Ways): Promise<Response> {
   try {
-    return await route(request, rooms);
+    return await route(request, ways);
   } catch (error) {
     console.error(error);
     return failure(500, 'internal', 'something went wrong');

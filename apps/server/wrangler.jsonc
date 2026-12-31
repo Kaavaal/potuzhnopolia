@@ -10,6 +10,11 @@
     // Everything else is a file of the page, or index.html for an address of the game.
     "run_worker_first": ["/api/*", "/health", "/metrics"]
   },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }]
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }, { "name": "COUNTER", "class_name": "CounterObject" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RoomObject"] },
+    { "tag": "v2", "new_sqlite_classes": ["CounterObject"] }
+  ]
 }

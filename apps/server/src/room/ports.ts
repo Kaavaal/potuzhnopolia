@@ -1,5 +1,5 @@
 // What a shell gives a room (docs/architecture.md section 5). All of it is synchronous: an action is one call.
-import type { SeatId } from '@game/rules';
+import type { Mode, SeatId } from '@game/rules';
 
 export type Value = string | number | null;
 
@@ -16,6 +16,15 @@ export interface Clock {
 
 export interface Alarm {
   set(at: number | null): void; // null: no alarm
+}
+
+// What the shared counter is told of a game (docs/data-model.md, "The counter").
+export interface Report {
+  gameId: string;
+  mode: Mode;
+  people: number;
+  startedAt: string; // ISO 8601 UTC
+  finishedAt: string | null;
 }
 
 // What is kept with a socket while the room sleeps.

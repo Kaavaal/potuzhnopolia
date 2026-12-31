@@ -13,6 +13,7 @@ import type { Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
 import type { Alarm, Attachment, Socket } from '../room/ports.js';
 import { Room } from '../room/room.js';
+import { Counter } from '../stats/counter.js';
 import { nodeSql } from './sqlite.js';
 
 const root = fileURLToPath(new URL('../../../..', import.meta.url));
@@ -100,6 +101,15 @@ const rooms: Rooms = (name, make) => ({
   exists: () => visit(name, make, (room) => room.exists()),
 });
 
+function counter<T>(use: (counter: Counter) => T): T {
+  const db = new DatabaseSync(join(dataDir, 'counter.db'));
+  try {
+    return use(new Counter(nodeSql(db)));
+  } finally {
+    db.close();
+  }
+}
+
 function accept(ws: WebSocket, name: string, table: Table) {
   const { room, sockets } = table;
   let attached: Attachment | null = null;
@@ -159,7 +169,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   const bare = request.method === 'GET' || request.method === 'HEAD';
   const reply = await handle(
     new Request(url, { method: request.method ?? 'GET', body: bare ? null : Buffer.concat(chunks) }),
-    rooms,
+    { rooms, metrics: () => counter((all) => all.metrics(Date.now())) },
   );
   response.writeHead(reply.status, Object.fromEntries(reply.headers));
   response.end(Buffer.from(await reply.arrayBuffer()));

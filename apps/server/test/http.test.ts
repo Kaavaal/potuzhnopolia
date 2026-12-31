@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { RULES_VERSION } from '@game/rules';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { handle, type Rooms, socketGame } from '../src/http.js';
+import { handle, socketGame, type Ways } from '../src/http.js';
+import { nodeSql } from '../src/shell/sqlite.js';
+import { Counter } from '../src/stats/counter.js';
 import { view } from './helpers/client.js';
 import { makeTestRoom, PERSON } from './helpers/room.js';
 
@@ -13,10 +16,11 @@ function server() {
     made.set(name, found);
     return found;
   };
-  const rooms: Rooms = (name) => room(name).room;
+  const counter = new Counter(nodeSql(new DatabaseSync(':memory:')));
+  const ways: Ways = { rooms: (name) => room(name).room, metrics: () => counter.metrics(Date.now()) };
   const call = async (method: string, path: string, body?: unknown) => {
     const text = typeof body === 'string' ? body : body === undefined ? null : JSON.stringify(body);
-    const response = await handle(new Request(`http://game${path}`, { method, body: text }), rooms);
+    const response = await handle(new Request(`http://game${path}`, { method, body: text }), ways);
     return { status: response.status, body: (await response.text()) || null };
   };
   const post = async (path: string, body: unknown) => {
@@ -174,11 +178,11 @@ describe('the other routes', () => {
 
   it('answers 503 when the database cannot be read and 500 without details (AC-37)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const rooms: Rooms = () => {
+    const broken = () => {
       throw new Error('/secret/path: file is not a database');
     };
     const ask = async (path: string, init?: RequestInit) => {
-      const response = await handle(new Request(`http://game${path}`, init), rooms);
+      const response = await handle(new Request(`http://game${path}`, init), { rooms: broken, metrics: broken });
       return [response.status, await response.json()];
     };
     expect(await ask('/health')).toEqual([503, { error: { code: 'unavailable', message: expect.any(String) } }]);
@@ -186,5 +190,6 @@ describe('the other routes', () => {
       500,
       { error: { code: 'internal', message: 'something went wrong' } },
     ]);
+    expect((await ask('/metrics'))[0]).toBe(500);
   });
 });
