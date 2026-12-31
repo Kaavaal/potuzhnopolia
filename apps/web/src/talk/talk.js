@@ -4,7 +4,7 @@
 // A voice keeps its character and its gender; its name is drawn for every game from NAMES, so the lines always agree with it.
 export const BOTS = {
   // Cautious. Money lives in labelled envelopes, she sighs before every purchase. Says «ви».
-  careful: { seat: 1, profile: 'cautious' },
+  cautious: { seat: 1, profile: 'cautious' },
   // Steady. Short dry sentences about tea and repairs, never an exclamation mark. Says «ви».
   steady: { seat: 2, profile: 'steady' },
   // Bold. A great man with an empty wallet, every sentence is an announcement. Says «ти».
@@ -12,7 +12,7 @@ export const BOTS = {
 };
 // who, у кого, кому, and the vocative
 export const NAMES = {
-  careful: [
+  cautious: [
     ['Копійка', 'Копійки', 'Копійці', 'Копійко'],
     ['Гречка', 'Гречки', 'Гречці', 'Гречко'],
     ['Галушка', 'Галушки', 'Галушці', 'Галушко'],
@@ -59,7 +59,7 @@ export const PIECE_TALK = {
   },
 };
 export const TALK = {
-  careful: {
+  cautious: {
     buy: [
       'Беру. Гроші з конверта «на диван».',
       'Чек зберегла. Про всяк випадок.',
@@ -254,7 +254,7 @@ export const TALK = {
 };
 // Said by a bot right after another bot's line about the same event.
 export const REPLIES = {
-  careful: {
+  cautious: {
     buy: ['{player}, і навіть без знижки?', '{player}, а на зиму лишилося?'],
     refuse: ['{player}, пишаюся тобою.', 'Правильно, {player}. Я теж не взяла б.'],
     build: ['{player}, а комора там є?', '{player}, дорого ж! Але гарно.'],
