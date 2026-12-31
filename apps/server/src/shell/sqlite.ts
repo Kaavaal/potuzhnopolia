@@ -1,4 +1,4 @@
-// The Sql of a room over node:sqlite.
+// `Sql` over node:sqlite, for a room and for the counter.
 import type { DatabaseSync } from 'node:sqlite';
 import type { Sql, Value } from '../room/ports.js';
 

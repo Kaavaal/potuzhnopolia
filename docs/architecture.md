@@ -88,15 +88,15 @@ apps/server/                    @game/server
   src/limit.ts                  how many games and seats an address may ask for, on the spare
   src/shell/cloudflare.ts       the Worker and the Durable Object classes around Room and Counter; the region wish,
                                 passed at get()
-  src/shell/node.ts             http, ws, node:sqlite and timers around Room
-  src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
+  src/shell/node.ts             http, ws, node:sqlite and timers around Room and Counter
+  src/shell/sqlite.ts           `Sql` over node:sqlite, for the spare and the tests
   ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
   src/stats/counter.ts          the shared counter of all games and the text of /metrics
   test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
   test/fixtures/                a room stored by an older version: it must still open
-  test/room/, test/stats/, test/http.test.ts, test/start.test.ts
-  test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml. The deadline is
-                                tried on shortWorker.ts and shortNode.ts, the same shells with the times of short.ts
+  test/room/, test/stats/, test/http.test.ts, test/limit.test.ts, test/start.test.ts
+  test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml. The deadline and
+                                a lost report are tried on shortWorker.ts and shortNode.ts, the same shells with the times of short.ts
 
 apps/web/                       @game/web
   index.html
