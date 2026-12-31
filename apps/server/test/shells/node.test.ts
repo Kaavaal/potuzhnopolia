@@ -53,7 +53,7 @@ it('answers 503 when the database cannot be read (AC-37)', async () => {
   }
 }, 30_000);
 
-it('outlives a bad range, a rebuilt page and a file it cannot read', async () => {
+it('outlives a bad range, a rebuilt page, a file it cannot read and an address full of dots', async () => {
   // A copy of the server: the page beside the real one belongs to whoever built it.
   const root = mkdtempSync(join(tmpdir(), 'page-'));
   const home = join(root, 'apps/server');
@@ -74,6 +74,8 @@ it('outlives a bad range, a rebuilt page and a file it cannot read', async () =>
     expect([whole.status, await whole.text()]).toEqual([200, 'the first page']);
     await get('/locked.js').catch(() => {});
     expect((await get('/health')).status).toBe(200);
+    const dots = await fetch(`${running.url}/${'aaa.'.repeat(30)}a!`, { signal: AbortSignal.timeout(5_000) });
+    expect([dots.status, await dots.text()]).toEqual([200, 'the first page']);
 
     rmSync(join(page, 'old.js'));
     writeFileSync(join(page, 'index.html'), 'the page after a rebuild');
