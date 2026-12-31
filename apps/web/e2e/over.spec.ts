@@ -198,21 +198,28 @@ test('a name with a tag and an emoji is text everywhere', async ({ page }) => {
   await expect(page.locator('#x')).toHaveCount(0);
 });
 
-test('the stamp falls on the open card and the sign of the turn gives way to it', async ({ page }) => {
-  await open(page);
-  await expect(page.locator('.over-hint')).toBeVisible();
-  await page.evaluate(() => {
-    dev.card.hidden = false;
-    dev.over.hear({ type: 'deedBought', seat: 0, space: 11, price: 1_500_000 }, dev.state);
+for (const event of [
+  { type: 'deedBought', seat: 0, space: 11, price: 1_500_000 },
+  { type: 'auctionWon', seat: 2, space: 11, amount: 900_000 },
+] as const) {
+  test(`${event.type}: the stamp falls on the open card and stays until the state after it`, async ({ page }) => {
+    await open(page);
+    await expect(page.locator('.over-hint')).toBeVisible();
+    await page.evaluate((event) => {
+      dev.card.hidden = false;
+      dev.over.hear(event, dev.state);
+      // The page draws the state before the event only now.
+      dev.over.show(dev.state, 0);
+    }, event);
+    await expect(page.locator('.over-stamp')).toHaveText('Продано!');
+    await expect(page.locator('.over-hint')).toBeHidden();
+    // Reduced motion, as these tests run: nothing of the layer moves.
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    // The state after the event: the card is about to close.
+    await page.evaluate(() => dev.over.show({ ...dev.state }, 0));
+    await expect(page.locator('.over-stamp')).toHaveCount(0);
   });
-  await expect(page.locator('.over-stamp')).toHaveText('Продано!');
-  await expect(page.locator('.over-hint')).toBeHidden();
-  // Reduced motion, as these tests run: nothing of the layer moves.
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-  // The state after the event: the card is about to close.
-  await page.evaluate(() => dev.over.show(dev.state, 0));
-  await expect(page.locator('.over-stamp')).toHaveCount(0);
-});
+}
 
 test('after a long wait without a press the sign of the turn comes again', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -233,6 +240,70 @@ test('money flies between the rows, and a hurry takes it away', async ({ page })
   await expect(page.locator('.over-delta')).toHaveText(['−250 тис ₴', '+250 тис ₴']);
   await page.evaluate(() => dev.over.hurry());
   await expect(page.locator('.over-values > *')).toHaveCount(0);
+});
+
+test('the forced sales of one payment are one sum, and no sum of a row covers another', async ({ page }) => {
+  await open(page, '?rows');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const { coins, sums, covered } = await page.evaluate(() => {
+    dev.over.hear({ type: 'salaryPaid', seat: 2, amount: 2_000_000 }, dev.state);
+    dev.over.hear({ type: 'floorSold', seat: 2, space: 29, amount: 100_000 }, dev.state);
+    dev.over.hear({ type: 'floorSold', seat: 2, space: 28, amount: 100_000 }, dev.state);
+    dev.over.hear({ type: 'deedSold', seat: 2, space: 5, amount: 300_000 }, dev.state);
+    dev.over.hear({ type: 'rentPaid', seat: 2, to: 0, space: 11, amount: 250_000 }, dev.state);
+    const flying = document.querySelector('.over-values')?.getAnimations({ subtree: true }) ?? [];
+    for (const animation of flying) animation.pause();
+    const chips = [...document.querySelectorAll<HTMLElement>('.over-delta')];
+    const covered: string[] = [];
+    for (let at = 0; at < 8000; at += 20) {
+      for (const animation of flying) animation.currentTime = at;
+      const seen = chips.filter((chip) => Number(getComputedStyle(chip).opacity) > 0);
+      seen.forEach((a, i) => {
+        const p = a.getBoundingClientRect();
+        for (const b of seen.slice(i + 1)) {
+          const q = b.getBoundingClientRect();
+          if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) {
+            covered.push(`${at}: ${a.textContent} / ${b.textContent}`);
+          }
+        }
+      });
+    }
+    return {
+      coins: document.querySelectorAll('.over-coin').length,
+      sums: chips.map((chip) => chip.textContent.replace(/\u00a0/g, ' ')),
+      covered,
+    };
+  });
+  expect(sums).toEqual(['+2 млн ₴', '+500 тис ₴', '−250 тис ₴', '+250 тис ₴']);
+  expect(coins).toBe(7 + 3 + 3);
+  expect(covered).toEqual([]);
+});
+
+test('a snapshot drops the sales that wait for their payment', async ({ page }) => {
+  await open(page, '?rows');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    dev.over.hear({ type: 'deedSold', seat: 2, space: 5, amount: 300_000 }, dev.state);
+    dev.over.snapshot();
+    dev.over.hear({ type: 'taxPaid', seat: 2, space: 4, amount: 200_000 }, dev.state);
+  });
+  await expect(page.locator('.over-delta')).toHaveText(['−200 тис ₴']);
+});
+
+test('until the scene has said where the spaces are, only the sum at the row is shown', async ({ page }) => {
+  await open(page, '?rows');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const pay = (placed: boolean) =>
+    page.evaluate((placed) => {
+      dev.remount(placed);
+      dev.over.snapshot();
+      dev.over.hear({ type: 'taxPaid', seat: 2, space: 4, amount: 200_000 }, dev.state);
+      const texts = (what: string) =>
+        [...document.querySelectorAll(what)].map((node) => node.textContent.replace(/\u00a0/g, ' '));
+      return { coins: texts('.over-coin').length, sums: texts('.over-delta') };
+    }, placed);
+  expect(await pay(false)).toEqual({ coins: 0, sums: ['−200 тис ₴'] });
+  expect(await pay(true)).toEqual({ coins: 3, sums: ['−200 тис ₴'] });
 });
 
 test('a recorded game is played with its toasts, and the page stays quiet', async ({ page }) => {

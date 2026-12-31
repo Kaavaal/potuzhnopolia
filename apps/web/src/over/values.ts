@@ -10,6 +10,8 @@ export type End = SeatId | { x: number; y: number };
 // shortcut: one speed on every turn, Pace gives no factor for movements; use it when the speed settings come.
 const FLY = 520;
 const GAP = 55;
+const LAND = FLY - 80;
+const CHIP = 1250;
 const PHONE = '(max-width:599.98px),(max-width:760px) and (min-height:500.02px)';
 
 export function createValues(page: Element, row: (seat: SeatId) => Element | null) {
@@ -18,6 +20,7 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
   layer.setAttribute('aria-hidden', 'true');
   page.append(layer);
   let stamp: HTMLElement | null = null;
+  const busy = new Map<SeatId, number>();
 
   function fly(node: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions) {
     layer.append(node);
@@ -32,13 +35,13 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
     return made;
   }
 
-  function point(end: End) {
+  function point(end: End | null) {
     if (typeof end !== 'number') return end;
     const box = row(end)?.getBoundingClientRect();
     return box?.width ? { x: box.left + box.width / 2, y: box.bottom - 4 } : null;
   }
 
-  function coins(from: { x: number; y: number }, to: { x: number; y: number }, amount: number) {
+  function coins(from: { x: number; y: number }, to: { x: number; y: number }, amount: number, delay: number) {
     const count = Math.max(3, Math.min(matchMedia(PHONE).matches ? 5 : 8, Math.round(amount / 400_000) + 2));
     const [dx, dy] = [to.x - from.x, to.y - from.y];
     // Between two rows side by side they swing under them.
@@ -50,9 +53,10 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
         const x = from.x + dx * t + (flat ? 0 : arc * 34) + aside * arc;
         const y = from.y + dy * t + arc * (flat ? 76 : 0) + aside * 0.6;
         const size = t === 0 ? 0.4 : t === 1 ? 0.6 : 1;
-        return { transform: `translate(${x}px,${y}px) scale(${size})`, opacity: 1 };
+        return { transform: `translate(${x}px,${y}px) scale(${size})`, opacity: t || !delay ? 1 : 0 };
       });
-      fly(chip('over-coin', '₴'), frames, { duration: FLY, delay: k * GAP, easing: 'cubic-bezier(.45,.05,.4,1)' });
+      const timing = { duration: FLY, delay: delay + k * GAP, easing: 'cubic-bezier(.45,.05,.4,1)' };
+      fly(chip('over-coin', '₴'), frames, timing);
     }
   }
 
@@ -61,6 +65,7 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
     const node = row(seat);
     const box = node?.getBoundingClientRect();
     if (!box?.width) return;
+    busy.set(seat, performance.now() + delay + CHIP);
     const x = Math.max(6, Math.min(innerWidth - 90, column ? box.right + 10 : box.left + box.width / 2 - 34));
     const y = column ? box.top + box.height / 2 - 14 : box.bottom + 8;
     const at = (lift: number, more = '') => `translate(${x}px,${y + lift}px)${more}`;
@@ -72,19 +77,21 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
         { transform: at(0), opacity: 1, offset: 0.8 },
         { transform: at(-6), opacity: 0 },
       ],
-      { duration: 1250, delay, easing: 'ease-out' },
+      { duration: CHIP, delay, easing: 'ease-out' },
     );
     if (amount > 0) node?.animate([{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], { duration: 260, delay });
   }
 
   return {
-    // Without a row for a seat that takes part nothing flies: there is nowhere to fly from or to.
-    pay(from: End, to: End, amount: number, column: boolean) {
+    // Without a place for one of the ends no coins fly. A row has one sum at a time, the next waits for it.
+    pay(from: End | null, to: End | null, amount: number, column: boolean) {
+      if (!amount) return;
+      const left = (end: End | null) => (typeof end === 'number' ? (busy.get(end) ?? 0) - performance.now() : 0);
+      const delay = Math.max(0, left(from), left(to) - LAND);
       const [a, b] = [point(from), point(to)];
-      if (!a || !b || !amount) return;
-      coins(a, b, amount);
-      if (typeof from === 'number') delta(from, -amount, column, 0);
-      if (typeof to === 'number') delta(to, amount, column, FLY - 80);
+      if (a && b) coins(a, b, amount, delay);
+      if (typeof from === 'number') delta(from, -amount, column, delay);
+      if (typeof to === 'number') delta(to, amount, column, delay + LAND);
     },
     stamp(card: Element, seat: SeatId) {
       const box = card.getBoundingClientRect();
@@ -104,6 +111,7 @@ export function createValues(page: Element, row: (seat: SeatId) => Element | nul
     clear() {
       for (const animation of layer.getAnimations({ subtree: true })) animation.cancel();
       layer.replaceChildren();
+      busy.clear();
       stamp = null;
     },
     dispose() {

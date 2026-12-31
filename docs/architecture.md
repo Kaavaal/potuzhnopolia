@@ -304,7 +304,8 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 **The layer over the scene.** Names and prices lie in the plane of their spaces and follow the camera every frame; toasts, the
 bubble, the hint and the tour look for room between them, and an open card moves the camera. This is one imperative module,
 `over/`, that reads `shown` and the camera. It is not built from components and keeps nothing in the store. Its measured cost in
-the mock-up is 0.4 ms a call.
+the mock-up is 0.4 ms a call. The coins of a payment and the sums at the rows of the standings fly here: the scene's `pay` is only
+the gesture of the paying piece. The forced sales of one payment are one sum and one flight, before the payment's own.
 
 **The scene wrapper** builds the look's inputs from `BOARD` and `GameState`: `tiles`, `owner` and `houses` maps from `deeds`, players
 with their piece and position, and `me`, the seat the camera follows, `null` for a viewer. Its commands are the whole list the

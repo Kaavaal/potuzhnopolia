@@ -117,12 +117,13 @@ export const dev = {
     const [first] = view?.choices() ?? [];
     if (first) view?.act(first);
   },
-  // The layer from nothing and back, as a game that is opened and left: the fixed state only.
-  remount() {
+  // The layer from nothing and back, as a game that is opened and left: the fixed state only. Not `placed`: the scene
+  // is still loading.
+  remount(placed = true) {
     over.dispose();
     over = mountLayer(calm);
     over.setPad(pad());
-    over.places(places);
+    if (placed) over.places(places);
     over.show(fixed, 0);
     over.turn(name);
     over.toast({ title: name, note: name, seat: 1, at: 'board' });

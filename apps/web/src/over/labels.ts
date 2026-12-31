@@ -3,7 +3,7 @@
 import { BOARD, type GameState, type Space } from '@game/rules';
 import { money } from '../i18n/money.js';
 import type { LabelPlace } from '../scene/index.js';
-import { PIECE_SIGNS } from '../scene/still.js';
+import { sign } from '../scene/still.js';
 import type { Box } from './spot.js';
 import { linesOf, type Tag, tagOf } from './tag.js';
 
@@ -20,21 +20,6 @@ const OPEN = 0.55;
 const NBSP = '\u00a0';
 const ramp = (value: number, from: number, to: number) => Math.max(0, Math.min(1, (value - from) / (to - from)));
 const round = (value: number, k: number) => Math.round(value * k) / k;
-
-export function sign(piece: keyof typeof PIECE_SIGNS) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'currentColor');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const part of PIECE_SIGNS[piece]) {
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', part.d);
-    if (part.line) path.setAttribute('class', 'line');
-    else path.setAttribute('fill-rule', 'evenodd');
-    svg.append(path);
-  }
-  return svg;
-}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
   const made = document.createElement(tag);
