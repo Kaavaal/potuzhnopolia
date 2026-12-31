@@ -9,3 +9,6 @@ export function money(amount: number, full = false): string {
 }
 
 export const inFull = (amount: number) => money(amount, true);
+
+// Where the sign ₴ stands in a heading, or has no room (design-spec.md section 2).
+export const bare = (amount: number) => money(amount).replace(/\u00a0₴$/, '');
