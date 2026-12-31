@@ -1,22 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import {
-  BOARD,
-  type BotProfile,
-  CARDS,
-  type Chance,
-  createGame,
-  type Die,
-  evolve,
-  type GameEvent,
-  type GameState,
-  GROUPS,
-  runBots,
-} from '@game/rules';
+import { BOARD, type BotProfile, CARDS, evolve, type GameEvent, type GameState, GROUPS } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { CARD_TEXT, PLACE_TEXT, TAX_TEXT } from '../src/talk/places.js';
 import { PIECE_TALK, REPLIES, TALK, type TalkEvent } from '../src/talk/talk.js';
 import { TOWN } from '../src/talk/town.js';
 import { type Bubble, createTalk, type Heard, WHEN } from '../src/talk/when.js';
+import { game, seeded } from './helpers/game.js';
 
 const PROFILES: BotProfile[] = ['cautious', 'steady', 'bold'];
 const EVENTS = Object.keys(WHEN.chance) as TalkEvent[];
@@ -35,17 +24,6 @@ const filled = (line: string, player: string) =>
 
 const heard = (bot: BotProfile, event: TalkEvent, others: readonly BotProfile[] = []) =>
   ({ bot, event, others, place: PLACE, sum: SUM }) as Heard;
-
-// mulberry32
-function seeded(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // A talk where every event is spoken about and answered, and the clock jumps past every pause.
 function eager(extra: Partial<Parameters<typeof createTalk>[0]> = {}) {
@@ -185,24 +163,6 @@ describe('when the bots speak', () => {
       default:
         return [];
     }
-  }
-
-  function game(seed: number, cash?: number) {
-    const random = seeded(seed);
-    const die = () => (1 + Math.floor(random() * 6)) as Die;
-    const chance = (): Chance => ({ dice: [die(), die()], card: 'grandma', nerve: 100 });
-    const fresh = createGame({
-      mode: 'long',
-      deal: null,
-      seats: [
-        { kind: 'human', name: 'Оля', piece: 'varenyk' },
-        { kind: 'bot', bot: 'cautious', name: 'Пампушка', piece: 'melon' },
-        { kind: 'bot', bot: 'steady', name: 'Борщик', piece: 'mug' },
-        { kind: 'bot', bot: 'bold', name: 'Деруник', piece: 'corn' },
-      ],
-    });
-    const start = { ...fresh, seats: fresh.seats.map((seat) => ({ ...seat, cash: cash ?? seat.cash })) };
-    return { start, ...runBots(start, chance, [0]) };
   }
 
   it.each([

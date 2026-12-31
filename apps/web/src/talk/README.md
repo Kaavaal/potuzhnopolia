@@ -16,12 +16,15 @@
 3. **An answer.** In 3 cases of 10 another bot still in the game answers, 0.4 s after the first bubble is gone.
 4. **No repeats.** A list is shuffled and used up before any line comes back, and never the same line twice in a row.
 5. **How long.** 1 s plus 0.05 s a character, from 1.8 to 3.5 s.
-6. **Never delays a move.** `hear()` returns at once and nothing awaits it. On "skip to my turn" the scene removes the
-   bubble and its timers.
+6. **Never delays a move.** `hear()` returns at once and nothing awaits it. On "skip to my turn" `listen/talk.ts`
+   removes the bubble and its timers.
 7. **Silent switch.** «Тиша» removes the bubble, stops the talk and is remembered in `localStorage`.
 8. **Screen reader.** The bubble is `aria-hidden`; its `sr` text (name, line, full sum) goes to its own
    `aria-live="polite"` element, apart from the game news, so that the two do not overwrite each other. «Тиша» silences it too.
 9. **Look.** At most 25 characters wide, two lines, no clicks caught, stays with its piece, no animation with reduced motion.
+   It never lies on a price, a button or a card: where only that finds room it is narrower and in more lines, its tail
+   is drawn only where it reaches the piece or the row, and with no place at all, or under a window that asks, the line
+   is only said to the screen reader.
 
 ## Events and who speaks
 
@@ -33,7 +36,7 @@ the piece of the person at this screen. `place` comes with `buy`; `sum`, a whole
 | Event | When | Speaks |
 | --- | --- | --- |
 | `buy`, `refuse`, `build`, `start` | `deedBought`, `purchaseDeclined`, `floorBuilt`, `salaryPaid` | the bot itself |
-| `group` | the purchase completes a group, sent instead of `buy` | the bot itself |
+| `group` | the purchase completes a district of streets, sent instead of `buy` | the bot itself |
 | `payYou` / `rentYou` | `rentPaid` to the person / by the person | the payer / the owner |
 | `tow`, `park` | `sentToJail`; stops on Парковка | the bot itself |
 | `cardPlus`, `cardMinus` | `cardCollected`, `cardPaid` | the bot itself |
