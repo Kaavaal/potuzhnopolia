@@ -95,7 +95,7 @@ function visit<T>(name: string, make: boolean | undefined, use: (room: Room) => 
 
 const rooms: Rooms = (name, make) => ({
   create: (...args) => visit(name, make, (room) => room.create(...args)),
-  takeSeat: () => visit(name, make, (room) => room.takeSeat()),
+  takeSeat: (...args) => visit(name, make, (room) => room.takeSeat(...args)),
   health: () => visit(name, make, (room) => room.health()),
   exists: () => visit(name, make, (room) => room.exists()),
 });

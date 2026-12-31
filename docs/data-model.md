@@ -95,7 +95,7 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | --- | --- | --- |
 | create | insert `room` and the host's `seats`; without friends the first state too, `status 'active'` | yes |
 | sit down | insert `seats` | yes |
-| start | update `room`: the first state, `started_at` | yes |
+| start | update `room`: the first state, `status 'active'`, `started_at`, the first deadline | yes, together with setting the alarm |
 | an accepted action, a missed deadline | update `room` (state, version, deadline, on finish the status), insert one `batches` row; `seats.away` when it changes | yes, together with setting the alarm |
 | a person comes, comes back or goes | `room.deadline_at` and `seats.away`, each only when it changes | yes, together with setting the alarm |
 

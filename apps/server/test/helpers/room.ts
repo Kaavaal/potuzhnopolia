@@ -1,7 +1,7 @@
 // A Room with a database in memory, fake sockets and a fake clock.
 import { DatabaseSync } from 'node:sqlite';
 import type { NewGame, ServerMessage } from '@game/protocol';
-import { actor, type Die, type GameState, RULES_VERSION, type SeatId } from '@game/rules';
+import { actor, type Die, type GameState, type Piece, RULES_VERSION, type SeatId } from '@game/rules';
 import { type Chances, chances } from '../../src/room/chance.js';
 import { hashToken, incoming, newToken } from '../../src/room/incoming.js';
 import type { Attachment, Socket } from '../../src/room/ports.js';
@@ -142,7 +142,12 @@ export function makeTestRoom({
       const playerToken = newToken();
       const tokenHash = await hashToken(playerToken);
       const seat = t.room.create(GAME_ID, { ...PERSON, ...game }, tokenHash);
-      if (seat === null) throw new Error('not created');
+      return { seat, playerToken };
+    },
+    // A friend sits down.
+    async sit(name: string, piece: Piece) {
+      const playerToken = newToken();
+      const seat = t.room.takeSeat({ name, piece }, await hashToken(playerToken));
       return { seat, playerToken };
     },
     // Every person acts from their own socket until the game ends or `stop` says so. Who has none is waited for.

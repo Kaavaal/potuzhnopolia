@@ -1,6 +1,6 @@
 // The Worker and the Durable Object class around Room (ADR-0007). The built page is served by the assets of wrangler.
 import { DurableObject } from 'cloudflare:workers';
-import type { NewGame } from '@game/protocol';
+import type { NewGame, Person } from '@game/protocol';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
 import type { Seconds } from '../room/deadline.js';
@@ -37,7 +37,7 @@ function socketOf(ws: WebSocket): Socket {
 }
 
 export class RoomObject extends DurableObject<Env> {
-  protected readonly room: Room;
+  private readonly room: Room;
 
   // Runs again every time the room wakes up: what it must remember is in its database or with its sockets. The platform
   // gives no `seconds`, only a test does.
@@ -70,8 +70,8 @@ export class RoomObject extends DurableObject<Env> {
     return this.room.create(gameId, game, tokenHash);
   }
 
-  takeSeat() {
-    return this.room.takeSeat();
+  takeSeat(person: Person, tokenHash: string) {
+    return this.room.takeSeat(person, tokenHash);
   }
 
   health() {

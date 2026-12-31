@@ -22,7 +22,7 @@ describe.each([
     const socket = await t.hello('x'.repeat(43));
     await t.say(socket, { type: 'act', version: 0, action: { type: 'roll' } });
     t.drop(socket);
-    expect(t.room.takeSeat()).toBe('not_found');
+    expect((await t.sit('Оля', 'mug')).seat).toBe('not_found');
     expect(t.room.exists()).toBe(false);
     t.room.health();
     expect(tables(t)).toEqual([]);

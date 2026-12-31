@@ -58,6 +58,8 @@ export type ErrorCode =
   | 'unavailable'
   | 'too_many_requests'
   | 'internal';
+// Why nobody sits down.
+export type SeatRefusal = Extract<ErrorCode, 'not_found' | 'started' | 'full' | 'name_taken' | 'piece_taken'>;
 export interface ErrorBody {
   error: { code: ErrorCode; message: string };
 }

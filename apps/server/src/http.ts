@@ -1,11 +1,20 @@
 // The routes of openapi.yaml, the same for both shells. What a browser sends is checked here against its schemas.
-import { cleanName, type ErrorCode, MAX_MESSAGE, MODES, type NewGame, type Person, PIECES } from '@game/protocol';
+import {
+  cleanName,
+  type ErrorCode,
+  MAX_MESSAGE,
+  MODES,
+  type NewGame,
+  type Person,
+  PIECES,
+  type SeatRefusal,
+} from '@game/protocol';
 import type { SeatId } from '@game/rules';
 import { hashToken, newToken } from './room/incoming.js';
 
 export interface RoomApi {
-  create(gameId: string, game: NewGame, tokenHash: string): SeatId | null | Promise<SeatId | null>;
-  takeSeat(): 'not_found' | 'started' | Promise<'not_found' | 'started'>;
+  create(gameId: string, game: NewGame, tokenHash: string): SeatId | Promise<SeatId>;
+  takeSeat(person: Person, tokenHash: string): SeatId | SeatRefusal | Promise<SeatId | SeatRefusal>;
   health(): void | Promise<void>;
   exists(): boolean | Promise<boolean>;
 }
@@ -25,6 +34,13 @@ const json = (status: number, body: unknown) => Response.json(body, { status });
 export const failure = (status: number, code: ErrorCode, message: string) => json(status, { error: { code, message } });
 const invalid = () => failure(400, 'invalid', 'the request does not match the contract');
 const notFound = () => failure(404, 'not_found', 'there is nothing at this address');
+
+const NO_SEAT: Record<Exclude<SeatRefusal, 'not_found'>, string> = {
+  started: 'the game is on, the link is for watching',
+  full: 'four people already sit here',
+  name_taken: 'somebody at this table has this name',
+  piece_taken: 'somebody at this table has this piece',
+};
 
 async function bodyOf(request: Request): Promise<unknown> {
   const text = await request.text();
@@ -72,16 +88,20 @@ async function route(request: Request, rooms: Rooms): Promise<Response> {
     // Hashed before the room is asked for: a shell may close it again while this call waits.
     const tokenHash = await hashToken(playerToken);
     const seat = await rooms(gameId, true).create(gameId, game, tokenHash);
-    if (seat === null) return failure(400, 'invalid', 'this is not built yet');
     return json(201, { gameId, seat, playerToken });
   }
 
   const [, gameId, part] = GAME.exec(pathname) ?? [];
   if (gameId && part === 'seats' && request.method === 'POST') {
     const body = await bodyOf(request);
-    if (!hasFields(body, ['name', 'piece']) || !person(body)) return invalid();
-    const refusal = await rooms(gameId).takeSeat();
-    return refusal === 'not_found' ? notFound() : failure(409, refusal, 'the game is on, the link is for watching');
+    const who = hasFields(body, ['name', 'piece']) ? person(body) : null;
+    if (!who) return invalid();
+    const playerToken = newToken();
+    const tokenHash = await hashToken(playerToken);
+    const seat = await rooms(gameId).takeSeat(who, tokenHash);
+    if (seat === 'not_found') return notFound();
+    if (typeof seat === 'string') return failure(409, seat, NO_SEAT[seat]);
+    return json(201, { gameId, seat, playerToken });
   }
   // An upgrade never comes here: a shell takes it itself.
   if (gameId && part === 'socket' && request.method === 'GET') {

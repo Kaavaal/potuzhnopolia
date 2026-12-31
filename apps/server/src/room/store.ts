@@ -1,7 +1,8 @@
 // Reads and writes the tables of docs/data-model.md.
-import { type GameEvent, type GameState, type Mode, type Piece, RULES_VERSION, type SeatId } from '@game/rules';
+import { type GameEvent, type GameState, type Mode, RULES_VERSION, type SeatId, type Step } from '@game/rules';
 import type { Sql } from './ports.js';
 import { hasSchema, migrate } from './schema.js';
+import type { Person } from './seating.js';
 
 export interface Game {
   host: SeatId;
@@ -12,10 +13,13 @@ export interface Game {
 }
 // A game that has started.
 export type Playing = Game & { state: GameState };
-export interface NewSeat {
-  seat: SeatId;
-  name: string;
-  piece: Piece;
+// A table before its start.
+export interface Gathering {
+  host: SeatId;
+  mode: Mode;
+  people: Person[];
+}
+export interface NewSeat extends Person {
   tokenHash: string;
 }
 export interface Batch {
@@ -43,40 +47,58 @@ export class Store {
     return { ...row, state: row.state === null ? null : (JSON.parse(row.state) as GameState), away };
   }
 
+  // null: there is no such table, or its game has started.
+  gathering(): Gathering | null {
+    if (!this.created) return null;
+    const [row] = this.sql.run<{ host: SeatId; mode: Mode }>("SELECT host, mode FROM room WHERE status = 'gathering'");
+    return row ? { ...row, people: this.sql.run<Person>('SELECT seat, name, piece FROM seats ORDER BY seat') } : null;
+  }
+
   deadline(): number | null {
     if (!this.created) return null;
     const [row] = this.sql.run<{ deadline_at: number | null }>('SELECT deadline_at FROM room');
     return row?.deadline_at ?? null;
   }
 
-  // A new game in one transaction: the tables, the row, the people and, when a bot moved first, its batch.
-  create(gameId: string, mode: Mode, people: NewSeat[], first: GameState, events: GameEvent[], now: number) {
+  // In one transaction: the tables, the row, the people and the first step of the game; null: the table gathers.
+  create(gameId: string, mode: Mode, people: NewSeat[], first: Step | null, now: number) {
     const at = new Date(now).toISOString();
     this.sql.transaction(() => {
       migrate(this.sql);
       this.sql.run(
         `INSERT INTO room (id, game_id, mode, status, host, version, rules_version, state, created_at, started_at)
-         VALUES (1, ?, ?, 'active', ?, 0, ?, ?, ?, ?)`,
+         VALUES (1, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
         gameId,
         mode,
+        first ? 'active' : 'gathering',
         (people[0] as NewSeat).seat,
         RULES_VERSION,
-        JSON.stringify(first),
+        first && JSON.stringify(first.state),
         at,
-        at,
+        first && at,
       );
-      for (const { seat, tokenHash, name, piece } of people) {
-        this.sql.run(
-          'INSERT INTO seats (seat, token_hash, name, piece) VALUES (?, ?, ?, ?)',
-          seat,
-          tokenHash,
-          name,
-          piece,
-        );
-      }
-      if (events.length > 0) this.write(events.length, first, null, events, now);
+      for (const person of people) this.sit(person);
+      if (first && first.events.length > 0) this.write(first.events.length, first.state, null, first.events, now);
     });
     this.created = true;
+  }
+
+  sit({ seat, tokenHash, name, piece }: NewSeat) {
+    this.sql.run('INSERT INTO seats (seat, token_hash, name, piece) VALUES (?, ?, ?, ?)', seat, tokenHash, name, piece);
+  }
+
+  // The gathering table becomes a game.
+  start({ state, events }: Step, deadline: number | null, now: number) {
+    this.sql.transaction(() => {
+      this.sql.run(
+        "UPDATE room SET status = 'active', rules_version = ?, state = ?, deadline_at = ?, started_at = ?",
+        RULES_VERSION,
+        JSON.stringify(state),
+        deadline,
+        new Date(now).toISOString(),
+      );
+      if (events.length > 0) this.write(events.length, state, deadline, events, now);
+    });
   }
 
   // Only what a call has changed: the host counts written rows.
