@@ -179,6 +179,7 @@ export function shellSuite(name: string, start: Start) {
       expect((await call('post', seats, `/api/games/${unknown}/seats`, person)).status).toBe(404);
       const socket = '/api/games/{gameId}/socket';
       expect((await call('get', socket, `/api/games/${gameId}/socket`)).status).toBe(426);
+      expect((await call('get', socket, `/api/games/${unknown}/socket`)).status).toBe(404);
 
       const refused = new WebSocket(address(unknown));
       refused.on('error', () => {});

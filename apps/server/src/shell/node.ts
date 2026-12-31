@@ -94,6 +94,7 @@ const rooms: Rooms = (name, make) => ({
   create: (...args) => visit(name, make, (room) => room.create(...args)),
   takeSeat: () => visit(name, make, (room) => room.takeSeat()),
   health: () => visit(name, make, (room) => room.health()),
+  exists: () => visit(name, make, (room) => room.exists()),
 });
 
 function accept(ws: WebSocket, name: string, table: Table) {

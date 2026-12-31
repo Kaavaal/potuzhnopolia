@@ -75,6 +75,10 @@ export class RoomObject extends DurableObject<Env> {
     this.room.health();
   }
 
+  exists() {
+    return this.room.exists();
+  }
+
   // Only the upgrade of a socket comes here.
   override async fetch() {
     if (!this.room.exists()) return failure(404, 'not_found', 'there is no such game');
