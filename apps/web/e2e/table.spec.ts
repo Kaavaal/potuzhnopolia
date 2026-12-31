@@ -520,6 +520,32 @@ test('a window the browser closes is closed for the page too', async ({ page }) 
   }
 });
 
+// A room that says `messages` to a hello until the line is cut, then does not answer any more.
+async function cuttable(page: Page, ...messages: object[]) {
+  let line: { close(): Promise<void> } | undefined;
+  let up = true;
+  await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+    if (!up) return void ws.close();
+    line = ws;
+    ws.onMessage((message) => {
+      if (!String(message).includes('"type":"hello"')) return;
+      for (const answer of messages) ws.send(JSON.stringify(answer));
+    });
+  });
+  return async () => {
+    up = false;
+    await line?.close();
+  };
+}
+const snapshot = (state: GameState, yourSeat: SeatId, version: number) => ({
+  type: 'snapshot',
+  yourSeat,
+  host: yourSeat,
+  version,
+  state,
+  recent: [],
+});
+
 // The bar of a viewer and of a lost connection, with a card open and without.
 for (const [width, height] of [
   [1440, 900],
@@ -551,22 +577,10 @@ for (const [width, height] of [
   test(`the bar of a lost connection covers nothing at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.clock.install();
-    let line: { close(): Promise<void> } | undefined;
-    let up = true;
-    await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
-      if (!up) return void ws.close();
-      line = ws;
-      const state = crowded();
-      ws.onMessage((message) => {
-        if (String(message).includes('"type":"hello"')) {
-          ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent: [] }));
-        }
-      });
-    });
+    const cut = await cuttable(page, snapshot(crowded(), 0, 1));
     await page.goto(`/g/${GAME}`);
     await expect(page.locator('.card')).toBeVisible();
-    up = false;
-    await line?.close();
+    await cut();
     await page.clock.runFor(3000);
     await expect(page.locator('.bar')).toContainText('З’єднання втрачено');
     await page.evaluate(() => document.fonts.ready);
@@ -577,6 +591,37 @@ for (const [width, height] of [
     expect(await small(page)).toEqual([]);
   });
 }
+
+test('a lost connection leaves the button that hurries the bots, then takes its place', async ({ page }) => {
+  await page.clock.install();
+  const start = snapshot(recording.start, recording.yourSeat, 0);
+  const cut = await cuttable(page, start, new FakeRoom().batch(0));
+  await page.goto(`/g/${GAME}`);
+  const main = page.locator('.roll');
+  await expect(main).toHaveText('До мого ходу');
+  await cut();
+  await page.clock.runFor(3000);
+  await expect(main).toHaveText('До мого ходу');
+  await expect(main).toBeEnabled();
+  await expect(page.locator('.bar')).toHaveCount(0);
+  await main.click();
+  await page.clock.runFor(700);
+  await expect(page.locator('.bar')).toContainText('З’єднання втрачено');
+  await expect(main).toHaveCount(0);
+});
+
+test('a lost connection leaves the button of a new game after the end', async ({ page }) => {
+  await page.clock.install();
+  const cut = await cuttable(page, snapshot(recording.end, recording.yourSeat, 1));
+  await page.goto(`/g/${GAME}`);
+  await expect(page.locator('#result-title')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await cut();
+  await page.clock.runFor(3000);
+  await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
+  await expect(page.locator('.roll')).toBeEnabled();
+  await expect(page.locator('.bar')).toHaveCount(0);
+});
 
 test('a low window opens at its beginning, with the focus on its button', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
