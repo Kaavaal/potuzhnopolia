@@ -4,6 +4,9 @@ import type { Main } from './mainButton.js';
 import { settling } from './press.js';
 
 let { main, onpress }: { main: Main; onpress: () => void } = $props();
+
+// A string, not `main` itself: that one is new with every event, and the wait would begin again with each.
+const changes = $derived(main.label + main.off);
 </script>
 
 <button
@@ -11,7 +14,7 @@ let { main, onpress }: { main: Main; onpress: () => void } = $props();
   type="button"
   disabled={main.off}
   onclick={onpress}
-  {@attach settling(main.label + main.off)}
+  {@attach settling(changes)}
 >
   {#if main.kind === 'move' && (main.action?.type ?? 'roll') === 'roll'}
     <svg class="dice" viewBox="0 0 42 42" aria-hidden="true">
