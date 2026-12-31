@@ -80,6 +80,7 @@ apps/server/                    @game/server
   src/room/store.ts             reads and writes the tables of data-model.md through `Sql`
   src/room/schema.ts            the schema steps, applied when a room wakes up
   src/room/seating.ts           who sits where, names and pieces of the bots
+  src/room/deadline.ts          until when the room waits, and for whom the stand-in decides: pure functions
   src/room/chance.ts            ChanceSource: crypto, or derived from CHANCE_SEED
   src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
   src/room/incoming.ts          what is waited for before a room is called: the hash of a player token
@@ -91,7 +92,8 @@ apps/server/                    @game/server
   src/stats/                    the shared counter and /metrics (slice 11)
   test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
   test/room/, test/http.test.ts, test/start.test.ts
-  test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml
+  test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml. The deadline is
+                                tried on shortWorker.ts and shortNode.ts, the same shells with the times of short.ts
 
 apps/web/                       @game/web
   index.html
@@ -192,8 +194,12 @@ hash in (`incoming.ts`, `http.ts`), and `test/sources.test.ts` refuses `await` i
 `await` between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
 the second arrives with an old `version` and gets `conflict`. The same path covers a double click, a second tab and two people.
 
-A missed deadline is the same call: the alarm runs step 3 with `botAction` for the seat and marks it away. The alarm may fire
-twice, so it first compares the stored deadline with the clock and does nothing if it has moved.
+A missed deadline is the same call: the alarm marks the seat away, and step 4 begins with `botAction` for it. The alarm may fire
+twice, so it first compares the stored deadline with the clock and does nothing if it has moved. An alarm that fires a moment too
+early is set again. One that finds nobody else present, after a restart that closed every socket, only drops the deadline.
+
+A `hello` of a seat, `back` and the close of a seat's last socket are steps 4 to 6 without an action: they write and tell only
+what has changed.
 
 Which seats are passed as `away` follows protocol.md section 5: the away seats while another person is present, none otherwise.
 When every person is bankrupt the actor is always a bot, and the call ends with `gameFinished`. A start runs step 4 as well: when

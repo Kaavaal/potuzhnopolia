@@ -9,6 +9,7 @@ import sirv from 'sirv';
 import { WebSocket, WebSocketServer } from 'ws';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
+import type { Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
 import type { Alarm, Attachment, Socket } from '../room/ports.js';
 import { Room } from '../room/room.js';
@@ -18,6 +19,7 @@ const root = fileURLToPath(new URL('../../../..', import.meta.url));
 const dataDir = process.env.DATA_DIR ?? join(root, 'data');
 const page = join(root, 'apps/web/dist');
 const nextChances = chances(process.env.CHANCE_SEED);
+let seconds: Seconds | undefined;
 
 mkdirSync(dataDir, { recursive: true });
 
@@ -70,6 +72,7 @@ function open(name: string, make = false): Table {
         open: () => [...sockets].filter(([, ws]) => ws.readyState === WebSocket.OPEN).map(([socket]) => socket),
       },
       chances: nextChances,
+      seconds,
     });
   } catch (error) {
     close();
@@ -215,7 +218,12 @@ server.on('upgrade', async (request, stream, head) => {
   }
 });
 
-// Every interface, so that a phone in the same Wi-Fi can play.
-server.listen(Number(process.env.PORT ?? 8787), '0.0.0.0', () => {
-  console.log(`listening on http://localhost:${(server.address() as AddressInfo).port}`);
-});
+// A test starts the server itself, to wait less for a person.
+export function listen(shorter?: Seconds) {
+  seconds = shorter;
+  // Every interface, so that a phone in the same Wi-Fi can play.
+  server.listen(Number(process.env.PORT ?? 8787), '0.0.0.0', () => {
+    console.log(`listening on http://localhost:${(server.address() as AddressInfo).port}`);
+  });
+}
+if (import.meta.main) listen();

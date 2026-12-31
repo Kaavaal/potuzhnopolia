@@ -1,9 +1,8 @@
-import { actor, type Die, evolve, type GameState, legalActions } from '@game/rules';
+import { actor, type Die, evolve, type GameState, legalActions, type SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { type Chances, chances } from '../../src/room/chance.js';
-import { hashToken } from '../../src/room/incoming.js';
 import { batches, view } from '../helpers/client.js';
-import { GAME_ID, makeTestRoom, type TestSocket } from '../helpers/room.js';
+import { GAME_ID, makeTestRoom, peopleAt, type TestSocket } from '../helpers/room.js';
 
 const refusals = (socket: TestSocket) =>
   socket.received.flatMap((message) => (message.type === 'refused' ? [message.code] : []));
@@ -260,15 +259,8 @@ describe.each([
   });
 });
 
-async function seatAt(t: ReturnType<typeof makeTestRoom>, seats: readonly (1 | 2 | 3)[], tokens: readonly string[]) {
-  const pieces = ['varenyk', 'melon'] as const;
-  const people = await Promise.all(
-    seats.map(async (seat, i) => {
-      const tokenHash = await hashToken(tokens[i] as string);
-      return { seat, name: `Особа ${i}`, piece: pieces[i] ?? ('mug' as const), tokenHash };
-    }),
-  );
-  t.room.begin(GAME_ID, 'long', people);
+async function seatAt(t: ReturnType<typeof makeTestRoom>, seats: readonly SeatId[], tokens: readonly string[]) {
+  t.room.begin(GAME_ID, 'long', await peopleAt(seats, tokens));
 }
 
 describe('a seeded game', () => {

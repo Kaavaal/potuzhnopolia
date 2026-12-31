@@ -28,7 +28,7 @@ Every message is a JSON object with `type`, at most 4 KB. An unknown field or ty
 | `hello` | `token: string \| null`, `after: number \| null`, `rules: number` | everybody, first and once | who I am and what I have: `after` is the version at the end of the page's queue, `null` when it has nothing. `rules` is the `RULES_VERSION` the page was built with. A socket that has not said it hears nothing of the game: only a malformed message is answered, with `invalid` |
 | `start` | | the host, while gathering | bots take the free seats, the game begins |
 | `act` | `version: number`, `action: Action` | a seat | the action was decided at this version |
-| `back` | | a seat that is away | I am here again |
+| `back` | | a seat that is away, else `conflict` | I am here again |
 
 The room takes the seat of a message from the socket, never from the message. The text `ping` is answered with `pong` without
 waking the room; the page sends it every 30 s and reconnects when no answer comes in 10 s.
@@ -82,6 +82,8 @@ present too.
 | Coming back | `hello` with the seat's token, or `back`. The seat is present from the next decision on |
 | Nobody else is present | the deadline is dropped and the game stands where it is, away or not. The first person who comes back goes on from there; when a second one is back the deadline is set anew, in full |
 | Every person is bankrupt | the bots play the game out in the batch that made it so |
+| The room restarts | every socket is closed, so nobody is present: a deadline from before is dropped, and set anew by the rule above |
+| The game is finished | no deadline, and nobody is away |
 
 The numbers are proposals: nobody has timed people. They are the constants `DECISION_SECONDS`, `BID_SECONDS`, `WATCH_SECONDS`.
 

@@ -1,0 +1,353 @@
+// The deadline, the stand-in and coming back, in a room (docs/protocol.md section 5).
+import { actor, evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
+import { describe, expect, it } from 'vitest';
+import { batches, choose, view } from '../helpers/client.js';
+import { GAME_ID, makeTestRoom, peopleAt, type TestSocket } from '../helpers/room.js';
+
+const DAY = 86_400_000;
+const roll = { type: 'roll' } as const;
+const tokens = ['a'.repeat(43), 'b'.repeat(43), 'c'.repeat(43)];
+const table = (socket: TestSocket) => {
+  const last = socket.received.findLast((message) => message.type === 'table');
+  if (last?.type !== 'table') throw new Error('no table yet');
+  return last;
+};
+const awayIn = (socket: TestSocket) => table(socket).seats.flatMap(({ away }, seat) => (away ? [seat] : []));
+const refusals = (socket: TestSocket) =>
+  socket.received.flatMap((message) => (message.type === 'refused' ? [message.code] : []));
+
+// What the bank gave out in these events; between two seats money only changes hands.
+function fromBank(events: readonly GameEvent[]) {
+  let sum = 0;
+  for (const event of events) {
+    if (event.type === 'salaryPaid' || event.type === 'cardCollected') sum += event.amount;
+    else if (event.type === 'floorSold' || event.type === 'deedSold') sum += event.amount;
+    else if (event.type === 'taxPaid' || event.type === 'cardPaid' || event.type === 'finePaid') sum -= event.amount;
+    else if (event.type === 'auctionWon') sum -= event.amount;
+    else if (event.type === 'deedBought') sum -= event.price;
+    else if (event.type === 'floorBuilt') sum -= event.cost;
+  }
+  return sum;
+}
+const cashOf = (state: GameState) => state.seats.reduce((sum, seat) => sum + seat.cash, 0);
+
+describe.each([
+  ['one room', false],
+  ['a room built anew for every message', true],
+])('%s', (_, rebuild) => {
+  // People in these seats, bots in the rest. Seat 0 begins.
+  async function seated(seats: readonly SeatId[] = [0, 2]) {
+    const t = makeTestRoom({ rebuild });
+    t.room.begin(GAME_ID, 'long', await peopleAt(seats, tokens));
+    const first = t.state();
+    const deadline = () => t.db.prepare('SELECT deadline_at FROM room').get()?.deadline_at;
+    const act = async (socket: TestSocket) => {
+      const { state, version } = view(socket.received);
+      await t.say(socket, { type: 'act', version, action: choose(state) });
+      if (view(socket.received).version === version) throw new Error('the action was refused');
+    };
+    // Everything that happened, folded: the state of the room, and not a coin more or less.
+    const addsUp = () => {
+      const events = t.db
+        .prepare('SELECT events FROM batches ORDER BY version')
+        .all()
+        .flatMap((row) => JSON.parse(row.events as string) as GameEvent[]);
+      expect(t.stored().version).toBe(events.length);
+      expect(events.reduce(evolve, first)).toEqual(t.state());
+      expect(cashOf(t.state())).toBe(cashOf(first) + fromBank(events));
+      for (const seat of t.state().seats) expect(seat.cash >= 0 && Number.isInteger(seat.cash)).toBe(true);
+    };
+    return { t, deadline, act, addsUp };
+  }
+
+  it('gives 45 s, 8 more for a bot before it, and says so to everybody (AC-52)', async () => {
+    const { t, deadline, act } = await seated();
+    const one = await t.hello(tokens[0]);
+    expect(table(one).deadline).toBeNull();
+    const two = await t.hello(tokens[1]);
+    for (const each of [one, two]) expect(table(each).deadline).toEqual({ seat: 0, leftMs: 45_000 });
+    t.pass(10_000);
+    const viewer = await t.hello();
+    expect(table(viewer).deadline).toEqual({ seat: 0, leftMs: 35_000 });
+    // Each decision has a time of its own: buying is another one than the throw.
+    let turns = 0;
+    while (actor(view(one.received).state) === 0) {
+      await act(one);
+      turns =
+        batches(one.received)
+          .at(-1)
+          ?.events.filter((event) => event.type === 'turnStarted').length ?? 0;
+    }
+    // The bot in seat 1 has played, and seat 2 begins.
+    expect(turns).toBe(2);
+    expect(table(viewer).deadline).toEqual({ seat: 2, leftMs: 53_000 });
+    expect([deadline(), t.alarms.at(-1)]).toEqual([t.clock.time + 53_000, t.clock.time + 53_000]);
+  });
+
+  it('gives 20 s for a bid (AC-52)', async () => {
+    const { t } = await seated();
+    const auction = { space: 1, price: 0, leader: null, seat: 0, in: [0, 1, 2, 3] };
+    const state = { ...t.state(), phase: 'auction', auction };
+    t.db.prepare('UPDATE room SET state = ?').run(JSON.stringify(state));
+    await t.hello(tokens[1]);
+    expect(table(await t.hello(tokens[0])).deadline).toEqual({ seat: 0, leftMs: 20_000 });
+  });
+
+  it('lets the stand-in decide when the time is up, and at once from then on (AC-52)', async () => {
+    const { t, deadline, act, addsUp } = await seated();
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    t.pass(44_999);
+    expect([t.stored().version, awayIn(two)]).toEqual([0, []]);
+    t.pass(1);
+    const [batch] = batches(two.received);
+    expect(batch?.events[0]).toMatchObject({ type: 'rolled', seat: 0 });
+    expect(batches(one.received)).toEqual([batch]);
+    expect([awayIn(one), awayIn(two)]).toEqual([[0], [0]]);
+    expect(two.received.at(-1)?.type).toBe('table');
+    // One person is left who answers: nobody is hurried.
+    expect(actor(t.state())).toBe(2);
+    expect([deadline(), table(two).deadline]).toEqual([null, null]);
+    // Round after round goes by without a wait for seat 0, and the table stays as it is.
+    const told = two.received.filter((message) => message.type === 'table').length;
+    const waited = t.clock.time;
+    await t.play([two], (state) => state.round > 5);
+    await act(two);
+    expect(t.clock.time).toBe(waited);
+    expect(two.received.filter((message) => message.type === 'table')).toHaveLength(told);
+    expect(t.alarms.at(-1) ?? null).toBeNull();
+    addsUp();
+  });
+
+  it.each([
+    ['back', (t: ReturnType<typeof makeTestRoom>, socket: TestSocket) => t.say(socket, { type: 'back' })],
+    ['a new hello', (t: ReturnType<typeof makeTestRoom>) => t.hello(tokens[0])],
+  ])('gives the seat back from its next decision with %s (AC-52)', async (_, comeBack) => {
+    const { t, deadline, act } = await seated();
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    t.pass(45_000);
+    const { version } = t.stored();
+    await comeBack(t, one);
+    expect(t.stored().version).toBe(version);
+    expect([awayIn(one), awayIn(two)]).toEqual([[], []]);
+    // Now seat 2 is not alone, and has its whole time.
+    expect(table(two).deadline).toEqual({ seat: 2, leftMs: 45_000 });
+    while (actor(t.state()) === 2) await act(two);
+    expect(actor(t.state())).toBe(0);
+    expect(table(two).deadline?.seat).toBe(0);
+    expect(deadline()).toBe(t.clock.time + (table(one).deadline?.leftMs ?? 0));
+    await act(one);
+    expect(refusals(one)).toEqual([]);
+    // Who is not away has nothing to come back from.
+    await t.say(one, { type: 'back' });
+    expect(refusals(one)).toEqual(['conflict']);
+  });
+
+  it('changes nothing twice when the alarm rings early, twice or late', async () => {
+    const { t, deadline, act } = await seated([0, 1, 2]);
+    const [one, two] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    await t.hello(tokens[2]);
+    t.clock.time += 44_999;
+    // The alarm that rings has gone, so it is set again.
+    t.alarms.push(null);
+    t.room.alarm();
+    expect(t.stored().version).toBe(0);
+    expect(t.alarms.at(-1)).toBe(deadline());
+    // Late, after a sleep.
+    t.clock.time += DAY;
+    t.room.alarm();
+    const after = [t.stored(), deadline(), two.received.length];
+    expect(awayIn(two)).toEqual([0]);
+    expect(actor(t.state())).toBe(1);
+    t.room.alarm();
+    expect([t.stored(), deadline(), two.received.length]).toEqual(after);
+    // The next one still has all the time there is.
+    expect(table(two).deadline).toEqual({ seat: 1, leftMs: 45_000 });
+    await act(two);
+    expect(awayIn(one)).toEqual([0]);
+  });
+
+  it.each([
+    ['the action first', true],
+    ['the alarm first', false],
+  ])('takes one of the action and the alarm of the same moment: %s', async (_, actionFirst) => {
+    const { t, addsUp } = await seated();
+    const [one, two] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    t.clock.time += 45_000;
+    const act = () => t.say(one, { type: 'act', version: 0, action: roll });
+    if (actionFirst) await act();
+    t.room.alarm();
+    if (!actionFirst) await act();
+    expect(batches(two.received)).toHaveLength(1);
+    expect(refusals(one)).toEqual(actionFirst ? [] : ['conflict']);
+    expect(awayIn(two)).toEqual(actionFirst ? [] : [0]);
+    expect(t.db.prepare('SELECT COUNT(*) AS n FROM batches').get()).toEqual({ n: 1 });
+    addsUp();
+  });
+
+  it('never hurries a person who plays alone, however long the room sleeps (AC-53)', async () => {
+    const { t, deadline } = await seated([0]);
+    const [mine, viewer] = [await t.hello(tokens[0]), await t.hello()];
+    for (let round = 2; round < 6; round++) {
+      await t.play([mine], (state) => state.round >= round);
+      const { version } = t.stored();
+      t.pass(400 * DAY);
+      t.room.alarm();
+      expect([t.stored().version, deadline()]).toEqual([version, null]);
+    }
+    expect(t.alarms).toEqual([]);
+    // The table has not changed, so nobody is told.
+    expect(viewer.received.filter((message) => message.type === 'table')).toHaveLength(1);
+    t.drop(mine);
+    t.pass(DAY);
+    expect(table(await t.hello(tokens[0])).deadline).toBeNull();
+    expect(t.alarms).toEqual([]);
+  });
+
+  it('drops the deadline when nobody else is present, and sets it anew in full (AC-53)', async () => {
+    const { t, deadline } = await seated();
+    const one = await t.hello(tokens[0]);
+    let two = await t.hello(tokens[1]);
+    t.pass(30_000);
+    // The line of the one who must decide changes nothing, and neither does a second tab.
+    const tab = await t.hello(tokens[0]);
+    t.drop(tab);
+    expect(table(two).deadline).toEqual({ seat: 0, leftMs: 45_000 });
+    expect(deadline()).toBe(t.clock.time + 15_000);
+    t.drop(two);
+    expect([deadline(), table(one).deadline, t.alarms.at(-1)]).toEqual([null, null, null]);
+    t.pass(DAY);
+    expect(t.stored().version).toBe(0);
+    two = await t.hello(tokens[1]);
+    expect([table(one).deadline, table(two).deadline]).toEqual(Array(2).fill({ seat: 0, leftMs: 45_000 }));
+    t.drop(one);
+    expect(table(two)).toMatchObject({ deadline: { seat: 0, leftMs: 45_000 } });
+    expect(table(two).seats[0]).toEqual({ online: false, away: false });
+  });
+
+  it('leaves the game where it stands, and the first who comes back goes on (AC-53)', async () => {
+    const { t, deadline, act } = await seated();
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    t.pass(45_000);
+    t.drop(one);
+    // Seat 2 ends its turn: seat 0 is played for at once, until seat 2 decides again.
+    while (view(two.received).state.round === 1) await act(two);
+    expect(actor(t.state())).toBe(2);
+    // Now nobody is left who answers.
+    t.drop(two);
+    t.pass(DAY);
+    const { version } = t.stored();
+    // Seat 0 is away no more, and waits for seat 2, which is not away, only not here.
+    const again = await t.hello(tokens[0]);
+    expect([t.stored().version, awayIn(again)]).toEqual([version, []]);
+    expect(table(again).deadline).toEqual({ seat: 2, leftMs: 45_000 });
+    t.pass(45_000);
+    expect(awayIn(again)).toEqual([2]);
+    expect(actor(t.state())).toBe(0);
+    expect(deadline()).toBeNull();
+  });
+
+  it('plays for the one who is away as soon as another comes back', async () => {
+    const { t } = await seated();
+    const one = await t.hello(tokens[0]);
+    // No game stops here by itself: whoever is away has been played for while the last person was present.
+    t.db.exec('UPDATE seats SET away = 1 WHERE seat = 0');
+    const two = await t.hello(tokens[1], 0);
+    const [batch] = batches(two.received);
+    expect(batch?.events[0]).toMatchObject({ type: 'rolled', seat: 0 });
+    // The missed batches, then the table.
+    expect(two.received.map((message) => message.type)).toEqual(['events', 'table']);
+    expect(batches(one.received)).toEqual([batch]);
+    expect(view(one.received).state).toEqual(t.state());
+    expect(actor(t.state())).toBe(2);
+    expect([awayIn(one), awayIn(two)]).toEqual([[0], [0]]);
+  });
+
+  it('forgets a deadline a restart has left behind, and waits anew', async () => {
+    const { t, deadline } = await seated();
+    await t.hello(tokens[0]);
+    await t.hello(tokens[1]);
+    t.restart();
+    // The alarm rings in a room where nobody is.
+    t.pass(DAY);
+    expect([t.stored().version, deadline()]).toEqual([0, null]);
+    const two = await t.hello(tokens[1]);
+    expect(table(two).deadline).toEqual({ seat: 0, leftMs: 45_000 });
+    // The same when somebody is back before it rings.
+    t.restart();
+    t.clock.time += DAY;
+    expect(table(await t.hello(tokens[1])).deadline).toEqual({ seat: 0, leftMs: 45_000 });
+    expect(t.alarms.at(-1)).toBe(deadline());
+  });
+
+  it('writes nothing when nothing changes, and tells nobody', async () => {
+    const { t } = await seated();
+    const [one, two] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    const written = () => t.db.prepare('SELECT total_changes() AS n').get()?.n;
+    const before = written();
+    const heard = two.received.length;
+    const tab = await t.hello(tokens[0]);
+    t.drop(tab);
+    t.drop(await t.hello());
+    await t.say(one, { type: 'back' });
+    await t.say(two, { type: 'act', version: 0, action: roll });
+    t.room.alarm();
+    expect(written()).toBe(before);
+    expect(two.received.slice(heard).map((message) => message.type)).toEqual(['refused']);
+    // An action with its deadline: the row of the game and the batch. The alarm is a third one on the host.
+    await t.say(one, { type: 'act', version: 0, action: roll });
+    expect(written()).toBe(Number(before) + 2);
+  });
+
+  it('keeps the seat, the deadline and the state together when the write fails', async () => {
+    const { t, deadline } = await seated();
+    const two = [await t.hello(tokens[0]), await t.hello(tokens[1])][1] as TestSocket;
+    const before = [t.stored(), deadline(), two.received.length];
+    for (const when of ['BEFORE INSERT ON batches', 'BEFORE UPDATE ON seats']) {
+      t.db.exec(`CREATE TRIGGER full ${when} BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
+      t.clock.time = Number(before[1]);
+      expect(() => t.room.alarm()).toThrow('disk full');
+      expect([t.stored(), deadline(), two.received.length]).toEqual(before);
+      expect(t.db.prepare('SELECT SUM(away) AS n FROM seats').get()).toEqual({ n: 0 });
+      t.db.exec('DROP TRIGGER full');
+    }
+    t.room.alarm();
+    expect(awayIn(two)).toEqual([0]);
+  });
+
+  it('plays to the end when one of two closes the browser for good', async () => {
+    const { t, addsUp } = await seated();
+    const [one, two] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    await t.play([one, two], (state) => state.round > 3);
+    t.drop(one);
+    await t.play([two]);
+    expect(t.stored().status).toBe('finished');
+    expect(view(two.received).state).toEqual(t.state());
+    addsUp();
+    // Nobody is played for any more: the one who comes to see the result finds the seat their own.
+    expect([awayIn(two), table(two).deadline, t.alarms.at(-1) ?? null]).toEqual([[], null, null]);
+    const written = t.db.prepare('SELECT total_changes() AS n').get();
+    expect(table(await t.hello(tokens[0])).seats[0]).toEqual({ online: true, away: false });
+    expect(t.db.prepare('SELECT total_changes() AS n').get()).toEqual(written);
+  });
+
+  it('waits when both leave, and is played to the end by the one who comes back after a day', async () => {
+    const { t, deadline, addsUp } = await seated();
+    const [one, two] = [await t.hello(tokens[0]), await t.hello(tokens[1])];
+    await t.play([one, two], (state) => state.round > 3);
+    t.drop(two);
+    t.drop(one);
+    const { version } = t.stored();
+    t.pass(DAY);
+    expect([t.stored().version, deadline()]).toEqual([version, null]);
+    const back = await t.hello(tokens[1], version as number);
+    expect(back.received.map((message) => message.type)).toEqual(['table']);
+    const seen = await t.hello(tokens[1]);
+    await t.play([seen]);
+    expect(t.stored().status).toBe('finished');
+    expect(view(seen.received).state).toEqual(t.state());
+    addsUp();
+  });
+});

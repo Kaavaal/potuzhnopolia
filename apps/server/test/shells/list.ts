@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { SeatTaken, ServerMessage } from '@game/protocol';
 import { type GameState, RULES_VERSION } from '@game/rules';
@@ -12,8 +13,10 @@ import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { parse } from 'yaml';
+import type { NewSeat } from '../../src/room/store.js';
 import { batches, choose, view } from '../helpers/client.js';
-import { PERSON } from '../helpers/room.js';
+import { PERSON, peopleAt } from '../helpers/room.js';
+import { SHORT } from './short.js';
 
 export const server = fileURLToPath(new URL('../..', import.meta.url));
 export const SEED = 'shells';
@@ -89,6 +92,37 @@ interface Client {
   until(done: () => boolean): Promise<void>;
 }
 
+// `received` is shared by the sockets of one browser, over a restart too.
+async function connectTo(address: string, received: ServerMessage[] = []): Promise<Client> {
+  const socket = new WebSocket(address);
+  socket.on('message', (message) => {
+    const text = String(message);
+    if (text !== 'pong') received.push(JSON.parse(text) as ServerMessage);
+  });
+  socket.on('error', () => {});
+  await once(socket, 'open');
+  return {
+    socket,
+    received,
+    send: (message) => socket.send(JSON.stringify(message)),
+    async until(done) {
+      while (!done()) await once(socket, 'message');
+    },
+  };
+}
+
+type Said = [token: string | null, after: number | null, received?: ServerMessage[]];
+async function helloTo(address: string, ...[token, after, received]: Said) {
+  const client = await connectTo(address, received);
+  const before = client.received.length;
+  client.send({ type: 'hello', token, after, rules: RULES_VERSION });
+  // Every answer to a hello ends with the table.
+  await client.until(() => client.received.slice(before).some((message) => message.type === 'table'));
+  return client;
+}
+
+const addressOf = ({ url }: Running, gameId: string) => `${url.replace('http', 'ws')}/api/games/${gameId}/socket`;
+
 export function shellSuite(name: string, start: Start) {
   describe(name, { timeout: 60_000 }, () => {
     let data: string;
@@ -104,7 +138,7 @@ export function shellSuite(name: string, start: Start) {
       rmSync(data, { recursive: true, force: true });
     });
 
-    const address = (gameId: string) => `${running.url.replace('http', 'ws')}/api/games/${gameId}/socket`;
+    const address = (gameId: string) => addressOf(running, gameId);
 
     async function call(method: 'get' | 'post', path: string, route: string, body?: unknown) {
       const response = await fetch(running.url + route, {
@@ -122,33 +156,8 @@ export function shellSuite(name: string, start: Start) {
       return body as SeatTaken;
     }
 
-    // `received` is shared by the sockets of one browser, over a restart too.
-    async function connect(gameId: string, received: ServerMessage[] = []): Promise<Client> {
-      const socket = new WebSocket(address(gameId));
-      socket.on('message', (message) => {
-        const text = String(message);
-        if (text !== 'pong') received.push(JSON.parse(text) as ServerMessage);
-      });
-      socket.on('error', () => {});
-      await once(socket, 'open');
-      return {
-        socket,
-        received,
-        send: (message) => socket.send(JSON.stringify(message)),
-        async until(done) {
-          while (!done()) await once(socket, 'message');
-        },
-      };
-    }
-
-    async function hello(gameId: string, token: string | null, after: number | null, received?: ServerMessage[]) {
-      const client = await connect(gameId, received);
-      const before = client.received.length;
-      client.send({ type: 'hello', token, after, rules: RULES_VERSION });
-      // Every answer to a hello ends with the table.
-      await client.until(() => client.received.slice(before).some((message) => message.type === 'table'));
-      return client;
-    }
+    const connect = (gameId: string) => connectTo(address(gameId));
+    const hello = (gameId: string, ...said: Said) => helloTo(address(gameId), ...said);
 
     async function play(client: Client, stop: (state: GameState) => boolean) {
       for (;;) {
@@ -282,6 +291,80 @@ export function shellSuite(name: string, start: Start) {
       expect(batches(one.received)).toHaveLength(1);
       expect(batches(two.received)).toEqual(batches(one.received));
       one.socket.close();
+      two.socket.close();
+    });
+  });
+}
+
+// The alarm of a shell, with the times of short.ts. `begin` writes a game of these people into a running server.
+export function alarmSuite(
+  name: string,
+  start: Start,
+  begin: (server: Running, data: string, gameId: string, people: NewSeat[]) => Promise<void>,
+) {
+  describe(`the alarm of ${name}`, { timeout: 60_000 }, () => {
+    const tokens = ['a'.repeat(43), 'b'.repeat(43)] as const;
+    let data: string;
+    let running: Running;
+
+    beforeAll(async () => {
+      data = mkdtempSync(join(tmpdir(), 'alarm-'));
+      running = await start(data);
+    }, 60_000);
+
+    afterAll(async () => {
+      await running?.kill();
+      rmSync(data, { recursive: true, force: true });
+    });
+
+    async function newGame() {
+      const gameId = crypto.randomUUID();
+      await begin(running, data, gameId, await peopleAt([0, 2], tokens));
+      return gameId;
+    }
+    const tables = (client: Client) => client.received.filter((message) => message.type === 'table');
+    const waited = { seat: 0, leftMs: expect.any(Number) };
+
+    // The stand-in has rolled for seat 0, and seat 2 decides without a deadline.
+    async function played(client: Client) {
+      await client.until(() => tables(client).at(-1)?.seats[0]?.away === true);
+      expect(batches(client.received)).toHaveLength(1);
+      expect(batches(client.received)[0]?.events[0]).toMatchObject({ type: 'rolled', seat: 0 });
+      expect(tables(client).at(-1)?.deadline).toBeNull();
+    }
+
+    it('rings when the time is up (AC-52)', async () => {
+      const gameId = await newGame();
+      const one = await helloTo(addressOf(running, gameId), tokens[0], null);
+      expect(tables(one).at(-1)?.deadline).toBeNull();
+      const began = Date.now();
+      const two = await helloTo(addressOf(running, gameId), tokens[1], null);
+      expect(tables(two).at(-1)?.deadline).toEqual(waited);
+      await played(two);
+      expect(Date.now() - began).toBeGreaterThan(SHORT.decision * 1000 - 100);
+      await one.until(() => tables(one).at(-1)?.seats[0]?.away === true);
+      expect(batches(one.received)).toEqual(batches(two.received));
+      one.socket.close();
+      two.socket.close();
+    });
+
+    it('rings after a restart with a deadline that has passed, for whoever is there (AC-52, AC-53)', async () => {
+      const gameId = await newGame();
+      await helloTo(addressOf(running, gameId), tokens[0], null);
+      const before = await helloTo(addressOf(running, gameId), tokens[1], null);
+      expect(tables(before).at(-1)?.deadline).toEqual(waited);
+      await running.kill();
+      expect(batches(before.received)).toEqual([]);
+      await setTimeout(SHORT.decision * 1000);
+      running = await start(data);
+
+      // Nothing was played while nobody was there; now seat 2 waits for seat 0 the whole time.
+      const began = Date.now();
+      const two = await helloTo(addressOf(running, gameId), tokens[1], null);
+      expect(view(two.received).version).toBe(0);
+      expect(tables(two).at(-1)).toMatchObject({ seats: { 0: { online: false, away: false } }, deadline: waited });
+      await played(two);
+      expect(Date.now() - began).toBeGreaterThan(SHORT.decision * 1000 - 100);
       two.socket.close();
     });
   });

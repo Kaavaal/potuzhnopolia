@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { NewGame } from '@game/protocol';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
+import type { Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
 import type { Attachment, Socket, Sql, Value } from '../room/ports.js';
 import { Room } from '../room/room.js';
@@ -36,10 +37,11 @@ function socketOf(ws: WebSocket): Socket {
 }
 
 export class RoomObject extends DurableObject<Env> {
-  private readonly room: Room;
+  protected readonly room: Room;
 
-  // Runs again every time the room wakes up: what it must remember is in its database or with its sockets.
-  constructor(ctx: DurableObjectState, env: Env) {
+  // Runs again every time the room wakes up: what it must remember is in its database or with its sockets. The platform
+  // gives no `seconds`, only a test does.
+  constructor(ctx: DurableObjectState, env: Env, seconds?: Seconds) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.room = new Room({
@@ -60,6 +62,7 @@ export class RoomObject extends DurableObject<Env> {
             .map(socketOf),
       },
       chances: chances(env.CHANCE_SEED),
+      seconds,
     });
   }
 
