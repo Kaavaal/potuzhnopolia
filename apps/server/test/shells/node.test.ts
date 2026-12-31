@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -19,11 +20,13 @@ const start = async (data: string, home = server): Promise<Running> => {
 
 shellSuite('the Node spare', (data) => start(data));
 
+// The names of the files the process has open.
+const opened = ({ pid }: Running) => spawnSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' }).stdout;
+
 it('holds the database of a game open only while it has sockets', async () => {
   const data = mkdtempSync(join(tmpdir(), 'open-'));
   const running = await start(data);
-  // The names of the files the process has open.
-  const open = () => spawnSync('lsof', ['-p', String(running.pid), '-Fn'], { encoding: 'utf8' }).stdout;
+  const open = () => opened(running);
   try {
     const response = await fetch(`${running.url}/api/games`, { method: 'POST', body: JSON.stringify(PERSON) });
     const { gameId } = (await response.json()) as { gameId: string };
@@ -53,7 +56,7 @@ it('answers 503 when the database cannot be read (AC-37)', async () => {
   }
 }, 30_000);
 
-it('outlives a bad range, a rebuilt page, a file it cannot read and an address full of dots', async () => {
+it('outlives a bad range, a rebuilt page, a file it cannot read, an address full of dots and a cut download', async () => {
   // A copy of the server: the page beside the real one belongs to whoever built it.
   const root = mkdtempSync(join(tmpdir(), 'page-'));
   const home = join(root, 'apps/server');
@@ -67,6 +70,7 @@ it('outlives a bad range, a rebuilt page, a file it cannot read and an address f
   writeFileSync(join(page, 'old.js'), 'old');
   writeFileSync(join(page, 'locked.js'), 'locked');
   chmodSync(join(page, 'locked.js'), 0);
+  writeFileSync(join(page, 'big.js'), Buffer.alloc(20_000_000));
   const running = await start(join(root, 'data'), home);
   const get = (path: string, headers = {}) => fetch(running.url + path, { headers });
   try {
@@ -76,6 +80,16 @@ it('outlives a bad range, a rebuilt page, a file it cannot read and an address f
     expect((await get('/health')).status).toBe(200);
     const dots = await fetch(`${running.url}/${'aaa.'.repeat(30)}a!`, { signal: AbortSignal.timeout(5_000) });
     expect([dots.status, await dots.text()]).toEqual([200, 'the first page']);
+
+    expect((await (await get('/big.js')).arrayBuffer()).byteLength).toBe(20_000_000);
+    const { hostname, port } = new URL(running.url);
+    const line = connect(Number(port), hostname);
+    // The second answer waits in the queue behind the first.
+    line.write('GET /big.js HTTP/1.1\r\nHost: game\r\n\r\n'.repeat(2));
+    await once(line, 'readable');
+    await vi.waitFor(() => expect(opened(running).match(/big\.js/g)).toHaveLength(2));
+    line.destroy();
+    await vi.waitFor(() => expect(opened(running)).not.toContain('big.js'));
 
     rmSync(join(page, 'old.js'));
     writeFileSync(join(page, 'index.html'), 'the page after a rebuild');

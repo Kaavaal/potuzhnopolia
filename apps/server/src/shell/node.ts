@@ -172,7 +172,10 @@ const server = createServer({ keepAlive: true, keepAliveInitialDelay: 30_000 }, 
     if (response.headersSent) response.destroy();
     else response.writeHead(400).end();
   };
-  response.on('pipe', (file) => file.on('error', bad));
+  response.on('pipe', (file) => {
+    file.on('error', bad);
+    request.on('close', () => file.destroy());
+  });
   delete request.headers.range;
   try {
     const url = address(request);
