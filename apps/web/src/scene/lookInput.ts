@@ -1,29 +1,13 @@
 // What the look's scene is told, made from the game's board and state. The look keeps its own words: they end here.
-// shortcut: these types are the fields the scene reads; take Space and GameState from @game/rules when the engine is in.
+import type { GameState, Seat, Space, SpaceType } from '@game/rules';
 
-export type SpaceType =
-  'start' | 'street' | 'transport' | 'connection' | 'cashback' | 'notice' | 'tax' | 'jail' | 'gojail' | 'rest';
-export type Piece = 'varenyk' | 'melon' | 'mug' | 'corn';
-export type Dice = readonly [number, number];
+export type Dice = NonNullable<GameState['dice']>;
+export type BoardSpace = Pick<Space, 'i' | 'type' | 'g' | 'price'>;
+export type SceneSeat = Pick<Seat, 'piece' | 'position' | 'bankrupt'>;
 
-export interface BoardSpace {
-  i: number;
-  type: SpaceType;
-  g?: number;
-  price?: number;
-}
-
-export interface SceneSeat {
-  piece: Piece;
-  position: number;
-  bankrupt: boolean;
-}
-
-export interface SceneState {
+export interface SceneState extends Pick<GameState, 'deeds' | 'dice'> {
   /** By seat: the index is the seat id. */
   seats: readonly SceneSeat[];
-  deeds: Readonly<Record<number, { owner: number; floors: number }>>;
-  dice: Dice | null;
 }
 
 export type LookType = Exclude<SpaceType, 'transport' | 'connection' | 'cashback' | 'notice'> | keyof typeof OLD;

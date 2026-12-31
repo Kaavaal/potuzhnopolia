@@ -1,7 +1,7 @@
 // The board without WebGL, behind the same commands as the 3D scene. Owners, floors and the marked space are said by the
 // words over the board, which are not the scene's; here only the pieces and the dice move.
 import './still.css';
-import type { Piece } from './lookInput.js';
+import type { Piece } from '@game/rules';
 import { LABELS, PTS } from './stillPlaces.js';
 import type { Look, Model, SceneEvents } from './types.js';
 
@@ -237,9 +237,12 @@ export function createStill(
       };
       if (!sprite) {
         sprite = image;
+        image.addEventListener('error', () => {
+          sprite = undefined;
+        });
         image.src = '/img/spaces.webp';
       }
-      if (image.complete) paint();
+      if (image.complete && image.naturalWidth > 0) paint();
       else image.addEventListener('load', paint, { once: true });
     },
     stats: () => ({}),

@@ -57,6 +57,27 @@ test('a font that does not load leaves the 3D scene', async ({ page }) => {
   expect(await kind(page)).toBe('3d');
 });
 
+test('a place card on the still board gets its picture after a request that failed', async ({ page }) => {
+  await open(page, '?still');
+  const card = (space: number) =>
+    page.evaluate(async (space) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 360;
+      canvas.height = 270;
+      dev.scene?.show(canvas, space);
+      await new Promise((loaded) => setTimeout(loaded, 500));
+      return !!canvas
+        .getContext('2d')
+        ?.getImageData(0, 0, 360, 270)
+        .data.some((v) => v > 0);
+    }, space);
+  await page.route('**/img/spaces.webp', (route) => route.abort());
+  expect(await card(11)).toBe(false);
+  expect(await card(12)).toBe(false);
+  await page.unroute('**/img/spaces.webp');
+  expect(await card(13)).toBe(true);
+});
+
 test('pieces of the still board slide only where motion is wanted and never after a snapshot', async ({ page }) => {
   await open(page, '?still');
   const sliding = await page.evaluate(() => {
