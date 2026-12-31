@@ -13,6 +13,7 @@ import { soundDesk, soundKit } from './kit.js';
 export function createSound({ context, random }) {
   let audio = null,
     loop = null,
+    level = 0,
     on = false;
   const volume = { fx: 50, city: 50 };
   const loud = (/** @type {Bus} */ bus) => (volume[bus] / 100) ** 1.6 * 2.1;
@@ -27,6 +28,15 @@ export function createSound({ context, random }) {
     const { ac, desk } = audio;
     desk.main.gain.cancelScheduledValues(ac.currentTime);
     desk.main.gain.setTargetAtTime(to, ac.currentTime, seconds);
+  }
+  function drift() {
+    if (level > 0 && on && volume.city) {
+      loop ??= audio?.city.air() ?? null;
+      loop?.set(level);
+    } else {
+      loop?.stop();
+      loop = null;
+    }
   }
   function open() {
     try {
@@ -54,6 +64,7 @@ export function createSound({ context, random }) {
       on = true;
       audio.ac.resume().catch(() => {});
       fade(1, 0.05);
+      drift();
     },
     // For sound switched off or a hidden page: mute() fades out, suspend() a moment later lets the audio sleep.
     mute() {
@@ -67,19 +78,15 @@ export function createSound({ context, random }) {
     setVolume(bus, value) {
       volume[bus] = value;
       mix();
+      drift();
     },
     play: player('fx'),
     playCity: player('city'),
     // The sea and the hum of the town, 0 to 1: the nearer the camera, the louder. 0 takes the loops away.
-    /** @param {number} level */
-    air(level) {
-      if (level > 0 && on && volume.city) {
-        loop ??= audio?.city.air() ?? null;
-        loop?.set(level);
-      } else {
-        loop?.stop();
-        loop = null;
-      }
+    /** @param {number} value */
+    air(value) {
+      level = value;
+      drift();
     },
     get live() {
       return audio ? audio.fx.live + audio.city.live : 0;

@@ -42,7 +42,7 @@ type Ctx = ReturnType<Parameters<typeof createSound>[0]['context']>;
 type Out = Parameters<typeof soundKit>[1];
 
 class Node {
-  to = new Set<Node>();
+  to = new Set<Partial<Node>>();
   onended: (() => void) | null = null;
   stopped = false;
   gain = param();
@@ -52,7 +52,7 @@ class Node {
   loop = false;
   type = '';
   curve: unknown = null;
-  connect(node: Node) {
+  connect(node: Partial<Node>) {
     this.to.add(node);
   }
   disconnect() {
@@ -66,14 +66,17 @@ class Node {
 
 function param() {
   const nothing = () => {};
-  return {
+  const made = {
     value: 0,
     setValueAtTime: nothing,
     linearRampToValueAtTime: nothing,
     exponentialRampToValueAtTime: nothing,
-    setTargetAtTime: nothing,
+    setTargetAtTime: (value: number) => {
+      made.value = value;
+    },
     cancelScheduledValues: nothing,
   };
+  return made;
 }
 
 function fake() {
@@ -110,8 +113,16 @@ function fake() {
       ac.state = 'closed';
     },
   };
-  const reaches = (from: Node): boolean => [...from.to].some((next) => next === ac.destination || reaches(next));
-  return { ac, nodes, sources, heard: () => nodes.filter(reaches).length };
+  const reaches = (from: Partial<Node>): boolean =>
+    [...(from.to ?? [])].some((next) => next === ac.destination || reaches(next));
+  return {
+    ac,
+    nodes,
+    sources,
+    heard: () => nodes.filter(reaches).length,
+    gains: () => nodes.filter(reaches).map((from) => from.gain.value),
+    playing: () => sources.filter((from) => !from.stopped && reaches(from)).length,
+  };
 }
 
 function page() {
@@ -183,6 +194,40 @@ describe('sound', () => {
     expect(sound.live).toBe(0);
     sound.play('tap');
     expect(sound.live).toBe(1);
+  });
+
+  it('starts the air on resume at the level set before it', () => {
+    const { sound, audio } = page();
+    sound.air(0.3);
+    sound.resume();
+    expect(audio.playing()).toBeGreaterThan(0);
+    expect(audio.gains()).toContain(0.3);
+  });
+
+  it('brings the air back after a mute at the level set meanwhile', () => {
+    const { sound, audio } = page();
+    sound.resume();
+    sound.air(0.3);
+    sound.mute();
+    sound.air(0.9);
+    expect(audio.playing()).toBe(0);
+    sound.resume();
+    expect(audio.playing()).toBeGreaterThan(0);
+    expect(audio.gains()).toContain(0.9);
+  });
+
+  it('takes the air away at city volume 0 and brings it back with the volume', () => {
+    const { sound, audio } = page();
+    sound.resume();
+    sound.air(0.3);
+    sound.setVolume('city', 0);
+    expect(audio.playing()).toBe(0);
+    sound.setVolume('city', 50);
+    expect(audio.playing()).toBeGreaterThan(0);
+    expect(audio.gains()).toContain(0.3);
+    sound.air(0);
+    sound.setVolume('city', 80);
+    expect(audio.playing()).toBe(0);
   });
 
   it('goes on without audio', () => {

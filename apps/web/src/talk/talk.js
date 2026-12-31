@@ -4,7 +4,7 @@
 // A line with every place filled in is at most 45 characters.
 // A voice keeps its character and its gender; its name is drawn for every game from NAMES, so the lines always agree with it.
 // cautious: money lives in labelled envelopes, she sighs before every purchase. Says «ви».
-// steady: short dry sentences about tea and repairs, never an exclamation mark. Says «ви».
+// steady: short dry sentences about tea and repairs, no exclamation mark in the lines of its own. Says «ви».
 // bold: a great man with an empty wallet, every sentence is an announcement. Says «ти».
 /** @typedef {import('@game/rules').BotProfile} BotProfile */
 /** @typedef {import('@game/rules').Piece} Piece */
@@ -31,6 +31,7 @@ export const NAMES = {
   ],
 };
 // Jokes about the piece a bot got this time, without gender; `call` is said to the person about theirs while they think.
+// All voices share them, so here the steady one may have an exclamation mark.
 /** @type {Readonly<Record<Piece, { call: string } & Partial<Record<TalkEvent, readonly string[]>>>>} */
 export const PIECE_TALK = {
   varenyk: {
