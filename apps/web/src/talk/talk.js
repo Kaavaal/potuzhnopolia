@@ -2,7 +2,7 @@
 // What the bots say. Plain data: TALK[bot][event] and REPLIES[bot][event], when to say it is in when.js.
 // {place} is the name of a space, {sum} is short money ("1,26 млн ₴"), {player} is another bot in the vocative.
 // A line with every place filled in is at most 45 characters.
-// A voice keeps its character and its gender; its name is drawn for every game from NAMES, so the lines always agree with it.
+// A voice keeps its character and its gender. Its name comes from the caller and has the same gender, so the lines agree with it.
 // cautious: money lives in labelled envelopes, she sighs before every purchase. Says «ви».
 // steady: short dry sentences about tea and repairs, no exclamation mark in the lines of its own. Says «ви».
 // bold: a great man with an empty wallet, every sentence is an announcement. Says «ти».
@@ -10,26 +10,6 @@
 /** @typedef {import('@game/rules').Piece} Piece */
 /** @typedef {'buy' | 'refuse' | 'start' | 'build' | 'payYou' | 'rentYou' | 'cardPlus' | 'cardMinus' | 'park' | 'low' |
  *   'youThink' | 'youBold' | 'tow' | 'group' | 'bankrupt' | 'win'} TalkEvent */
-// who, у кого, кому, and the vocative
-/** @type {Readonly<Record<BotProfile, readonly (readonly [string, string, string, string])[]>>} */
-export const NAMES = {
-  cautious: [
-    ['Копійка', 'Копійки', 'Копійці', 'Копійко'],
-    ['Гречка', 'Гречки', 'Гречці', 'Гречко'],
-    ['Галушка', 'Галушки', 'Галушці', 'Галушко'],
-    ['Пампушка', 'Пампушки', 'Пампушці', 'Пампушко'],
-  ],
-  steady: [
-    ['Бублик', 'Бублика', 'Бублику', 'Бублику'],
-    ['Борщик', 'Борщика', 'Борщику', 'Борщику'],
-    ['Сирник', 'Сирника', 'Сирнику', 'Сирнику'],
-  ],
-  bold: [
-    ['Перчик', 'Перчика', 'Перчику', 'Перчику'],
-    ['Деруник', 'Деруника', 'Дерунику', 'Дерунику'],
-    ['Калач', 'Калача', 'Калачу', 'Калачу'],
-  ],
-};
 // Jokes about the piece a bot got this time, without gender; `call` is said to the person about theirs while they think.
 // All voices share them, so here the steady one may have an exclamation mark.
 /** @type {Readonly<Record<Piece, { call: string } & Partial<Record<TalkEvent, readonly string[]>>>>} */
