@@ -206,9 +206,13 @@ function crowded(): GameState {
   return { ...recording.start, round: 7, turn: 0, phase: 'buy', deeds: { ...MOCKUP.deeds }, seats };
 }
 
-async function showing(page: Page, state: GameState, recent: GameEvent[] = []) {
+// `answer` is what the room says to the first action of the person; without it the action stays unanswered.
+async function showing(page: Page, state: GameState, recent: GameEvent[] = [], answer?: GameEvent[]) {
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
     ws.onMessage((message) => {
+      if (answer && String(message).includes('"type":"act"')) {
+        ws.send(JSON.stringify({ type: 'events', from: 1, version: 2, events: answer }));
+      }
       if (!String(message).includes('"type":"hello"')) return;
       ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent }));
     });
@@ -242,9 +246,17 @@ const faults = (page: Page, parts: string[]) =>
     for (const row of document.querySelectorAll('.seat')) {
       const box = row.getBoundingClientRect();
       if (box.width === 0) continue;
-      for (const inner of row.querySelectorAll('.worth, .cash')) {
+      for (const inner of row.querySelectorAll('.worth, .cash b')) {
         const at = inner.getBoundingClientRect();
         if (at.right > box.right + 0.5 || at.left < box.left) found.push(`a sum is cut: ${inner.textContent}`);
+      }
+      const mark = row.querySelector('.low > :first-child');
+      const end = (mark?.lastElementChild ?? mark)?.getBoundingClientRect().right ?? 0;
+      const cash = row.querySelector('.cash');
+      for (const part of cash?.children ?? []) {
+        const at = part.getBoundingClientRect();
+        const seen = at.bottom > (cash?.getBoundingClientRect().top ?? 0) + 1;
+        if (seen && at.left < end) found.push(`a mark runs into: ${row.querySelector('.low')?.textContent}`);
       }
       const who = row.querySelector('.who')?.getBoundingClientRect();
       const worth = row.querySelector('.worth')?.getBoundingClientRect();
@@ -288,6 +300,37 @@ for (const [width, height] of [
       await expect(page.locator('.seat').first()).toBeVisible();
       expect(await faults(page, ['.head', '.line', '.drop'])).toEqual([]);
     }
+  });
+}
+
+// For 6 s the person's row shows what they have just paid beside their cash, the pound marks a row for longer, and a
+// whole district adds a star: the cash stays whole in all of them.
+for (const [width, height] of [
+  [1440, 900],
+  [1000, 1000],
+  [868, 1070],
+  [851, 1070],
+  [800, 1000],
+  [667, 375],
+  [390, 844],
+] as const) {
+  test(`cash is whole beside what has just been paid at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = crowded();
+    const seats = state.seats.map((seat, i) => ({ ...seat, inJail: i < 2 }));
+    await showing(page, { ...state, phase: 'roll', seats }, [], [
+      { type: 'finePaid', seat: 0, amount: 600_000 },
+      { type: 'rentPaid', seat: 0, to: 2, space: 39, amount: 10_640_000 },
+    ]);
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /^Сплатити/ }).click();
+    if (width < 600) await page.locator('.line').click();
+    const mine = page.locator('li[data-seat="0"] .low');
+    await expect(mine.locator('.flash')).toHaveText('−11,24\u00a0млн');
+    await expect(mine.locator('b')).toHaveText('101,1\u00a0млн');
+    await expect(mine.locator('b')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('li[data-seat="1"] .held')).toHaveText('штраф');
+    expect(await faults(page, ['.players'])).toEqual([]);
   });
 }
 

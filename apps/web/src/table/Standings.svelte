@@ -175,7 +175,7 @@ const line = $derived(
                   {#if row.stars}<span>★{row.stars > 1 ? ` ${row.stars}` : ''}</span>{/if}
                 </span>
               {/if}
-              <span class="cash">{uk.standings.cash} <b><Counter value={row.cash} /></b></span>
+              <span class="cash"><span>{uk.standings.cash}</span> <b><Counter value={row.cash} /></b></span>
             </span>
           </button>
         </li>
@@ -293,6 +293,16 @@ const line = $derived(
     letter-spacing: -0.02em;
     white-space: nowrap;
   }
+  /* where the word has no room it wraps up out of sight, and the sum stays whole */
+  .low .cash {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-end;
+    justify-content: flex-end;
+    column-gap: 0.25em;
+    height: 1lh;
+    overflow: hidden;
+  }
   .low b {
     color: var(--color-text);
     font-weight: 600;
@@ -301,7 +311,7 @@ const line = $derived(
     display: flex;
     align-items: center;
     gap: 7px;
-    min-width: 0;
+    flex: none;
   }
   .turn,
   .held,
