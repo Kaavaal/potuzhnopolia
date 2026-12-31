@@ -482,7 +482,7 @@ function key(event: KeyboardEvent) {
   }
   @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
     .card {
-      max-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      max-height: calc(100dvh - 14px - var(--foot) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
     .card.place .cap {
       min-height: 112px;
