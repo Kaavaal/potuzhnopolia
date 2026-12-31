@@ -43,6 +43,26 @@ const PIPS: Record<number, number[]> = {
 const CELL_W = 360;
 const CELL_H = 270;
 
+// The space under a point of the board's square, both in per cent. The picture is taken from the front: rows are level,
+// columns lean inwards. A corner is 1.68 columns wide, the near and the far row are 2.5 side spaces deep.
+function spaceAt(x: number, y: number) {
+  const point = (space: number) => PTS[space] ?? [0, 0];
+  const between = (a: number, b: number, axis: 0 | 1) => Math.abs(point(a)[axis] - point(b)[axis]);
+  const [far, near] = [between(24, 25, 0), between(5, 6, 0)];
+  const lean = (y - point(25)[1]) / between(5, 25, 1);
+  const column = (x - 50) / (far + (near - far) * lean);
+  const [low, high] = [between(11, 12, 1), between(18, 19, 1)];
+  const below = (y - point(11)[1]) / low - 0.5;
+  const above = (point(19)[1] - y) / high - 0.5;
+  if (Math.abs(column) > 6.18 || below > 2.5 || above > 2.5) return undefined;
+  const across = Math.abs(column) < 4.5 ? Math.round(column) + 5 : column < 0 ? 0 : 10;
+  if (below > 0) return across;
+  if (above > 0) return 30 - across;
+  if (across > 0 && across < 10) return undefined;
+  const up = PTS.slice(11, 20).filter((_, k) => k > 0 && y < (point(10 + k)[1] + point(11 + k)[1]) / 2).length;
+  return across ? 11 + up : 39 - up;
+}
+
 function sign(piece: Piece) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -93,6 +113,20 @@ export function createStill(
       if (look.armed) events.onDice?.();
     });
     return die;
+  });
+
+  let press: { x: number; y: number; slop: number } | null = null;
+  root.addEventListener('pointerdown', (event) => {
+    press = { x: event.clientX, y: event.clientY, slop: event.pointerType === 'touch' ? 10 : 4 };
+  });
+  root.addEventListener('pointermove', (event) => {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > press.slop) press = null;
+  });
+  root.addEventListener('click', (event) => {
+    if (!press) return;
+    const f = board.getBoundingClientRect();
+    const space = spaceAt(((event.clientX - f.left) / f.width) * 100, ((event.clientY - f.top) / f.height) * 100);
+    if (space !== undefined) events.onTile?.(space);
   });
 
   let fast = false;

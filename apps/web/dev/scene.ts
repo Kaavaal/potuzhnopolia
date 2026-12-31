@@ -26,11 +26,15 @@ async function mount(state: SceneState = MOCKUP, me: number | null = Number(quer
   const onDice = () => {
     dev.presses++;
   };
-  const scene = await loadScene({ stage, board: BOARD, state, me, reduced, onDice, still: query.has('still') });
+  const onTile = (space: number) => {
+    dev.tiles.push(space);
+  };
+  const still = query.has('still');
+  const scene = await loadScene({ stage, board: BOARD, state, me, reduced, onDice, onTile, still });
   const view = query.get('view');
   scene.setPad(pad());
-  scene.setMode(view === 'all' || view === 'follow' || view === 'far' ? view : narrow ? 'follow' : 'all');
-  scene.day(Number(query.get('time') ?? 0));
+  void scene.setMode(view === 'all' || view === 'follow' || view === 'far' ? view : narrow ? 'follow' : 'all');
+  void scene.day(Number(query.get('time') ?? 0));
   scene.rare = null;
   return scene;
 }
@@ -44,6 +48,8 @@ export const dev = {
   reduced: undefined as boolean | undefined,
   /** How many times the dice were pressed while armed. */
   presses: 0,
+  /** The spaces that were pressed, in order. */
+  tiles: [] as number[],
 };
 Object.assign(window, { dev });
 if (!query.has('empty')) dev.scene = await mount();

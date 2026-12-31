@@ -35,6 +35,7 @@ export interface ZoomInfo {
   tile: number | null;
 }
 
+/** The still board has no walk, no camera and no town: `onStep`, `onZoom` and `onTown` stay silent there. */
 export interface SceneEvents {
   onView?: (places: LabelPlace[]) => void;
   onZoom?: (zoom: ZoomInfo) => void;

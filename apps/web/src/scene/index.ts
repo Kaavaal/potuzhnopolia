@@ -164,7 +164,7 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
       const before = fast;
       own.setFast(true);
       state.seats.forEach((s, seat) => {
-        if (!s.bankrupt) own.jump(seat, s.position);
+        if (!s.bankrupt) void own.jump(seat, s.position);
       });
       own.setFast(true); // once more: it also turns the pieces as they stand on their new spaces
       if (state.dice) own.showDice(state.dice);
