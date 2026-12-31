@@ -1,0 +1,76 @@
+// What a component may read and call: nothing else of game/, api/ or listen/ is for table/. over/ and the scene take
+// BoardView. To build against the recorded game without a room: `pnpm --filter @game/web dev`, then `/?recorded`.
+import type { ServerMessage } from '@game/protocol';
+import type { Action, GameState, SeatId } from '@game/rules';
+import type { ConnectionState } from '../api/connection.js';
+
+export type { ConnectionState };
+
+export interface Toast {
+  title: string;
+  note?: string;
+  // Whose colour it takes.
+  seat?: SeatId;
+  at: 'board' | 'dice';
+}
+
+// What happened to the others since the person's turn. `sum` is what it was to the person: got, lost or 0.
+export interface RecapRow {
+  seat: SeatId;
+  text: string;
+  sum: number;
+}
+
+// The window after a forced sale, or after the person's own bankruptcy (design-spec.md section 10).
+export interface Sale {
+  rows: { space: number; amount: number }[];
+  paid: number;
+  missing: number;
+  left: number;
+  // The round of the bankruptcy.
+  bankrupt: number | null;
+}
+
+type Message<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+// For a frame loop: plain values, no rune stands behind them.
+export interface BoardView {
+  // The state on the screen, the same object as `GameView.shown`. Read it each frame.
+  readonly board: GameState | null;
+}
+
+// For components: every property redraws what reads it.
+export interface GameView {
+  // The state on the screen, one event behind what is being shown. Standings and prices come from the queries of
+  // @game/rules on it.
+  readonly shown: GameState | null;
+  // null: a viewer.
+  readonly yourSeat: SeatId | null;
+  readonly host: SeatId | null;
+  readonly connection: ConnectionState;
+  readonly gathering: Message<'gathering'> | null;
+  readonly table: Message<'table'> | null;
+  // Events are still being shown.
+  readonly playing: boolean;
+
+  // What this person has to decide on the state on the screen. A window that asks opens by this, and by
+  // `shown.auction` and `shown.trade`, never by `shown.phase`: a finished game keeps its last one.
+  choices(): Action[];
+  // False while the line is down or an action is on its way: the buttons that act are off.
+  readonly ready: boolean;
+  // Sends one of `choices()`; anything else, or anything while not ready, does nothing.
+  act(action: Action): void;
+  start(): void;
+  back(): void;
+
+  readonly toast: Toast | null;
+  // For the polite live region, sums in full.
+  readonly heard: string;
+  // Newest first.
+  readonly journal: string[];
+  // Set when the turn comes back, empty when nothing concerned anybody; null after the next roll or `closeRecap`.
+  readonly recap: RecapRow[] | null;
+  readonly sale: Sale | null;
+  closeRecap(): void;
+  closeSale(): void;
+}

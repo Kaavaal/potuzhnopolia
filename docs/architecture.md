@@ -97,6 +97,8 @@ apps/web/                       @game/web
   src/api/client.ts             createGame, takeSeat; the player token in localStorage
   src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, act
   src/game/store.svelte.ts      shown state, version, the queue of events, table (presence, deadline)
+  src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
+  src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber and the list
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece

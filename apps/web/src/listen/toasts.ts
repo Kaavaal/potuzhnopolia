@@ -2,8 +2,9 @@
 // forced sale. Waited for only as long as the toast is read.
 import type { GameEvent, GameState, SeatId } from '@game/rules';
 import type { Pace } from '../game/playback.js';
-import type { Sale, Store, Toast } from '../game/store.svelte.js';
+import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
+import type { Sale, Toast } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
