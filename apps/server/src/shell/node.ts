@@ -162,7 +162,8 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
 }
 
 // The built page, with index.html for every address of the game.
-const files = sirv(page, { single: true, dev: true, etag: true });
+const files = sirv(page, { dev: true, etag: true });
+const addresses = sirv(page, { dev: true, etag: true, single: true, ignores: false });
 const address = (request: IncomingMessage) => new URL(request.url ?? '/', 'http://localhost');
 
 const server = createServer({ keepAlive: true, keepAliveInitialDelay: 30_000 }, (request, response) => {
@@ -176,7 +177,8 @@ const server = createServer({ keepAlive: true, keepAliveInitialDelay: 30_000 }, 
   try {
     const url = address(request);
     if (/^\/(api\/|health$|metrics$)/.test(url.pathname)) answer(request, response, url).catch(bad);
-    else files(request, response);
+    else if (/\.\w+$/.test(url.pathname)) files(request, response);
+    else addresses(request, response);
   } catch (error) {
     bad(error);
   }
