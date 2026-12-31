@@ -54,6 +54,7 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
     },
   });
   store.send = connection.send;
+  store.hold = (all) => pace.hold(all);
 
   return {
     store,

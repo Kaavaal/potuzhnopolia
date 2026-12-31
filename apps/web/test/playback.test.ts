@@ -99,6 +99,59 @@ describe('playback', () => {
     expect(store.shown).toEqual(evolve(recording.start, events(0)[0] as GameEvent));
   });
 
+  it('stands still while a window waits, however long, and then goes on', async () => {
+    const { room, session, store, heard, played } = page();
+    room.accept();
+    room.publish();
+    const release = session.view.hold();
+    await vi.advanceTimersByTimeAsync(30_000);
+    // The event that was being shown is finished, the next one waits, and nothing was given up as too slow.
+    expect(heard).toEqual(events(0).slice(0, 1));
+    expect(store.shown).toEqual(evolve(recording.start, events(0)[0] as GameEvent));
+    expect(store.playing).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
+    release();
+    await played();
+    expect(heard).toEqual(events(0));
+    expect(store.shown).toEqual(room.state());
+  });
+
+  it('lets a window that is only read hold the bots, not the person', async () => {
+    const { room, session, store, heard, played } = page();
+    room.accept();
+    // The bots open the game, so the first event is theirs.
+    const release = session.view.hold(false);
+    room.publish();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(heard).toEqual([]);
+    release();
+    await played();
+    // The person's own throw is shown with the window open.
+    session.view.hold(false);
+    room.publish();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.shown?.dice).toEqual((events(1)[0] as { dice: unknown }).dice);
+  });
+
+  it('forgets a held playback when a snapshot comes', async () => {
+    const { room, session, store, played } = page();
+    room.accept();
+    const release = session.view.hold();
+    room.publish();
+    room.head = 4;
+    room.socket.receive({
+      type: 'snapshot',
+      yourSeat: recording.yourSeat,
+      host: recording.yourSeat,
+      version: room.version(),
+      state: room.state(),
+      recent: [],
+    });
+    release();
+    await played();
+    expect(store.shown).toEqual(room.state());
+  });
+
   it('shows a snapshot at once, without playing it', () => {
     const { room, store, heard, drawn } = page({ head: 3 });
     room.accept();

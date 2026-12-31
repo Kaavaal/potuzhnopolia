@@ -253,6 +253,7 @@ The store keeps `shown` (the state on the screen) and a queue of batches not yet
 3. A person's buttons come from `legalActions(shown, yourSeat)` and work only while the queue is empty.
 4. **An event is applied even if showing it failed.** Each subscriber is called in its own `try`; a scene promise that throws or
    takes longer than 10 s is dropped with a line in the console. One broken animation froze the whole mock-up for good.
+   A window that waits for a person is not a subscriber: it holds the playback between events, outside this limit.
 5. An event `evolve` does not know (the tab is older than the room) cannot be applied: the page logs it, forgets its version and
    says `hello` again, so a snapshot brings the state.
 
@@ -284,7 +285,7 @@ friend's, has one pace.
 | «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the turn that is being played, or goes on when playback waits |
-| an open window, the tour | bots wait at the next pause; the tour stops the own piece too. Only in a game with one person |
+| an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 
 A `snapshot` is shown at once without playback; so is everything that came while the page was hidden, and the play-out after the

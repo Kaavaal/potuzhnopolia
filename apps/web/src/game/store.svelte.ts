@@ -42,6 +42,8 @@ export class Store implements GameView, BoardView {
   recent: GameEvent[] = [];
   // Given by the session; false when there is no line.
   send: (message: ClientMessage) => boolean = () => false;
+  // Given by the session: the gate of the playback.
+  hold: GameView['hold'] = () => () => {};
 
   // Answers 'gap' when batches were missed.
   receive(message: ServerMessage): 'gap' | undefined {

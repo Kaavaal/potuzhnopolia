@@ -62,6 +62,9 @@ export interface GameView {
   act(action: Action): void;
   start(): void;
   back(): void;
+  // A window that waits for the person: playback stands still until the returned function is called. With `all` false
+  // only the bots wait, for a window that is read and not answered.
+  hold(all?: boolean): () => void;
 
   readonly toast: Toast | null;
   // For the polite live region, sums in full.
