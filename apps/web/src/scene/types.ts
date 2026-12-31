@@ -39,7 +39,8 @@ export interface SceneEvents {
   onView?: (places: LabelPlace[]) => void;
   onZoom?: (zoom: ZoomInfo) => void;
   onTile?: (space: number) => void;
-  onTown?: (line: string) => void;
+  /** A thing of the town may say something: which one, and where its words stand now. */
+  onTown?: (thing: { id: string; at: () => { x: number; y: number; foot: number } }) => void;
   onDice?: () => void;
   onStep?: (seat: number) => void;
 }
