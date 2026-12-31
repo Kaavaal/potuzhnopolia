@@ -7,8 +7,8 @@ const side = { deeds: [1, 3], cash: 100_000 };
 
 describe('parseClientMessage', () => {
   it.each([
-    { type: 'hello', token: null, after: null },
-    { type: 'hello', token: 'abc', after: 0 },
+    { type: 'hello', token: null, after: null, rules: 1 },
+    { type: 'hello', token: 'abc', after: 0, rules: 1 },
     { type: 'start' },
     { type: 'back' },
     act({ type: 'roll' }, 41),
@@ -35,11 +35,12 @@ describe('parseClientMessage', () => {
     { type: 'nothing' },
     { type: 'toString' },
     { type: 'start', seat: 1 },
-    { type: 'hello', token: null },
-    { type: 'hello', token: 1, after: null },
-    { type: 'hello', token: null, after: -1 },
-    { type: 'hello', token: null, after: 1.5 },
-    { type: 'hello', token: null, after: null, seat: 0 },
+    { type: 'hello', token: null, rules: 1 },
+    { type: 'hello', token: null, after: null },
+    { type: 'hello', token: 1, after: null, rules: 1 },
+    { type: 'hello', token: null, after: -1, rules: 1 },
+    { type: 'hello', token: null, after: 1.5, rules: 1 },
+    { type: 'hello', token: null, after: null, seat: 0, rules: 1 },
     { type: 'act', version: 0 },
     { ...act({ type: 'roll' }), seat: 0 },
     act({ type: 'roll' }, '0'),
@@ -58,7 +59,7 @@ describe('parseClientMessage', () => {
   it('refuses text that is not JSON, a __proto__ field and a message over the limit', () => {
     expect(parseClientMessage('{')).toBeNull();
     expect(parseClientMessage('{"type":"start","__proto__":1}')).toBeNull();
-    const long = JSON.stringify({ type: 'hello', token: 'a'.repeat(MAX_MESSAGE), after: null });
+    const long = JSON.stringify({ type: 'hello', token: 'a'.repeat(MAX_MESSAGE), after: null, rules: 1 });
     expect(parseClientMessage(long)).toBeNull();
   });
 });

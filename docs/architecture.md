@@ -209,14 +209,15 @@ state is read from the row, the seat and the version of a socket are attached to
 ## 7. How a browser gets updates
 
 One socket per page ([ADR-0009](adr/0009-events-go-to-everybody-over-a-websocket.md)). `connection.ts` is a small machine with
-four states:
+five states:
 
 | State | What happens | What the page shows |
 | --- | --- | --- |
-| connecting | open the socket, say `hello { token, after }` | the first time «Завантажуємо гру…», else nothing for 2 s |
+| connecting | open the socket, say `hello { token, after, rules }` | the first time «Завантажуємо гру…», else nothing for 2 s |
 | live | batches go to the queue, `act` is allowed | the game |
 | lost | the socket closed or `pong` did not come: again after 0.5, 1, 2, 4, then every 8 s, at once when the browser is `online` or the tab is seen again | after 2 s the bar «З’єднання втрачено, відновлюємо…»; the buttons that act are off |
 | gone | 404 | «Такої гри немає» |
+| outdated | `refused` with `outdated`: the room has newer rules. Nothing is retried; the page reloads once | «Гра оновилася. Перезавантажте сторінку.» with «Оновити», when one reload was not enough |
 
 `act` returns nothing. The page disables the buttons until its batch, a `refused` or a new `hello` comes.
 

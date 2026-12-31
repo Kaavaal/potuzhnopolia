@@ -287,7 +287,7 @@ In the last five rounds of a short game nothing is different from a long one: th
 | --- | --- | --- | --- | --- | --- |
 | Start | section 7 | «Створюємо гру…» | | plates of section 7 | the game opens |
 | Gathering | section 18 | as Game | «вільно, сяде бот» in a free seat | plates of section 18 | the game starts for everybody |
-| Game | the person's turn | the still board with «Завантажуємо гру…», no action buttons | «Мої» says «Поки нічого немає», the journal «Тут буде все, що сталося» | the bar of a lost connection: «З’єднання втрачено, відновлюємо…»; after a minute also the button «Оновити» | a toast for each event, «Продано!» on a purchase |
+| Game | the person's turn | the still board with «Завантажуємо гру…», no action buttons | «Мої» says «Поки нічого немає», the journal «Тут буде все, що сталося» | the bar of a lost connection: «З’єднання втрачено, відновлюємо…»; after a minute also the button «Оновити». A page older than the game: «Гра оновилася. Перезавантажте сторінку.» with «Оновити» | a toast for each event, «Продано!» on a purchase |
 | Game, conflict | | | | the board catches up, toast «Хід уже зроблено, можливо в іншій вкладці» | |
 | Game, viewer | board, standings, places, card, journal; bar «Ви тут глядач.» with «Почати свою гру» | as above | | «Такої гри немає», «Перевірте посилання», button «На головну» | |
 | Game, away | bar «Поки вас не було, за вас грав бот.» with «Я тут» | | | | the seat is back from its next decision |
