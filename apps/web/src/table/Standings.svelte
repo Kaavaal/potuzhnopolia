@@ -50,13 +50,15 @@ const told = $derived(rows.find((row) => row.seat === tip?.seat));
 const RAIL = '(min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px)';
 
 function tell(event: Event, row: StandingRow) {
-  const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  // Beside a rail, under a row of plates.
+  const seat = event.currentTarget as HTMLElement;
+  const at = seat.getBoundingClientRect();
+  const all = (seat.closest('ol') as HTMLElement).getBoundingClientRect();
+  // Beside a rail, under all the rows elsewhere.
   const beside = matchMedia(RAIL).matches;
   tip = {
     seat: row.seat,
     x: beside ? at.right / zoom + 10 : Math.max(8, Math.min(at.left / zoom, innerWidth / zoom - 310)),
-    y: beside ? at.top / zoom : at.bottom / zoom + 6,
+    y: beside ? at.top / zoom : all.bottom / zoom + 6,
   };
 }
 
