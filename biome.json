@@ -14,7 +14,7 @@
   },
   "overrides": [
     {
-      "includes": ["apps/**/*.ts", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
+      "includes": ["apps/**/*.ts", "apps/**/*.svelte", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
       "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
     }
   ],
