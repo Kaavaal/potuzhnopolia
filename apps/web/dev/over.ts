@@ -1,6 +1,7 @@
 // Development page, not a page of the game: the scene with the layer over it.
 // Without a query the moment of the mock-up, round 7. ?still (no WebGL) &pad=left,right,top,bottom &name=…
 // ?recorded or ?recorded=12: the recorded game from its 12th batch; `dev.act()` sends the first of the choices.
+import '../src/fonts.css';
 import '../src/tokens.css';
 import { BOARD, createGame, type GameState, type SeatId } from '@game/rules';
 import { createSession } from '../src/game/session.js';
