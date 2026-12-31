@@ -4,8 +4,8 @@
 | --- | --- |
 | `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, voices `BOTS`, ten names with their cases `NAMES`, jokes about the piece a bot got `PIECE_TALK` |
 | `when.js` | the rule below as `createTalk()`, no DOM and no timers; all numbers are in `WHEN` |
-| `places.js` | one line for each space, 12 cards, 4 tax lines |
-| `preview.html` | open it as a file: four rounds at the tempo of the game, then all texts |
+| `places.js` | one line for each space, the 8 cards, 4 tax lines, keyed by the ids of `@game/rules` |
+| `town.js` | what the town says when clicked, keyed by the things in the middle of the board |
 
 ## The rule
 
