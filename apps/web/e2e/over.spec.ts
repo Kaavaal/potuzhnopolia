@@ -1,0 +1,289 @@
+// The layer over the board in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
+import { expect, type Page, test } from '@playwright/test';
+import type { dev as Dev } from '../dev/over.js';
+
+declare const dev: typeof Dev;
+
+const SIZES = [
+  [1440, 900],
+  [868, 1070],
+  [390, 844],
+] as const;
+const ALL = Array.from({ length: 40 }, (_, space) => space);
+
+async function open(page: Page, query = '', [width, height]: readonly [number, number] = SIZES[1]) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/dev/over.html${query}`);
+  await page.waitForSelector('body[data-ready]');
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const settle = (page: Page) => page.waitForTimeout(400);
+
+// The four corners, on the screen, of every name and sum, under the matrix of its label: of a filled tag its whole
+// shape, else the text, without the clear padding around it.
+const words = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.over-labels .lab')].flatMap((lab) => {
+      if (lab.style.opacity === '0') return [];
+      const m = new DOMMatrix(getComputedStyle(lab).transform);
+      const [w, h] = [lab.offsetWidth, lab.offsetHeight];
+      const at = (x: number, y: number): [number, number] => [
+        m.e + m.a * (x - w / 2) + m.c * (y - h),
+        m.f + m.b * (x - w / 2) + m.d * (y - h),
+      ];
+      return [...lab.querySelectorAll<HTMLElement>('b, .tag:not(.none)')].flatMap((node) => {
+        if (getComputedStyle(node).display === 'none') return [];
+        const k = node.tagName === 'B' ? Number(lab.style.getPropertyValue('--sx')) || 1 : 1;
+        const middle = node.offsetLeft + node.offsetWidth / 2;
+        const clear = node.classList.contains('own') ? 0 : Number.parseFloat(getComputedStyle(node).paddingLeft);
+        const half = (node.offsetWidth * k) / 2 - clear;
+        const [left, right] = [middle - half, middle + half];
+        const [top, bottom] = [node.offsetTop, node.offsetTop + node.offsetHeight];
+        return [
+          {
+            space: Number(lab.dataset.space),
+            name: node.tagName === 'B',
+            quad: [at(left, top), at(right, top), at(right, bottom), at(left, bottom)],
+          },
+        ];
+      });
+    }),
+  );
+
+type Quad = [number, number][];
+
+// How deep two convex quads lie in each other, in pixels: the smallest of the overlaps along their edges' normals.
+function depth(a: Quad, b: Quad) {
+  let least = Number.POSITIVE_INFINITY;
+  for (const quad of [a, b]) {
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = quad[i] as [number, number];
+      const [x2, y2] = quad[(i + 1) % 4] as [number, number];
+      const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const along = ([x, y]: [number, number]) => (x * (y1 - y2) + y * (x2 - x1)) / length;
+      const [p, q] = [a.map(along), b.map(along)];
+      least = Math.min(least, Math.min(Math.max(...p), Math.max(...q)) - Math.max(Math.min(...p), Math.min(...q)));
+    }
+  }
+  return least;
+}
+
+// A line box is a little taller than its letters: the mock-up itself has 1 px of one in another.
+const AIR = 1.5;
+
+async function covered(page: Page) {
+  const list = await words(page);
+  return list.flatMap((a, i) =>
+    list
+      .slice(i + 1)
+      .filter((b) => a.space !== b.space && depth(a.quad, b.quad) > AIR)
+      .map((b) => `${a.space}/${b.space}`),
+  );
+}
+
+// A press in the middle of every name on the screen: the spaces the scene answers with, by the space of the name.
+async function press(page: Page) {
+  const { width, height } = page.viewportSize() as { width: number; height: number };
+  const wrong: string[] = [];
+  let pressed = 0;
+  for (const { space, name, quad } of await words(page)) {
+    const x = quad.reduce((sum, [px]) => sum + px, 0) / 4;
+    const y = quad.reduce((sum, [, py]) => sum + py, 0) / 4;
+    if (!name || x < 0 || y < 0 || x >= width || y >= height) continue;
+    await page.evaluate(() => dev.tiles.splice(0));
+    await page.mouse.click(x, y);
+    const got = await page.evaluate(() => dev.tiles[0]);
+    if (got !== space) wrong.push(`${space} gave ${got}`);
+    pressed++;
+  }
+  return { wrong, pressed };
+}
+
+// Every label lies where the scene says its space is.
+const astray = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.over-labels .lab')].flatMap((lab, i) => {
+      const m = new DOMMatrix(getComputedStyle(lab).transform);
+      const at = dev.places[i];
+      return at && Math.hypot(m.e - at.x, m.f - at.y) < 0.02 ? [] : [i];
+    }),
+  );
+
+test('the measure of covering sees a covered word', () => {
+  const box = (x: number): Quad => [
+    [x, 0],
+    [x + 10, 0],
+    [x + 10, 10],
+    [x, 10],
+  ];
+  expect(depth(box(0), box(4))).toBe(6);
+  expect(depth(box(0), box(20))).toBeLessThan(0);
+});
+
+for (const size of SIZES) {
+  test(`at ${size.join('x')} the words stay on their spaces, uncovered, and a press on one is a press on it`, async ({
+    page,
+  }) => {
+    await open(page, '', size);
+    await page.evaluate(() => dev.over.turn(null));
+    for (const mode of ['all', 'follow', 'far'] as const) {
+      await page.evaluate((mode) => dev.scene?.setMode(mode), mode);
+      await settle(page);
+      for (const moved of [false, true]) {
+        if (moved) {
+          await page.evaluate(() => {
+            dev.scene?.zoomBy(1.2);
+            dev.scene?.pan(1, 1);
+          });
+          await settle(page);
+        }
+        const where = `${mode}${moved ? ', moved' : ''}`;
+        expect(await astray(page), where).toEqual([]);
+        expect(await covered(page), where).toEqual([]);
+        const { wrong, pressed } = await press(page);
+        expect(wrong, where).toEqual([]);
+        expect(pressed, where).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  test(`at ${size.join('x')} the still board has the same words, and a press on each is a press on its space`, async ({
+    page,
+  }) => {
+    await open(page, '?still', size);
+    await page.evaluate(() => dev.over.turn(null));
+    await settle(page);
+    expect(await astray(page)).toEqual([]);
+    expect(await covered(page)).toEqual([]);
+    const { wrong, pressed } = await press(page);
+    expect(wrong).toEqual([]);
+    expect(pressed).toBe(ALL.length);
+  });
+
+  test(`at ${size.join('x')} the toast and the sign of the turn lie on no word`, async ({ page }) => {
+    await open(page, '', size);
+    await page.evaluate(() =>
+      dev.over.toast({ title: 'Бублик платить 250 тис ₴', note: 'Оренда за Rozetka, отримуєте ви', at: 'board' }),
+    );
+    await settle(page);
+    const all = await words(page);
+    for (const note of ['.over-toast', '.over-hint']) {
+      const box = await page.locator(note).boundingBox();
+      if (!box) throw new Error(`no ${note}`);
+      const quad: Quad = [
+        [box.x, box.y],
+        [box.x + box.width, box.y],
+        [box.x + box.width, box.y + box.height],
+        [box.x, box.y + box.height],
+      ];
+      expect(
+        all.filter((word) => depth(word.quad, quad) > AIR).map((word) => word.space),
+        note,
+      ).toEqual([]);
+    }
+  });
+}
+
+test('a name with a tag and an emoji is text everywhere', async ({ page }) => {
+  const name = '<b id=x>🙂ЩЩЩ';
+  await open(page, `?name=${encodeURIComponent(name)}`);
+  await page.evaluate((name) => {
+    dev.over.toast({ title: name, note: name, at: 'board' });
+    dev.over.heard(name);
+  }, name);
+  await expect(page.locator('.over-hint')).toContainText(`${name}, ваш хід!`);
+  await expect(page.locator('.over-toast')).toHaveText(`${name}${name}`);
+  await expect(page.locator('.over-heard')).toHaveText(name);
+  await expect(page.locator('#x')).toHaveCount(0);
+});
+
+test('the stamp falls on the open card and the sign of the turn gives way to it', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.over-hint')).toBeVisible();
+  await page.evaluate(() => {
+    dev.card.hidden = false;
+    dev.over.hear({ type: 'deedBought', seat: 0, space: 11, price: 1_500_000 }, dev.state);
+  });
+  await expect(page.locator('.over-stamp')).toHaveText('Продано!');
+  await expect(page.locator('.over-hint')).toBeHidden();
+  // Reduced motion, as these tests run: nothing of the layer moves.
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  // The state after the event: the card is about to close.
+  await page.evaluate(() => dev.over.show(dev.state, 0));
+  await expect(page.locator('.over-stamp')).toHaveCount(0);
+});
+
+test('after a long wait without a press the sign of the turn comes again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await open(page, '?still');
+  const hint = page.locator('.over-hint');
+  await page.clock.runFor(8000);
+  await expect(hint).not.toHaveClass(/again/);
+  await page.clock.runFor(2000);
+  await expect(hint).toHaveClass(/again/);
+});
+
+test('money flies between the rows, and a hurry takes it away', async ({ page }) => {
+  await open(page, '?rows');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => dev.over.hear({ type: 'rentPaid', seat: 2, to: 0, space: 29, amount: 250_000 }, dev.state));
+  await expect(page.locator('.over-coin')).toHaveCount(3);
+  await expect(page.locator('.over-delta')).toHaveText(['−250 тис ₴', '+250 тис ₴']);
+  await page.evaluate(() => dev.over.hurry());
+  await expect(page.locator('.over-values > *')).toHaveCount(0);
+});
+
+test('a recorded game is played with its toasts, and the page stays quiet', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await page.route('**/favicon.ico', (route) => route.fulfill({ body: '' }));
+  await open(page, '?recorded');
+  await expect(page.locator('.over-toast')).toBeVisible();
+  // The bots before the person play first.
+  await expect(page.locator('.over-hint')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => dev.act());
+  await expect(page.locator('.over-toast')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('ten mounts leave no nodes, listeners or timers behind', async ({ page }) => {
+  await page.addInitScript(() => {
+    const running = new Set<unknown>();
+    const [start, stop] = [window.setInterval, window.clearInterval];
+    window.setInterval = ((...args: Parameters<typeof start>) => {
+      const id = start(...args);
+      running.add(id);
+      return id;
+    }) as typeof start;
+    window.clearInterval = (id) => {
+      running.delete(id);
+      stop(id);
+    };
+    Object.assign(window, { intervals: () => running.size });
+  });
+  await open(page);
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Performance.enable');
+  const count = async () => {
+    await devtools.send('HeapProfiler.collectGarbage');
+    const { metrics } = await devtools.send('Performance.getMetrics');
+    const listeners = metrics.find(({ name }) => name === 'JSEventListeners')?.value;
+    return page.evaluate(
+      (listeners) => ({
+        listeners,
+        elements: document.querySelectorAll('*').length,
+        intervals: (window as unknown as { intervals(): number }).intervals(),
+      }),
+      listeners,
+    );
+  };
+  await page.evaluate(() => dev.remount());
+  const once = await count();
+  await page.evaluate(() => {
+    for (let i = 0; i < 10; i++) dev.remount();
+  });
+  expect(await count()).toEqual(once);
+});
