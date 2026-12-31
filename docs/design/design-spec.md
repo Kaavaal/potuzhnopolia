@@ -409,6 +409,7 @@ the same two buttons and opens a window over the board:
 | the piece was taken a moment ago | «Цю фішку щойно взяли», the next free one is chosen |
 | four people sit already | «За столом уже четверо. Можна подивитися.» with «Дивитися» |
 | the game has started | the game as a viewer |
+| too many requests (429) | a plate «Забагато спроб поспіль. Спробуйте за хвилину.», the name and the piece the guest chose stay |
 
 **In the game.** Colours belong to seats, so everybody sees the same red, blue, magenta and black. In the row of the one who must
 decide and on the main button stands the time that is left, «Ходить Оля · 0:32»; the last 15 seconds are bold. A lost friend: «не
