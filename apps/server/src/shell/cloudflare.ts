@@ -12,6 +12,7 @@ import { Counter } from '../stats/counter.js';
 interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
   COUNTER: DurableObjectNamespace<CounterObject>;
+  LIMIT: RateLimit;
   CHANCE_SEED?: string;
 }
 
@@ -172,6 +173,10 @@ export default {
     const roomOf = (name: string) => env.ROOMS.get(env.ROOMS.idFromName(name), PLACE);
     const gameId = socketGame(new URL(request.url).pathname);
     if (gameId && request.headers.get('upgrade')?.toLowerCase() === 'websocket') return roomOf(gameId).fetch(request);
-    return handle(request, { rooms: roomOf as Rooms, metrics: () => counterOf(env).metrics() });
+    return handle(request, {
+      rooms: roomOf as Rooms,
+      metrics: () => counterOf(env).metrics(),
+      allowed: async () => (await env.LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? '' })).success,
+    });
   },
 };

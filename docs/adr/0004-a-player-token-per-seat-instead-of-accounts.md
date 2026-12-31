@@ -33,4 +33,5 @@ up in logs and in history. The room then knows the seat of the socket; no later 
   keeping among friends
 - a cleared browser storage loses the seat. Acceptable: a game lasts 10 to 25 minutes, and with friends a stand-in plays it
 - a seat cannot be moved to another device: the token would have to travel in a link
-- creating games and taking seats is open to anyone, so both routes get a rate limit before many people know the address
+- creating games and taking seats is open to anyone, so both routes have a rate limit for each address
+  ([architecture.md](../architecture.md) section 15)

@@ -13,6 +13,7 @@ import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { parse } from 'yaml';
+import { REQUESTS_A_MINUTE } from '../../src/limit.js';
 import { batches, choose, view } from '../helpers/client.js';
 import { PERSON } from '../helpers/room.js';
 import { SHORT } from './short.js';
@@ -84,14 +85,27 @@ function inContract(method: string, path: string, status: number, type: string, 
   expect(ajv.validate({ $ref: `api${ref}` }, JSON.parse(body)), ajv.errorsText()).toBe(true);
 }
 
-async function callTo({ url }: Running, method: 'get' | 'post', path: string, route: string, body?: unknown) {
+// Each call comes from an address of its own, as if through a proxy, so that the limit is met only on purpose.
+let calls = 0;
+const elsewhere = () => `10.0.${++calls >> 8}.${calls & 255}`;
+
+async function callTo(
+  { url }: Running,
+  method: 'get' | 'post',
+  path: string,
+  route: string,
+  body?: unknown,
+  from = elsewhere(),
+) {
   const response = await fetch(url + route, {
     method: method.toUpperCase(),
+    headers: { 'cf-connecting-ip': from, 'x-forwarded-for': `198.51.100.7, ${from}` },
     body: body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body),
   });
   const text = await response.text();
   inContract(method, path, response.status, response.headers.get('content-type') ?? '', text);
-  return { status: response.status, body: text && JSON.parse(text.startsWith('{') ? text : 'null') };
+  const retryAfter = response.headers.get('retry-after');
+  return { status: response.status, retryAfter, body: text && JSON.parse(text.startsWith('{') ? text : 'null') };
 }
 
 async function createIn(running: Running, change: Partial<NewGame> = {}) {
@@ -171,8 +185,8 @@ export function shellSuite(name: string, start: Start) {
 
     const address = (gameId: string) => addressOf(running, gameId);
 
-    const call = (method: 'get' | 'post', path: string, route: string, body?: unknown) =>
-      callTo(running, method, path, route, body);
+    const call = (method: 'get' | 'post', path: string, route: string, body?: unknown, from?: string) =>
+      callTo(running, method, path, route, body, from);
     const newGame = (change?: Partial<NewGame>) => createIn(running, change);
     const sit = (gameId: string, person?: unknown) => sitAt(running, gameId, person);
     const connect = (gameId: string) => connectTo(address(gameId));
@@ -219,6 +233,21 @@ export function shellSuite(name: string, start: Start) {
       inContract('get', socket, response.statusCode as number, 'application/json', body);
       expect(response.statusCode).toBe(404);
       refused.terminate();
+    });
+
+    it('refuses the request after the last allowed one of a minute, to one address alone', async () => {
+      // Both shells count from the start of a minute of the clock.
+      const left = 60_000 - (Date.now() % 60_000);
+      if (left < 5000) await setTimeout(left);
+      const from = '192.0.2.1';
+      const create = (address?: string) => call('post', '/api/games', '/api/games', {}, address);
+      for (let i = 0; i < REQUESTS_A_MINUTE; i++) expect((await create(from)).status).toBe(400);
+      const refused = { status: 429, retryAfter: '60', body: { error: { code: 'too_many_requests' } } };
+      expect(await create(from)).toMatchObject(refused);
+      const { gameId } = await newGame({ friends: true });
+      expect(await call('post', SEATS, `/api/games/${gameId}/seats`, FRIEND, from)).toMatchObject(refused);
+      expect((await create()).status).toBe(400);
+      expect((await sit(gameId)).status).toBe(201);
     });
 
     it('answers ping, and refuses a message that is too long or not text', async () => {

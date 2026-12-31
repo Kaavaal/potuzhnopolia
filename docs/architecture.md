@@ -86,6 +86,7 @@ apps/server/                    @game/server
   src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
   src/room/incoming.ts          what is waited for before a room is called: the hash of a player token
   src/http.ts                   the routes of openapi.yaml, the same for both shells
+  src/limit.ts                  how many games and seats an address may ask for, on the spare
   src/shell/cloudflare.ts       the Worker and the Durable Object class around Room; the region wish, passed at get()
   src/shell/node.ts             http, ws, node:sqlite and timers around Room
   src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
@@ -163,7 +164,7 @@ because two shells and the tests stand behind it.
 ```
 apps/web  ->  packages/protocol  <-  apps/server
     \_________  packages/rules  _________/          protocol -> rules (types only)
-inside the server:   shell  ->  http, room, stats;   http  ->  room/incoming;   stats  ->  room/ports;   room  ->  ports, @game/rules, @game/protocol
+inside the server:   shell  ->  http, limit, room, stats;   http  ->  room/incoming;   stats  ->  room/ports;   room  ->  ports, @game/rules, @game/protocol
 inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame  ->  api/client;   i18n is open to all but scene and sound
 ```
 
@@ -489,6 +490,13 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 - a new version does not necessarily close sockets; games stay, and a page with other rules than the room's is told to reload
   ([protocol.md](protocol.md) section 3)
 - `/health` asks a room's database; `/metrics` reads the shared counter
+- `POST /api/games` and `POST .../seats` take 30 requests a minute from one address, both routes together, then answer 429. Four
+  friends behind one router are one address. At their worst minute each opens a table (4), then three sit down at one of them (3) and
+  each meets a taken name twice and a taken piece twice (12): 19, and a third is left to spare. An evening of games asks for 4 in 8 minutes or more. The limit slows one
+  careless script, it does not guard the day's quota: 30 games a minute, 16 rows each, use up the free 100 000 rows in about 3.5 hours
+- on Cloudflare the binding `LIMIT` counts, in each of its locations and not exactly; the spare counts in memory. The address of a
+  person is the key of that count and nothing else: it is not stored in a database and not logged. Behind a proxy the spare believes
+  `X-Forwarded-For` only from a proxy on the same machine; behind another one all people would be one address
 - Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
 - configuration: `CHANCE_SEED` for tests and demos. `SHORT_GAME_GIFT` (rules.md section 8) is a constant in `room.ts`, not a
   setting. There are no secrets

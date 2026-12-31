@@ -172,7 +172,13 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorBody'
     TooMany:
-      description: Too many requests from this address. Try again in a minute.
+      description: >-
+        More than 30 new games and seats together in one minute from this address. Try again in a minute.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
       content:
         application/json:
           schema:

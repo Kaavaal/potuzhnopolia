@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import sirv from 'sirv';
 import { WebSocket, WebSocketServer } from 'ws';
 import { failure, handle, type Rooms, socketGame } from '../http.js';
+import { limiter } from '../limit.js';
 import { chances } from '../room/chance.js';
 import { SECONDS, type Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
@@ -192,6 +193,15 @@ function accept(ws: WebSocket, name: string, table: Table) {
   room.connected(socket);
 }
 
+const allowed = limiter(Date.now);
+
+// A proxy on this machine adds the address it was called from at the end; anybody else could write what they like.
+function addressOf({ socket, headers }: IncomingMessage) {
+  const from = socket.remoteAddress ?? '';
+  const proxied = /^(::1|(::ffff:)?127\..*)$/.test(from) && String(headers['x-forwarded-for'] ?? '');
+  return proxied ? (proxied.split(',').at(-1) as string).trim() : from;
+}
+
 async function answer(request: IncomingMessage, response: ServerResponse, url: URL) {
   // Enough for http.ts to refuse what is too long, the rest is drained.
   const chunks: Buffer[] = [];
@@ -203,7 +213,7 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   const bare = request.method === 'GET' || request.method === 'HEAD';
   const reply = await handle(
     new Request(url, { method: request.method ?? 'GET', body: bare ? null : Buffer.concat(chunks) }),
-    { rooms, metrics: () => counter((all) => all.metrics(Date.now())) },
+    { rooms, metrics: () => counter((all) => all.metrics(Date.now())), allowed: () => allowed(addressOf(request)) },
   );
   response.writeHead(reply.status, Object.fromEntries(reply.headers));
   response.end(Buffer.from(await reply.arrayBuffer()));

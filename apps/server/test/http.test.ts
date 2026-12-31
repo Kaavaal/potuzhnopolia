@@ -17,7 +17,11 @@ function server() {
     return found;
   };
   const counter = new Counter(nodeSql(new DatabaseSync(':memory:')));
-  const ways: Ways = { rooms: (name) => room(name).room, metrics: () => counter.metrics(Date.now()) };
+  const ways: Ways = {
+    rooms: (name) => room(name).room,
+    metrics: () => counter.metrics(Date.now()),
+    allowed: () => t.allowed,
+  };
   const call = async (method: string, path: string, body?: unknown) => {
     const text = typeof body === 'string' ? body : body === undefined ? null : JSON.stringify(body);
     const response = await handle(new Request(`http://game${path}`, { method, body: text }), ways);
@@ -27,7 +31,8 @@ function server() {
     const { status, body: text } = await call('POST', path, body);
     return { status, body: JSON.parse(text as string) };
   };
-  return { made, room, call, post };
+  const t = { made, room, call, post, allowed: true };
+  return t;
 }
 
 const UNKNOWN = '/api/games/00000000-0000-4000-8000-000000000000';
@@ -164,6 +169,20 @@ describe('the other routes', () => {
     expect((await server().call(method, path)).status).toBe(status);
   });
 
+  it('answers 429 to a new game and a new seat above the limit, and to nothing else', async () => {
+    const t = server();
+    const { gameId } = (await t.post('/api/games', { ...PERSON, friends: true })).body;
+    t.allowed = false;
+    const { size } = t.made;
+    for (const path of ['/api/games', `/api/games/${gameId}/seats`]) {
+      const { status, body } = await t.post(path, person);
+      expect([status, body.error.code]).toEqual([429, 'too_many_requests']);
+    }
+    expect(t.made.size).toBe(size);
+    for (const path of ['/health', '/metrics']) expect((await t.call('GET', path)).status).toBe(200);
+    expect((await t.call('GET', `/api/games/${gameId}/socket`)).status).toBe(426);
+  });
+
   it('asks for an upgrade at the socket of a game that exists', async () => {
     const { call, post } = server();
     const { gameId } = (await post('/api/games', PERSON)).body;
@@ -182,7 +201,11 @@ describe('the other routes', () => {
       throw new Error('/secret/path: file is not a database');
     };
     const ask = async (path: string, init?: RequestInit) => {
-      const response = await handle(new Request(`http://game${path}`, init), { rooms: broken, metrics: broken });
+      const response = await handle(new Request(`http://game${path}`, init), {
+        rooms: broken,
+        metrics: broken,
+        allowed: () => true,
+      });
       return [response.status, await response.json()];
     };
     expect(await ask('/health')).toEqual([503, { error: { code: 'unavailable', message: expect.any(String) } }]);
