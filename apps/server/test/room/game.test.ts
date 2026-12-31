@@ -1,5 +1,6 @@
-import { actor, evolve, type GameState, legalActions, type SeatId } from '@game/rules';
+import { actor, evolve, type GameState, GROUPS, legalActions, type SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
+import { chances } from '../../src/room/chance.js';
 import { batches, view } from '../helpers/client.js';
 import { GAME_ID, makeTestRoom, peopleAt, rigged, type TestSocket } from '../helpers/room.js';
 
@@ -33,6 +34,38 @@ describe.each([
     expect(new Set(state.seats.map((each) => each.name)).size).toBe(4);
     expect(new Set(state.seats.map((each) => each.piece)).size).toBe(4);
     expect(table).toEqual({ type: 'table', seats: Array(4).fill({ online: true, away: false }), deadline: null });
+  });
+
+  it('starts a short game that differs in the mode and the gift only (AC-02)', async () => {
+    const t = makeTestRoom({ rebuild });
+    await t.create({ mode: 'short' });
+    const { deeds, ...state } = t.state();
+    const long = makeTestRoom({ rebuild });
+    await long.create();
+    expect({ ...state, mode: 'long', deeds: {} }).toEqual(long.state());
+    expect(t.db.prepare('SELECT mode, version FROM room').get()).toEqual({ mode: 'short', version: 0 });
+
+    const owners = Object.values(deeds).map((deed) => deed?.owner);
+    expect(owners.sort()).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect(Object.values(deeds).every((deed) => deed?.floors === 0)).toBe(true);
+    const districts = ([0, 1, 2, 3] as const).map((seat) => {
+      const places = Object.keys(deeds)
+        .map(Number)
+        .filter((space) => deeds[space]?.owner === seat);
+      return GROUPS.findIndex((group) => places.every((space) => group.spaces.includes(space)));
+    });
+    expect(new Set(districts).size).toBe(4);
+    for (const district of districts) expect([2, 3, 4, 5, 6]).toContain(district);
+  });
+
+  it('deals another gift with another seed, and the same one with the same', async () => {
+    const deeds = async (seed: string) => {
+      const t = makeTestRoom({ rebuild, source: chances(seed) });
+      await t.create({ mode: 'short' });
+      return t.state().deeds;
+    };
+    expect(await deeds('a')).toEqual(await deeds('a'));
+    expect(await deeds('a')).not.toEqual(await deeds('b'));
   });
 
   it('plays a long game to the end: whole batches, the same for everybody (AC-20, AC-50)', async () => {

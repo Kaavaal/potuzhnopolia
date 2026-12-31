@@ -5,6 +5,7 @@ import {
   actor,
   apply,
   createGame,
+  drawDeal,
   IllegalAction,
   type Mode,
   RULES_VERSION,
@@ -19,6 +20,8 @@ import type { Alarm, Clock, Socket, Sockets, Sql } from './ports.js';
 import { HOST_SEAT, seatTable } from './seating.js';
 import { type NewSeat, type Playing, Store } from './store.js';
 
+// The gift of a short game is on (docs/rules.md section 8).
+const SHORT_GAME_GIFT = true;
 const RECENT_EVENTS = 40;
 const SOCKET_LIMIT = 20;
 const TRY_AGAIN_LATER = 1013;
@@ -63,10 +66,9 @@ export class Room {
     this.ports.sql.run('SELECT name FROM sqlite_master');
   }
 
-  // The seat of the host, who holds this token. null: not built yet, gathering is task 6.1 and the gift of a short game
-  // is slice 5.
+  // The seat of the host, who holds this token. null: not built yet, gathering is task 6.1.
   create(gameId: string, { mode, name, piece, friends }: NewGame, tokenHash: string): SeatId | null {
-    if (friends || mode !== 'long') return null;
+    if (friends) return null;
     this.begin(gameId, mode, [{ seat: HOST_SEAT, name, piece, tokenHash }]);
     return HOST_SEAT;
   }
@@ -74,7 +76,9 @@ export class Room {
   // A game for these people, the first of them the host. Bots take the other seats.
   begin(gameId: string, mode: Mode, people: NewSeat[]) {
     const chance = this.ports.chances(0);
-    const state = createGame({ mode, deal: null, seats: seatTable(people, chance.random) });
+    const seats = seatTable(people, chance.random);
+    const deal = mode === 'short' && SHORT_GAME_GIFT ? drawDeal(chance.random) : null;
+    const state = createGame({ mode, deal, seats });
     // A bot moves at once when it sits in seat 0.
     const first = runBots(state, chance.next, []);
     this.store.create(gameId, mode, people, first.state, first.events, this.ports.clock.now());

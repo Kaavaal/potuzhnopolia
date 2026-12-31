@@ -76,9 +76,9 @@ describe('POST /api/games', () => {
     expect(made.size).toBe(0);
   });
 
-  it.each([{ friends: true }, { mode: 'short' }])('refuses %j, which is not built yet', async (change) => {
+  it('refuses friends, which are not built yet', async () => {
     const { made, post } = server();
-    const answer = await post('/api/games', { ...PERSON, ...change });
+    const answer = await post('/api/games', { ...PERSON, friends: true });
     expect([answer.status, answer.body.error.code]).toEqual([400, 'invalid']);
     expect([...made.values()].map((t) => t.room.exists())).toEqual([false]);
   });

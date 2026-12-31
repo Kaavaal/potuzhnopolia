@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import type { SeatTaken, ServerMessage } from '@game/protocol';
+import type { NewGame, SeatTaken, ServerMessage } from '@game/protocol';
 import { type GameState, RULES_VERSION } from '@game/rules';
 import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -150,8 +150,8 @@ export function shellSuite(name: string, start: Start) {
       return { status: response.status, body: text && JSON.parse(text.startsWith('{') ? text : 'null') };
     }
 
-    async function newGame() {
-      const { status, body } = await call('post', '/api/games', '/api/games', PERSON);
+    async function newGame(change: Partial<NewGame> = {}) {
+      const { status, body } = await call('post', '/api/games', '/api/games', { ...PERSON, ...change });
       expect(status).toBe(201);
       return body as SeatTaken;
     }
@@ -240,39 +240,46 @@ export function shellSuite(name: string, start: Start) {
       expect((await closed)[0]).toBe(answered);
     });
 
-    it('plays a long game to its end, killed and started again in the middle (AC-22, AC-23)', async () => {
-      const { gameId, playerToken } = await newGame();
-      const history: ServerMessage[] = [];
-      let mine = await hello(gameId, playerToken, null, history);
-      const lagging = await hello(gameId, null, null);
-      await play(mine, (state) => state.round > 4);
-      await lagging.until(() => view(lagging.received).version === view(history).version);
-      const seen = view(lagging.received).version;
-      lagging.socket.close();
-      const before = await play(mine, (state) => state.round > 12);
-      expect(before.status).toBe('active');
-      const { version } = view(history);
+    // Somebody drops out early in the game, the server is killed later.
+    it.each([
+      ['long', 4, 12],
+      ['short', 2, 5],
+    ] as const)(
+      'plays a %s game to its end, killed and started again in the middle (AC-22, AC-23)',
+      async (mode, early, later) => {
+        const { gameId, playerToken } = await newGame({ mode });
+        const history: ServerMessage[] = [];
+        let mine = await hello(gameId, playerToken, null, history);
+        const lagging = await hello(gameId, null, null);
+        await play(mine, (state) => state.round > early);
+        await lagging.until(() => view(lagging.received).version === view(history).version);
+        const seen = view(lagging.received).version;
+        lagging.socket.close();
+        const before = await play(mine, (state) => state.round > later);
+        expect(before.status).toBe('active');
+        const { version } = view(history);
 
-      const killed = running.url;
-      await running.kill();
-      await expect(fetch(`${killed}/health`)).rejects.toThrow();
-      running = await start(data);
+        const killed = running.url;
+        await running.kill();
+        await expect(fetch(`${killed}/health`)).rejects.toThrow();
+        running = await start(data);
 
-      // Without a version: the state as it was. With one: exactly the batches after it.
-      const fresh = await hello(gameId, playerToken, null);
-      expect(view(fresh.received)).toEqual({ state: before, version, seat: 0 });
-      const missed = await hello(gameId, null, seen);
-      const sent = batches(history.filter((message) => message.type !== 'events' || message.from >= seen));
-      expect(batches(missed.received)).toEqual(sent);
-      expect(sent.length).toBeGreaterThan(0);
+        // Without a version: the state as it was. With one: exactly the batches after it.
+        const fresh = await hello(gameId, playerToken, null);
+        expect(view(fresh.received)).toEqual({ state: before, version, seat: 0 });
+        const missed = await hello(gameId, null, seen);
+        const sent = batches(history.filter((message) => message.type !== 'events' || message.from >= seen));
+        expect(batches(missed.received)).toEqual(sent);
+        expect(sent.length).toBeGreaterThan(0);
 
-      mine = await hello(gameId, playerToken, version, history);
-      const end = await play(mine, () => false);
-      expect(end.status).toBe('finished');
-      const last = await hello(gameId, null, null);
-      expect(view(last.received).state).toEqual(view(history).state);
-      for (const client of [mine, fresh, missed, last]) client.socket.close();
-    });
+        mine = await hello(gameId, playerToken, version, history);
+        const end = await play(mine, () => false);
+        expect(end).toMatchObject({ status: 'finished', mode });
+        const last = await hello(gameId, null, null);
+        expect(view(last.received).state).toEqual(view(history).state);
+        for (const client of [mine, fresh, missed, last]) client.socket.close();
+      },
+    );
 
     it('applies one of two actions sent at once, and both sockets hear it (AC-22, AC-50)', async () => {
       const { gameId, playerToken } = await newGame();
