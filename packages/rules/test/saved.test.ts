@@ -66,6 +66,8 @@ describe('a saved game (red: raise RULES_VERSION and upgrade it, never remake th
         const folded = step.events.reduce(evolve, state);
         expect(isDeepStrictEqual(folded, step.state), 'the state is the fold of its events').toBe(true);
         state = folded;
+        const whole = state.seats.every((seat) => Number.isInteger(seat.cash) && seat.cash >= 0);
+        expect(whole, 'cash is whole and not negative').toBe(true);
       }
       expect(state.result?.standings.map((row) => row.place)).toEqual([1, 2, 3, 4]);
     }
