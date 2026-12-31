@@ -48,7 +48,7 @@ finds an error.
 | `pnpm start` | builds the web and starts the game at `http://localhost:8787` in the local engine of Durable Objects. No account, no internet after `pnpm install`. Phones in the same Wi-Fi can open it too |
 | `pnpm start:node` | the same game on the spare: one Node process, one SQLite file per game in `data/` |
 | `pnpm dev` | Vite with reload, `/api` and its sockets go to a local room |
-| `pnpm check` | format, types, tests, `arch:check`: the gate before a commit |
+| `pnpm check` | format, lint, types, tests with the coverage of the rules, `arch:check`: the gate before a commit |
 | `pnpm run release` | publishes; needs the owner's Cloudflare account, started by hand. Not `pnpm deploy`: that is a command of pnpm itself |
 
 ## 2. Packages and folders
@@ -180,7 +180,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
 | state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
 
-`pnpm check` runs the format check, types, tests and `arch:check` for the whole workspace and is the gate before a commit.
+`pnpm check` runs the format and lint check, types, tests with coverage and `arch:check` for the whole workspace and is the gate before a commit.
 
 ## 5. One action, one synchronous call
 
@@ -490,7 +490,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 
 | Level | Tool | What it proves |
 | --- | --- | --- |
-| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode |
+| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode. `pnpm check` also counts coverage of `packages/rules/src`: at least 97% of lines and 90% of branches, no floor for `apps/` |
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
 | shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
