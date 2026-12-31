@@ -190,25 +190,25 @@ for (const size of SIZES) {
     await settle(page);
     expect(await underNotes(page)).toEqual([]);
   });
+}
 
+// The phones narrower than the mock-up's too: the room that the page keeps there is the same.
+for (const size of [...SIZES, [360, 800], [375, 667], [375, 812]] as const) {
   test(`at ${size.join('x')} a note lies on no word wherever the camera follows the piece`, async ({ page }) => {
-    await open(page, '', size);
+    await open(page, size[0] < 390 ? '?pad=0,0,94,82' : '', size);
     await page.evaluate(() => dev.scene?.setMode('follow'));
     await settle(page);
     const wrong: string[] = [];
-    for (const note of ['toast', 'hint']) {
-      await page.evaluate((note) => {
-        dev.over.turn(note === 'hint' ? 'Магнат' : null);
-        dev.over.toast(
-          note === 'toast'
-            ? {
-                title: 'Володимирчик платить 250 тис ₴',
-                note: 'Оренда за Львівські круасани, отримує Пампушка',
-                at: 'board',
-              }
-            : null,
-        );
-      }, note);
+    const notes = {
+      hint: null,
+      rent: { title: 'Володимирчик платить 250 тис ₴', note: 'Оренда за Львівські круасани, отримує Пампушка' },
+      card: { title: 'Прийшла посилка. Паспорт узяли, номер забули. Ідемо на пошту.', note: 'Володимирчик' },
+    };
+    for (const [note, said] of Object.entries(notes)) {
+      await page.evaluate((said) => {
+        dev.over.turn(said ? null : 'Магнат');
+        dev.over.toast(said && { ...said, at: 'board' });
+      }, said);
       for (const space of ALL) {
         // The camera has jumped and drawn nothing yet when the page shows the state.
         await page.evaluate((space) => {

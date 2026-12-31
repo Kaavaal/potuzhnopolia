@@ -184,10 +184,7 @@
   margin-top: 3px;
   line-height: 1.25;
 }
-/* Among the words of a phone only a narrow note finds room: the lines wrap. */
-.over-note.mini {
-  max-width: 172px;
-}
+/* The small note of a phone: its lines wrap, notes.ts says how narrow it is. */
 .over-toast.mini {
   padding: 6px 10px 7px;
   font-size: 15px;
