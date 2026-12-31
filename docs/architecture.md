@@ -311,13 +311,13 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `rolled` | `roll(dice)` | the sum, over the dice | dice |
 | `moved` | `move(seat, path, speed)` | | steps of the piece |
 | `salaryPaid`, `cardCollected` | | toast | coins; a good card |
-| `purchaseOffered` | `highlight`, `reveal(space)` for me | the place card with two buttons, for me only | open |
+| `purchaseOffered` | | the place card with two buttons, for me only | open |
 | `cannotAfford`, `purchaseDeclined` | | toast | |
-| `auctionStarted` | `highlight(space)`, `reveal(space)` | the auction window | open |
+| `auctionStarted` | | the auction window | open |
 | `bidAsked` | | the seat is marked; for me the two buttons wake up | for me: your turn |
 | `bidPlaced`, `bidPassed` | | the state of the seat in the window | tap |
 | `auctionWon` | `raiseFlag` | stamp «Продано!», label, recap | purchase; a whole district |
-| `auctionUnsold` | `highlight(null)` | «Ніхто не взяв» | |
+| `auctionUnsold` | | «Ніхто не взяв» | |
 | `deedBought` | `raiseFlag` | stamp for me, toast, label | purchase; a whole district |
 | `rentPaid` | `pay(seat, to)` | toast in the owner's colour | coins out, coins in, or softer |
 | `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |
@@ -330,8 +330,13 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
 | `tradeDeclined` | | toast | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
-| `turnStarted` | `day()` and, in the last round, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
-| `gameFinished` | `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
+| `turnStarted` | `turn(seat)`; in a new round `day()` and, in the last one, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
+| `gameFinished` | `turn(-1)`; from slice 9 `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
+
+The space of the open card, of a purchase and of an auction is marked and brought into sight (`highlight`, `reveal`,
+`leave`) from the state on the screen, as the windows are, so it is right after a reload too. Before the scene has loaded
+nothing is asked of it; when it comes it is `reset` to the end of the event being shown, and so it is after a call that
+threw or never ended.
 
 **The layer over the scene.** Names and prices lie in the plane of their spaces and follow the camera every frame; toasts, the
 bubble, the hint and the tour look for room between them, and an open card moves the camera. This is one imperative module,
