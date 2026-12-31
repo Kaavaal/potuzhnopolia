@@ -1,5 +1,5 @@
-// A game saved in the middle, during an auction, by the engine of RULES_VERSION 1. A room keeps such a state between
-// releases (ADR-0002), so today's engine must still take it up and finish it.
+// A game saved in the middle, during an auction, by the engine of the rules version SAVED_BY. A room keeps such a
+// state between releases (ADR-0002), so today's engine must still take it up and finish it.
 // Red here? Saved games break: give the change a new RULES_VERSION and upgrade this state, never make a new fixture.
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   type GameState,
   type Piece,
   ROUND_LIMIT,
+  RULES_VERSION,
   type Seat,
 } from '../src/index.js';
 import fixture from './fixtures/saved-v1.json' with { type: 'json' };
@@ -33,10 +34,18 @@ type AsJson<T> = T extends string
 type OldSaveSoRaise_RULES_VERSION<T> = { [K in keyof T]: AsJson<T[K]> };
 const saved: OldSaveSoRaise_RULES_VERSION<GameState> = fixture;
 
+// The RULES_VERSION of the engine that wrote the fixture.
+const SAVED_BY = 1;
+
 const KINDS: Seat['kind'][] = ['human', 'bot'];
 const PIECES: Piece[] = ['varenyk', 'melon', 'mug', 'corn'];
 
 describe('a saved game (red: raise RULES_VERSION and upgrade it, never remake the fixture)', () => {
+  it('is of the rules version of the engine', () => {
+    // A room stores the version beside the state: after a bump, upgrade the saved state here as the room will.
+    expect(RULES_VERSION).toBe(SAVED_BY);
+  });
+
   it('has only words that the engine still knows', () => {
     expect(Object.keys(ROUND_LIMIT)).toContain(saved.mode);
     for (const seat of saved.seats) {
