@@ -61,7 +61,7 @@ packages/rules/                 @game/rules
   src/apply.ts                  createGame; apply: checks the action, runs the turn flow
   src/landing.ts                landing by space type, cards
   src/auction.ts                start, next seat to ask, end
-  src/trade.ts                  canTrade, position, tradeAnswer, the bot's offer
+  src/trade.ts                  canTrade, tradeAllowed, position, tradeAnswer, the bot's offer
   src/deal.ts                   drawDeal, the gift of a short game
   src/payment.ts                payment, liquidation, bankruptcy, finish
   src/queries.ts                actor, legalActions, canOffer, rentFor, nextBid, netWorth, standings
