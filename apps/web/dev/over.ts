@@ -92,6 +92,7 @@ if (query.has('page')) {
     back() {},
     hold: () => () => {},
     skip() {},
+    hurry() {},
     toast: null,
     heard: '',
     journal: [],

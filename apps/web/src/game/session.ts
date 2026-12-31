@@ -56,6 +56,7 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
   store.send = connection.send;
   store.hold = (all) => pace.hold(all);
   store.skip = playback.skip;
+  store.hurry = playback.hurryTurn;
 
   return {
     store,
@@ -68,7 +69,13 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
       if (hidden?.() ?? document.hidden) playback.update();
       else connection.wake();
     },
-    close: () => connection.close(),
+    // The game is left: nothing of it is played any more and no pause is waited out.
+    close() {
+      connection.close();
+      store.epoch++;
+      store.queue = [];
+      pace.hurry();
+    },
   };
 }
 

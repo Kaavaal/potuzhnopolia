@@ -45,6 +45,7 @@ export class Store implements GameView, BoardView {
   // Given by the session: the gate of the playback.
   hold: GameView['hold'] = () => () => {};
   skip: () => void = () => {};
+  hurry: () => void = () => {};
 
   // Answers 'gap' when batches were missed.
   receive(message: ServerMessage): 'gap' | undefined {
