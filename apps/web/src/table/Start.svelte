@@ -121,7 +121,8 @@ let height = $state(0);
     inset: 0;
     display: grid;
     overflow: auto;
-    padding: 12px;
+    padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
   }
   .start {
     margin: auto;

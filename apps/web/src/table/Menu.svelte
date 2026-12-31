@@ -233,7 +233,7 @@ function journal() {
     }
     .list {
       width: 240px;
-      max-height: calc(100dvh - 14px);
+      max-height: calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       overflow: auto;
     }
   }
