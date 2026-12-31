@@ -592,6 +592,62 @@ for (const [width, height] of [
   });
 }
 
+// Both answers of the pound stand under what is told: the longest recap, then a card that is read.
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 600],
+  [868, 1070],
+  [844, 390],
+  [700, 900],
+  [390, 844],
+  [360, 640],
+] as const) {
+  test(`the recap leaves both answers of the pound in sight at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    const seats = crowded().seats.map((seat, i) => ({ ...seat, inJail: i === 0 }));
+    const state: GameState = { ...crowded(), phase: 'roll', turn: 1, deeds: {}, seats };
+    const events: GameEvent[] = [
+      ...[1, 3, 6, 8, 9, 11].map((space) => ({ type: 'deedBought' as const, seat: 1 as const, space, price: 600_000 })),
+      { type: 'turnStarted', seat: 0, round: 7 },
+    ];
+    await cuttable(page, snapshot(state, 0, 1), { type: 'events', from: 1, version: 2, events });
+    await page.goto(`/g/${GAME}`);
+    await expect(page.locator('.roll')).toHaveText('До мого ходу');
+    await page.clock.runFor(700);
+    await page.locator('.roll').click();
+    await page.clock.runFor(700);
+    await expect(page.getByRole('button', { name: 'Перечекати хід' })).toBeVisible();
+    await expect(page.locator('.recap li')).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await faults(page, ['.recap', '.controls > div', '.menu'])).toEqual([]);
+  });
+}
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+] as const) {
+  test(`a card that is read leaves both answers of the pound in sight at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?recorded');
+    await expect(page.locator('.roll')).toHaveText('До мого ходу');
+    const seats = crowded().seats.map((seat, i) => ({ ...seat, inJail: i === recording.yourSeat }));
+    const state = { ...crowded(), phase: 'roll', turn: recording.yourSeat, seats };
+    await page.waitForTimeout(500);
+    await page.locator('.roll').click();
+    await expect(page.locator('.roll')).toHaveText('Кинути кубики');
+    await page.evaluate((shown) => {
+      const { game, table } = window as unknown as { game: { shown: unknown }; table: { select(space: number): void } };
+      game.shown = shown;
+      table.select(1);
+    }, state);
+    await expect(page.getByRole('button', { name: 'Перечекати хід' })).toBeVisible();
+    await expect(page.locator('.card')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await faults(page, ['.card', '.controls > div', '.menu'])).toEqual([]);
+  });
+}
+
 // An iPhone 12 and a 13 mini on their side, the notch on either end and the home indicator below; then upright.
 for (const [width, height, insets] of [
   [844, 390, { top: 0, left: 47, right: 47, bottom: 21 }],

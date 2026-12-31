@@ -156,7 +156,7 @@ const zoom = $derived(zoomOf(width, height));
   {/if}
 {/snippet}
 
-<div class="table" style:--zoom={zoom} bind:this={root}>
+<div class={['table', { waitable }]} style:--zoom={zoom} bind:this={root}>
   <!-- the scene is mounted here; until then the picture of the board lies in it -->
   <div class="still stage" aria-hidden="true"><div class="still-board"></div></div>
 
@@ -217,8 +217,13 @@ const zoom = $derived(zoomOf(width, height));
 
 <style>
   .table {
+    /* on a phone: the main button with its margins, then with the quiet one over it */
+    --foot: 82px;
     position: fixed;
     inset: 0;
+  }
+  .table.waitable {
+    --foot: 144px;
   }
   .stage {
     --top: calc(120px + env(safe-area-inset-top));
@@ -311,6 +316,11 @@ const zoom = $derived(zoomOf(width, height));
   .middle :global(.recap) {
     translate: 0 110px;
   }
+  @media (max-height: 720px) {
+    .middle :global(.recap) {
+      translate: none;
+    }
+  }
 
   @media (min-width: 761px) and (max-aspect-ratio: 115/100) {
     .middle > div {
@@ -380,7 +390,7 @@ const zoom = $derived(zoomOf(width, height));
     /* what asks or tells stands over the button, under the thumb */
     .middle {
       top: auto;
-      bottom: calc(82px + env(safe-area-inset-bottom));
+      bottom: calc(var(--foot) + env(safe-area-inset-bottom));
     }
     .middle > div {
       width: calc(100vw - 16px);
