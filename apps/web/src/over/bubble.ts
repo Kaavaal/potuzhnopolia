@@ -56,13 +56,16 @@ function atPiece({ width, height }: Size, room: Box, head: { x: number; y: numbe
   const top = y - half / 2;
   const across = [cx - width / 2, cx - 30, cx - width + 30].map((x) => clamp(x, room[0] + 4, room[2] - width - 4));
   const tx = (x: number) => clamp(cx - x, 18, width - 18);
-  const middle = (top + foot) / 2 - height / 2;
+  const middle = (top + foot) / 2;
+  // Beside it: level with its middle, or hanging from there, or standing on it.
+  const levels = [middle - height / 2, middle - 18, middle - height + 18];
+  const ty = (y: number) => clamp(middle - y, 18, height - 18);
   const left = cx - half - width - 10;
   const right = cx + half + 10;
   return [
     ...across.map((x): Spot => ({ x, y: top - height - 10, tail: [tx(x), height, 45] })),
-    { x: left, y: middle, tail: [width, height / 2, -45] },
-    { x: right, y: middle, tail: [0, height / 2, 135] },
+    ...levels.map((y): Spot => ({ x: left, y, tail: [width, ty(y), -45] })),
+    ...levels.map((y): Spot => ({ x: right, y, tail: [0, ty(y), 135] })),
     ...across.map((x): Spot => ({ x, y: foot + 12, tail: [tx(x), 0, 225] })),
   ];
 }
