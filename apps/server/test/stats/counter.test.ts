@@ -33,9 +33,11 @@ describe('the counter (AC-38)', () => {
   it('shows 0 games and neither a ratio nor a length where nobody has played', () => {
     const { counter, lines } = make();
     expect(lines()).toEqual(
-      ['long', 'short'].flatMap((mode) =>
-        ['no', 'yes'].flatMap((friends) =>
-          ['started', 'finished'].map((state) => `game_games{mode="${mode}",friends="${friends}",state="${state}"} 0`),
+      ['game_games', 'game_hour_old_games'].flatMap((name) =>
+        ['long', 'short'].flatMap((mode) =>
+          ['no', 'yes'].flatMap((friends) =>
+            ['started', 'finished'].map((state) => `${name}{mode="${mode}",friends="${friends}",state="${state}"} 0`),
+          ),
         ),
       ),
     );
@@ -57,10 +59,12 @@ describe('the counter (AC-38)', () => {
     });
     const labels = ['long",friends="no', 'long",friends="yes', 'short",friends="no', 'short",friends="yes'];
     expect(lines()).toEqual([
-      ...labels.flatMap((each, left) => [
-        `game_games{mode="${each}",state="started"} ${left + 1}`,
-        `game_games{mode="${each}",state="finished"} 1`,
-      ]),
+      ...['game_games', 'game_hour_old_games'].flatMap((name) =>
+        labels.flatMap((each, left) => [
+          `${name}{mode="${each}",state="started"} ${left + 1}`,
+          `${name}{mode="${each}",state="finished"} 1`,
+        ]),
+      ),
       ...labels.map((each, left) => `game_completion_ratio{mode="${each}"} ${1 / (left + 1)}`),
       ...labels.map((each, left) => `game_length_median_seconds{mode="${each}"} ${600 + 60 * left}`),
     ]);
@@ -74,6 +78,25 @@ describe('the counter (AC-38)', () => {
     expect(ratio(NOW)).toBeUndefined();
     expect(ratio(NOW + 1)).toBe('game_completion_ratio{mode="long",friends="no"} 0');
     expect(ratio(NOW + 2)).toBe('game_completion_ratio{mode="long",friends="no"} 0.5');
+  });
+
+  it('gives the counts behind the ratio: 1 of 1 long and 0 of 9 short games are 10% together', () => {
+    const { counter, game, lines } = make();
+    counter.add(game(2 * HOUR, 20));
+    for (let i = 0; i < 9; i++) counter.add(game(2 * HOUR, null, { mode: 'short' }));
+    // Too young to count, finished or not.
+    counter.add(game(HOUR, 20));
+    counter.add(game(HOUR, null, { mode: 'short' }));
+    const sum = (state: string) =>
+      lines()
+        .filter((line) => line.startsWith('game_hour_old_games{') && line.includes(`state="${state}"`))
+        .reduce((total, line) => total + Number(line.split(' ')[1]), 0);
+    expect([sum('finished'), sum('started')]).toEqual([1, 10]);
+    expect(sum('finished') / sum('started')).toBe(0.1);
+    expect(lines().filter((line) => line.startsWith('game_completion_ratio'))).toEqual([
+      'game_completion_ratio{mode="long",friends="no"} 1',
+      'game_completion_ratio{mode="short",friends="no"} 0',
+    ]);
   });
 
   it('counts a repeated report once, and a late start does not open a finished game', () => {

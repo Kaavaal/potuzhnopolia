@@ -49,6 +49,7 @@ export class Counter {
     // ISO times of one form: their order is the order of the texts.
     const cutoff = new Date(now - HOUR).toISOString();
     const games: string[] = [];
+    const hourOld: string[] = [];
     const ratios: string[] = [];
     const lengths: string[] = [];
     for (const mode of MODES) {
@@ -60,6 +61,8 @@ export class Counter {
         games.push(`game_games{${labels},state="finished"} ${finished.length}`);
         const ripe = started.filter((row) => row.startedAt < cutoff);
         const won = ripe.filter((row) => row.finishedAt !== null);
+        hourOld.push(`game_hour_old_games{${labels},state="started"} ${ripe.length}`);
+        hourOld.push(`game_hour_old_games{${labels},state="finished"} ${won.length}`);
         if (ripe.length > 0) ratios.push(`game_completion_ratio{${labels}} ${won.length / ripe.length}`);
         const seconds = finished.map(
           (row) => (Date.parse(row.finishedAt as string) - Date.parse(row.startedAt)) / 1000,
@@ -71,6 +74,9 @@ export class Counter {
       '# HELP game_games Games in which a person has acted, and those of them played to a winner.',
       '# TYPE game_games gauge',
       ...games,
+      '# HELP game_hour_old_games Games started more than an hour ago, and those of them played to a winner.',
+      '# TYPE game_hour_old_games gauge',
+      ...hourOld,
       '# HELP game_completion_ratio Share played to a winner of the games started more than an hour ago.',
       '# TYPE game_completion_ratio gauge',
       ...ratios,
