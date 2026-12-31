@@ -109,7 +109,8 @@ apps/web/                       @game/web
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
-                                Settings, PlaceCard, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules, Result
+                                Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules,
+                                Result, ConnectionBar; mainButton, standings, card, result (.ts) are pure functions
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
@@ -122,8 +123,8 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer and the sound in Chromium: `pnpm --filter @game/web test:browser`, not in
-                                `pnpm check`
+  e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
+                                not in `pnpm check`
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full

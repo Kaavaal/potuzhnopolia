@@ -1,4 +1,4 @@
-// The scene in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
+// The page in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
 // The port is PORT of .env (scripts/worktree-env.sh); Vite takes the next free one if it is busy and says which.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
