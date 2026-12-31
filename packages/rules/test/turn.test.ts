@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Action, actor, apply, canOffer, createGame, IllegalAction, legalActions } from '../src/index.js';
+import { type Action, actor, apply, createGame, IllegalAction, legalActions } from '../src/index.js';
 import { BOTS, chance, game, roll } from './table.js';
 
 describe('a new game', () => {
@@ -148,7 +148,6 @@ describe('who may do what', () => {
     { type: 'pass' },
     { type: 'build', space: 1 },
     { type: 'endTurn' },
-    { type: 'proposeTrade', to: 1, give: { deeds: [1], cash: 0 }, take: { deeds: [], cash: 0 } },
     { type: 'acceptTrade' },
     { type: 'declineTrade' },
   ])('is not $type before the roll', (action) => {
@@ -159,9 +158,5 @@ describe('who may do what', () => {
     const state = { ...game(), status: 'finished' as const };
     expect(legalActions(state, 0)).toEqual([]);
     expect(() => apply(state, 0, { type: 'roll' }, chance(1, 1))).toThrow(IllegalAction);
-  });
-
-  it('offers no trade yet', () => {
-    expect(canOffer(game({ owns: { 1: 0 } }), 0)).toBe(false);
   });
 });

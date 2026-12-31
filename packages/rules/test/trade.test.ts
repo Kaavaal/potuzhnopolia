@@ -1,10 +1,16 @@
 // Trade, rules.md section 14. Spaces and sums are written from its tables and examples, not taken from the engine.
 import { describe, expect, it } from 'vitest';
 import {
+  type Action,
+  actor,
+  apply,
   type BotProfile,
+  canOffer,
   canTrade,
   createGame,
   type GameState,
+  IllegalAction,
+  legalActions,
   type Mode,
   type SeatId,
   type SeatSetup,
@@ -14,7 +20,7 @@ import {
 } from '../src/index.js';
 import { botOffer, position, tradeAllowed } from '../src/trade.js';
 import { seeded } from './seeded.js';
-import { BOTS, game } from './table.js';
+import { BOTS, chance, game } from './table.js';
 
 const [FORA, SILPO, ATB, FOXTROT, COMFY, ROZETKA] = [16, 18, 19, 26, 27, 29];
 const [GRECHKA, BUBLIK, PERSON] = [0, 1, 2] as const;
@@ -448,4 +454,156 @@ describe('20 000 random tables', () => {
       expect(best[trick], trick).toBeLessThanOrEqual(0);
     }
   }, 60_000);
+});
+
+const propose = (to: SeatId, give = side(), take = side()): Action => ({ type: 'proposeTrade', to, give, take });
+const act = (state: GameState, seat: SeatId, action: Action) => apply(state, seat, action, chance(1, 2));
+
+// The person, in round 10, holds АТБ, Фокстрот and Comfy; Бублик holds the rest of Продукти and Rozetka.
+const mine = (change: Change = {}): GameState =>
+  table({
+    turn: PERSON,
+    round: 10,
+    owns: {
+      [FORA]: BUBLIK,
+      [SILPO]: BUBLIK,
+      [ROZETKA]: BUBLIK,
+      [ATB]: PERSON,
+      [FOXTROT]: PERSON,
+      [COMFY]: PERSON,
+    },
+    ...change,
+    seats: { [BUBLIK]: { cash: 10_000_000 }, ...change.seats },
+  });
+// The third example of section 14: АТБ and 3 000 000 for Rozetka.
+const SWAP = propose(BUBLIK, side([ATB], 3_000_000), side([ROZETKA]));
+
+describe('proposeTrade', () => {
+  it('opens the offer, uses up the round and asks the other seat', () => {
+    const before = mine();
+    const { state, events } = act(before, PERSON, SWAP);
+    const trade = deal(PERSON, BUBLIK, side([ATB], 3_000_000), side([ROZETKA]));
+    expect(events).toEqual([{ type: 'tradeProposed', trade }]);
+    expect(state).toEqual({
+      ...before,
+      trade,
+      seats: before.seats.map((seat) => (seat.id === PERSON ? { ...seat, lastOffer: 10 } : seat)),
+    });
+    expect(actor(state)).toBe(BUBLIK);
+  });
+
+  it.each([
+    ['from the pound', mine({ seats: { [PERSON]: { inJail: true, position: 10 } } })],
+    ['a round after the last one', mine({ seats: { [PERSON]: { lastOffer: 9 } } })],
+  ])('is allowed %s', (_name, state) => {
+    expect(canOffer(state, PERSON)).toBe(true);
+    expect(act(state, PERSON, SWAP).state.trade).not.toBeNull();
+  });
+
+  const open = act(mine(), PERSON, SWAP).state;
+  const bid: GameState = {
+    ...mine(),
+    phase: 'auction',
+    auction: { space: 1, price: 0, leader: null, seat: PERSON, in: [0, 1, 2, 3] },
+  };
+  it.each<[string, GameState, SeatId]>([
+    ['not the seat in turn', mine(), BUBLIK],
+    ['after the dice, at a purchase', { ...mine(), phase: 'buy' }, PERSON],
+    ['after the dice, in an auction', bid, PERSON],
+    ['after the dice, while building', { ...mine(), phase: 'build' }, PERSON],
+    ['a second offer in the round', mine({ seats: { [PERSON]: { lastOffer: 10 } } }), PERSON],
+    ['while an offer is open', open, PERSON],
+    ['in a finished game', { ...mine(), status: 'finished' }, PERSON],
+  ])('is refused: %s', (_name, state, seat) => {
+    expect(canOffer(state, seat)).toBe(false);
+    // A deal that would pass from this seat, so only the moment is wrong.
+    const offer = seat === BUBLIK ? propose(PERSON, side([FORA])) : SWAP;
+    expect(() => act(state, seat, offer)).toThrow(IllegalAction);
+  });
+
+  const built = mine();
+  built.deeds[FOXTROT] = { owner: PERSON, floors: 1 };
+  it.each<[string, Action, GameState?]>([
+    ['no deed in the deal', propose(BUBLIK, side([], 100_000))],
+    ['a deed named twice', propose(BUBLIK, side(), side([ROZETKA, ROZETKA]))],
+    ['a deed of somebody else', propose(BUBLIK, side([ROZETKA]))],
+    ['a street of a district with a floor on another place', propose(BUBLIK, side([COMFY])), built],
+    ['cash that is no multiple of 100 000', propose(BUBLIK, side([ATB], 150_000))],
+    ['cash above what the seat has', propose(BUBLIK, side([ATB], 15_100_000))],
+    ['a bankrupt seat', propose(3, side([ATB])), mine({ seats: { 3: { bankrupt: true, cash: 0 } } })],
+    ['itself', propose(PERSON, side([ATB]))],
+  ])('is refused: %s', (_name, action, state = mine()) => {
+    expect(() => act(state, PERSON, action)).toThrow(IllegalAction);
+  });
+
+  const ok = { deeds: [ATB], cash: 0 };
+  const hostile = { toString: 1 };
+  it.each<[string, Record<string, unknown>]>([
+    ['nothing but its type', {}],
+    ['no give', { to: BUBLIK, take: ok }],
+    ['a take that is null', { to: BUBLIK, give: ok, take: null }],
+    ['deeds that are no list', { to: BUBLIK, give: { deeds: '19', cash: 0 }, take: ok }],
+    ['a deed sent as text', { to: BUBLIK, give: { deeds: ['19'], cash: 0 }, take: { deeds: [], cash: 0 } }],
+    ['a deed that cannot be read', { to: BUBLIK, give: { deeds: [hostile, 19], cash: 0 }, take: ok }],
+    ['a seat that cannot be read', { to: hostile, give: ok, take: { deeds: [], cash: 0 } }],
+    ['no cash', { to: BUBLIK, give: { deeds: [ATB] }, take: { deeds: [], cash: 0 } }],
+    ['cash that cannot be read', { to: BUBLIK, give: { deeds: [ATB], cash: hostile }, take: { deeds: [], cash: 0 } }],
+  ])('takes %s from a browser for an illegal action', (_name, sent) => {
+    expect(() => act(mine(), PERSON, { type: 'proposeTrade', ...sent } as Action)).toThrow(IllegalAction);
+  });
+
+  it('keeps only the fields of a deal, its deeds ascending', () => {
+    const sent = { deeds: [COMFY, FOXTROT], cash: 0, note: 'x' };
+    const { state } = act(mine(), PERSON, { ...propose(BUBLIK, sent), note: 'x' } as unknown as Action);
+    expect(state.trade).toStrictEqual(deal(PERSON, BUBLIK, side([FOXTROT, COMFY]), side()));
+    expect(sent.deeds).toEqual([COMFY, FOXTROT]);
+  });
+});
+
+describe('an open offer', () => {
+  const before = mine();
+  const open = act(before, PERSON, SWAP).state;
+
+  it('leaves the asked seat two answers and nothing else to anybody', () => {
+    expect(legalActions(open, BUBLIK)).toEqual([{ type: 'acceptTrade' }, { type: 'declineTrade' }]);
+    for (const seat of [GRECHKA, PERSON, 3] as const) {
+      expect(legalActions(open, seat)).toEqual([]);
+      for (const type of ['acceptTrade', 'declineTrade', 'roll'] as const) {
+        expect(() => act(open, seat, { type })).toThrow(IllegalAction);
+      }
+    }
+    const others: Action[] = [
+      { type: 'roll' },
+      { type: 'payFine' },
+      { type: 'wait' },
+      { type: 'buy' },
+      { type: 'decline' },
+      { type: 'bid' },
+      { type: 'pass' },
+      { type: 'build', space: FORA },
+      { type: 'endTurn' },
+      propose(PERSON, side([ROZETKA])),
+    ];
+    for (const action of others) expect(() => act(open, BUBLIK, action)).toThrow(IllegalAction);
+  });
+
+  it('moves the deeds and the cash when accepted, and no money in or out of the table', () => {
+    const { state, events } = act(open, BUBLIK, { type: 'acceptTrade' });
+    expect(events).toEqual([{ type: 'tradeAccepted', trade: open.trade }]);
+    expect(state.deeds).toEqual({
+      ...before.deeds,
+      [ATB]: { owner: BUBLIK, floors: 0 },
+      [ROZETKA]: { owner: PERSON, floors: 0 },
+    });
+    expect(state.seats.map((seat) => seat.cash)).toEqual([15_000_000, 13_000_000, 12_000_000, 15_000_000]);
+    expect({ ...state, deeds: open.deeds, seats: open.seats }).toEqual({ ...open, trade: null });
+    expect(legalActions(state, PERSON)).toEqual([{ type: 'roll' }]);
+  });
+
+  it('changes nothing but itself when declined, and the seat in turn then rolls', () => {
+    const { state, events } = act(open, BUBLIK, { type: 'declineTrade' });
+    expect(events).toEqual([{ type: 'tradeDeclined', trade: open.trade }]);
+    expect(state).toEqual({ ...open, trade: null });
+    expect(act(state, PERSON, { type: 'roll' }).events[0]).toEqual({ type: 'rolled', seat: PERSON, dice: [1, 2] });
+  });
 });

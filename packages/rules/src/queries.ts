@@ -41,6 +41,7 @@ export const actor = (state: GameState): SeatId => state.trade?.to ?? state.auct
 
 export function legalActions(state: GameState, seat: SeatId): Action[] {
   if (state.status !== 'active' || seat !== actor(state)) return [];
+  if (state.trade) return [{ type: 'acceptTrade' }, { type: 'declineTrade' }];
   if (state.phase === 'roll') {
     const { inJail, cash } = seatOf(state, seat);
     if (!inJail) return [{ type: 'roll' }];
@@ -62,10 +63,13 @@ export function nextBid({ auction }: GameState): number {
   return auction.price === 0 ? price / 2 : auction.price + Math.ceil(price / 1_000_000) * 100_000;
 }
 
-// Trade is slice 8: nobody may offer one yet.
-export function canOffer(_state: GameState, _seat: SeatId): boolean {
-  return false;
-}
+// The seat in turn, before the dice, once a round (rules.md section 5). The deal itself is checked apart.
+export const canOffer = (state: GameState, seat: SeatId): boolean =>
+  state.status === 'active' &&
+  state.phase === 'roll' &&
+  !state.trade &&
+  seat === state.turn &&
+  seatOf(state, seat).lastOffer !== state.round;
 
 export function rentFor(state: GameState, space: number, diceSum: number): number {
   const owner = state.deeds[space]?.owner;
