@@ -56,7 +56,7 @@ drawn in their own files; nothing there is brighter than the ring. The time of d
 **Type.** Display: Unbounded 700 and 800, letter-spacing -0.02 to -0.04em (title, cash, buttons, toasts, dialog titles). Text: Golos
 Text 500, 600, 700, body 15px/1.35. Labels over the table: Oswald 600, one size for the names of one
 side of the board (17.25 to 19.25px at 1440, 13.25 to 14 at 868), a long word up to 18% narrower, the amount up to 10%
-larger. All three are OFL, files and licences in `vendor/fonts/`. Sizes: title 18 to 19, dialog title
+larger. All three are OFL, files and licences in `apps/web/public/fonts/`. Sizes: title 18 to 19, dialog title
 25, main button 17, list row 16, amounts in a row 17. Money uses `tabular-nums`, the sign `₴` last and non-breaking spaces.
 
 **Shape.** Border 2px, 3px on dialogs. Radius: 11 tile and card, 14 plate, 20 main button and
