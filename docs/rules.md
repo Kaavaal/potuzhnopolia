@@ -386,6 +386,7 @@ All money in code, state and API is whole hryvnias.
 | `MAX_FLOORS` | 5 |
 | `TRADE_CEILING` | 2 list prices |
 | `BOT_OFFER_EVERY` | 4 rounds |
+| `RULES_VERSION` | 1; goes up when the state or an event changes its shape or meaning ([ADR-0002](adr/0002-store-a-game-as-one-json-row-with-a-version.md)) |
 
 How a sum is written on the screen (`600 тис ₴`, `2,1 млн ₴`) is in [design-spec.md](design/design-spec.md), "Money".
 
