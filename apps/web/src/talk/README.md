@@ -1,0 +1,43 @@
+# Talking bots: when they speak
+
+| File | What |
+| --- | --- |
+| `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, voices `BOTS`, ten names with their cases `NAMES`, jokes about the piece a bot got `PIECE_TALK` |
+| `when.js` | the rule below as `createTalk()`, no DOM and no timers; all numbers are in `WHEN` |
+| `places.js` | one line for each space, 12 cards, 4 tax lines |
+| `preview.html` | open it as a file: four rounds at the tempo of the game, then all texts |
+
+## The rule
+
+1. **Not on every move.** An event is spoken about with a chance from `WHEN.chance` (a purchase 0.4, a win 1). After a
+   bubble there are 6 seconds of silence. In a rough model that is one bubble in about 3 to 4 bot turns.
+2. **Never two bubbles.** What happens during a bubble or the silence is dropped, not queued. A completed group, a
+   bankruptcy and a win do not wait: they replace the bubble on the table.
+3. **An answer.** In 3 cases of 10 another bot still in the game answers, 0.4 s after the first bubble is gone.
+4. **No repeats.** A list is shuffled and used up before any line comes back, and never the same line twice in a row.
+5. **How long.** 1 s plus 0.05 s a character, from 1.8 to 3.5 s.
+6. **Never delays a move.** `hear()` returns at once and nothing awaits it. On "skip to my turn" the scene removes the
+   bubble and its timers.
+7. **Silent switch.** «Тиша» removes the bubble, stops the talk and is remembered in `localStorage`.
+8. **Screen reader.** The bubble is `aria-hidden`; its `sr` text (name, line, full sum) goes to its own
+   `aria-live="polite"` element, apart from the game news, so that the two do not overwrite each other. «Тиша» silences it too.
+9. **Look.** At most 25 characters wide, two lines, no clicks caught, stays with its piece, no animation with reduced motion.
+
+## Events and who speaks
+
+`bot` in `hear({ bot, event, place, sum, others })`. `sum` is a whole number of hryvnias; `money(n, full)` comes from the game.
+
+| Event | When | Speaks |
+| --- | --- | --- |
+| `buy`, `refuse`, `build`, `start` | `deedBought`, `purchaseDeclined`, `houseBuilt`, `salaryPaid` | the bot itself |
+| `group` | the purchase completes a group, sent instead of `buy` | the bot itself |
+| `payYou` / `rentYou` | `rentPaid` to the person / by the person | the payer / the owner |
+| `tow`, `park` | `sentToJail`; stops on Парковка | the bot itself |
+| `cardPlus`, `cardMinus` | `cardCollected`, `cardPaid` | the bot itself |
+| `low` | cash falls below 1 млн ₴, again only after it was above 3 млн ₴ | the bot itself |
+| `bankrupt`, `win` | `wentBankrupt`, `gameFinished` | the bot itself |
+| `youThink` | the purchase window is open for 15 s, once a turn | any bot in the game |
+| `youBold` | the person buys or builds and keeps less than 1 млн ₴ | any bot in the game |
+
+If one move gives several events, send them in the order of the game: the first one that is spoken about silences the rest.
+A bot that is out of the game is not in `others` and is never asked again.
