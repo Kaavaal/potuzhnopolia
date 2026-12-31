@@ -82,6 +82,27 @@ async function covered(page: Page) {
   );
 }
 
+// The words under the toast and the sign of the turn, those of the two that are shown.
+async function underNotes(page: Page) {
+  const all = await words(page);
+  const under: string[] = [];
+  let shown = 0;
+  for (const note of ['.over-toast', '.over-hint']) {
+    const box = await page.locator(note).boundingBox();
+    if (!box) continue;
+    shown++;
+    const quad: Quad = [
+      [box.x, box.y],
+      [box.x + box.width, box.y],
+      [box.x + box.width, box.y + box.height],
+      [box.x, box.y + box.height],
+    ];
+    for (const word of all) if (depth(word.quad, quad) > AIR) under.push(`${note} on ${word.space}`);
+  }
+  expect(shown).toBeGreaterThan(0);
+  return under;
+}
+
 // A press in the middle of every name on the screen: the spaces the scene answers with, by the space of the name.
 async function press(page: Page) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
@@ -167,21 +188,37 @@ for (const size of SIZES) {
       dev.over.toast({ title: 'Бублик платить 250 тис ₴', note: 'Оренда за Rozetka, отримуєте ви', at: 'board' }),
     );
     await settle(page);
-    const all = await words(page);
-    for (const note of ['.over-toast', '.over-hint']) {
-      const box = await page.locator(note).boundingBox();
-      if (!box) throw new Error(`no ${note}`);
-      const quad: Quad = [
-        [box.x, box.y],
-        [box.x + box.width, box.y],
-        [box.x + box.width, box.y + box.height],
-        [box.x, box.y + box.height],
-      ];
-      expect(
-        all.filter((word) => depth(word.quad, quad) > AIR).map((word) => word.space),
-        note,
-      ).toEqual([]);
+    expect(await underNotes(page)).toEqual([]);
+  });
+
+  test(`at ${size.join('x')} a note lies on no word wherever the camera follows the piece`, async ({ page }) => {
+    await open(page, '', size);
+    await page.evaluate(() => dev.scene?.setMode('follow'));
+    await settle(page);
+    const wrong: string[] = [];
+    for (const note of ['toast', 'hint']) {
+      await page.evaluate((note) => {
+        dev.over.turn(note === 'hint' ? 'Магнат' : null);
+        dev.over.toast(
+          note === 'toast'
+            ? {
+                title: 'Володимирчик платить 250 тис ₴',
+                note: 'Оренда за Львівські круасани, отримує Пампушка',
+                at: 'board',
+              }
+            : null,
+        );
+      }, note);
+      for (const space of ALL) {
+        // The camera has jumped and drawn nothing yet when the page shows the state.
+        await page.evaluate((space) => {
+          void dev.scene?.jump(0, space);
+          dev.over.show(dev.state, 0);
+        }, space);
+        for (const word of await underNotes(page)) wrong.push(`${note} at ${space}: ${word}`);
+      }
     }
+    expect(wrong).toEqual([]);
   });
 }
 
@@ -290,7 +327,7 @@ test('a snapshot drops the sales that wait for their payment', async ({ page }) 
   await expect(page.locator('.over-delta')).toHaveText(['−200 тис ₴']);
 });
 
-test('until the scene has said where the spaces are, only the sum at the row is shown', async ({ page }) => {
+test('until the scene has said where the spaces are, no word is shown and no coin flies, only the sum at the row', async ({ page }) => {
   await open(page, '?rows');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const pay = (placed: boolean) =>
@@ -303,7 +340,9 @@ test('until the scene has said where the spaces are, only the sum at the row is 
       return { coins: texts('.over-coin').length, sums: texts('.over-delta') };
     }, placed);
   expect(await pay(false)).toEqual({ coins: 0, sums: ['−200 тис ₴'] });
+  await expect(page.locator('.over-labels')).toBeHidden();
   expect(await pay(true)).toEqual({ coins: 3, sums: ['−200 тис ₴'] });
+  await expect(page.locator('.over-labels')).toBeVisible();
 });
 
 test('a recorded game is played with its toasts, and the page stays quiet', async ({ page }) => {
