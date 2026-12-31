@@ -22,7 +22,8 @@ function pad(): Partial<Pad> {
 }
 
 async function mount(state: SceneState = MOCKUP, me = Number(query.get('me') ?? 0)) {
-  const scene = await loadScene({ stage, board: BOARD, state, me, still: query.has('still') });
+  const reduced = () => dev.reduced ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scene = await loadScene({ stage, board: BOARD, state, me, reduced, still: query.has('still') });
   const view = query.get('view');
   scene.setPad(pad());
   scene.setMode(view === 'all' || view === 'follow' || view === 'far' ? view : narrow ? 'follow' : 'all');
@@ -31,7 +32,14 @@ async function mount(state: SceneState = MOCKUP, me = Number(query.get('me') ?? 
   return scene;
 }
 
-export const dev = { board: BOARD, state: MOCKUP, mount, scene: undefined as Scene | undefined };
+export const dev = {
+  board: BOARD,
+  state: MOCKUP,
+  mount,
+  scene: undefined as Scene | undefined,
+  /** A test switches motion with it in the middle of a task, where no frame can come between. */
+  reduced: undefined as boolean | undefined,
+};
 Object.assign(window, { dev });
 if (!query.has('empty')) dev.scene = await mount();
 document.body.dataset.ready = 'true';

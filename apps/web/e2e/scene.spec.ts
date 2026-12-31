@@ -124,3 +124,45 @@ test('the camera stays where it was when its own piece has left', async ({ page 
   });
   expect(await camera(page)).toEqual(before);
 });
+
+// A snapshot: pieces stand on their new spaces at once, the way to the pound included (from 30 it would be a tow).
+for (const [name, from, to] of [
+  ['another space', 11, 26],
+  ['the pound', 30, 10],
+] as const) {
+  test(`after a snapshot a piece stands on ${name} without a ride`, async ({ page }) => {
+    const at = (position: number) =>
+      open(page, '?empty').then(() =>
+        page.evaluate(async (position) => {
+          const seats = dev.state.seats.map((s, seat) => (seat === 2 ? { ...s, position } : s));
+          dev.scene = await dev.mount({ ...dev.state, seats });
+        }, position),
+      );
+    await at(to);
+    const there = await picture(page);
+    await at(from);
+    await page.evaluate((to) => {
+      dev.reduced = false; // now a ride would be seen
+      dev.scene?.reset({ ...dev.state, seats: dev.state.seats.map((s, k) => (k === 2 ? { ...s, position: to } : s)) });
+      dev.reduced = true;
+    }, to);
+    expect(await page.evaluate(() => dev.scene?.tileOf(2))).toBe(to);
+    expect(await picture(page)).toBe(there);
+  });
+}
+
+// Owner, floors and the thick bar of a whole district.
+test('a place that goes back to the bank is bare again', async ({ page }) => {
+  const mount = (deeds: 'all' | 'none') =>
+    open(page, '?empty').then(() =>
+      page.evaluate(async (deeds) => {
+        dev.scene = await dev.mount({ ...dev.state, deeds: deeds === 'all' ? dev.state.deeds : {} });
+      }, deeds),
+    );
+  await mount('none');
+  const bare = await picture(page);
+  await mount('all');
+  expect(await picture(page)).not.toBe(bare);
+  await page.evaluate(() => dev.scene?.sync({ ...dev.state, deeds: {} }));
+  expect(await picture(page)).toBe(bare);
+});
