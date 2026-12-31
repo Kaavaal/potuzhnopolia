@@ -83,7 +83,7 @@ describe('connection', () => {
     room.accept();
     await vi.advanceTimersByTimeAsync(30_000);
     expect(room.socket.sent.at(-1)).toBe('ping');
-    room.socket.receive('pong');
+    room.socket.silent = true;
     await vi.advanceTimersByTimeAsync(30_000);
     expect(states).toEqual(['live']);
     await vi.advanceTimersByTimeAsync(10_000);
