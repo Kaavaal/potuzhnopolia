@@ -65,7 +65,7 @@ packages/rules/                 @game/rules
   src/trade.ts                  canTrade, tradeAllowed, position, tradeAnswer, the bot's offer
   src/deal.ts                   drawDeal, the gift of a short game
   src/payment.ts                payment, liquidation, bankruptcy, finish
-  src/queries.ts                actor, legalActions, canOffer, rentFor, nextBid, netWorth, standings
+  src/queries.ts                actor, legalActions, canOffer, holdsDistrict, rentFor, nextBid, netWorth, standings
   src/bots.ts                   botAction, runBots
   src/index.ts                  the public API of rules.md section 1, nothing else
   test/                         unit tests, the simulation of 1000 games of each mode

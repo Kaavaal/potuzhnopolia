@@ -75,7 +75,7 @@ describe('a card of money', () => {
 });
 
 describe('the repairs', () => {
-  // Floors are built from slice 3: the state is made by hand.
+  // Puts floors on the deeds of a state by hand.
   const built = (state: GameState, floors: Record<number, number>): GameState => ({
     ...state,
     deeds: Object.fromEntries(
