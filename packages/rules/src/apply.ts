@@ -2,7 +2,8 @@ import { passBid, placeBid, startAuction } from './auction.js';
 import { JAIL_FINE, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
 import { advance, land } from './landing.js';
-import { buildable, floorCostOf, legalActions, priceOf } from './queries.js';
+import { buildable, canOffer, floorCostOf, legalActions, priceOf } from './queries.js';
+import { tradeAllowed } from './trade.js';
 import { afterLanding, endTurn } from './turn.js';
 import {
   type Action,
@@ -13,6 +14,8 @@ import {
   IllegalAction,
   type SeatId,
   type Step,
+  type Trade,
+  type TradeSide,
 } from './types.js';
 
 export function createGame({ mode, deal, seats }: GameSetup): GameState {
@@ -50,9 +53,19 @@ export function createGame({ mode, deal, seats }: GameSetup): GameState {
 // One handler for each action. It emits, then says how the action ends: after-landing, the end of the turn, or nothing
 // when the same seat goes on.
 type Handler<A extends Action = Action> = (run: Run, seat: SeatId, action: A, chance: Chance) => void;
-const notYet: Handler = () => {
-  throw new IllegalAction('the action is not built yet');
-};
+
+// A deal comes from a browser: only its known fields go into the state, and only in the shape `tradeAllowed` can read.
+function dealOf(from: SeatId, { to, give, take }: Extract<Action, { type: 'proposeTrade' }>): Trade {
+  const side = (sent: TradeSide): TradeSide => {
+    if (!Array.isArray(sent?.deeds) || !sent.deeds.every(Number.isInteger)) {
+      throw new IllegalAction('the deal is malformed');
+    }
+    return { deeds: [...sent.deeds].sort((a, b) => a - b), cash: sent.cash };
+  };
+  if (!Number.isInteger(to)) throw new IllegalAction('the deal is malformed');
+  return { from, to, give: side(give), take: side(take) };
+}
+
 const HANDLERS: { [T in Action['type']]: Handler<Extract<Action, { type: T }>> } = {
   roll(run, seat, _action, { dice, card }) {
     const sum = dice[0] + dice[1];
@@ -95,17 +108,28 @@ const HANDLERS: { [T in Action['type']]: Handler<Extract<Action, { type: T }>> }
     if (buildable(run.state, seat).length === 0) endTurn(run);
   },
   endTurn,
-  // trade, slice 8
-  proposeTrade: notYet,
-  acceptTrade: notYet,
-  declineTrade: notYet,
+  proposeTrade(run, seat, action) {
+    const trade = dealOf(seat, action);
+    if (!tradeAllowed(run.state, trade)) throw new IllegalAction('the deal is not allowed');
+    run.emit({ type: 'tradeProposed', trade });
+  },
+  // No after-landing after an answer: the seat in turn has not thrown yet.
+  acceptTrade(run) {
+    run.emit({ type: 'tradeAccepted', trade: run.state.trade as Trade });
+  },
+  declineTrade(run) {
+    run.emit({ type: 'tradeDeclined', trade: run.state.trade as Trade });
+  },
 };
 
 // `build` names its street; every other action is its type.
 const same = (a: Action, b: Action) => a.type === b.type && (a.type !== 'build' || a.space === (b as typeof a).space);
 
 export function apply(state: GameState, seat: SeatId, action: Action, chance: Chance): Step {
-  if (!legalActions(state, seat).some((legal) => same(legal, action))) {
+  // Deals are too many to list, so an offer is not looked for among the legal actions; its handler checks the deal.
+  const legal =
+    action.type === 'proposeTrade' ? canOffer(state, seat) : legalActions(state, seat).some((one) => same(one, action));
+  if (!legal) {
     throw new IllegalAction('the action is not legal now');
   }
   const run = startRun(state);
