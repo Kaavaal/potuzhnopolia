@@ -12,6 +12,12 @@
       "!apps/web/test/fixtures/game.json"
     ]
   },
+  "overrides": [
+    {
+      "includes": ["apps/**/*.ts", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
+      "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
+    }
+  ],
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "overrides": [
     {
