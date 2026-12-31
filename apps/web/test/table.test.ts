@@ -7,6 +7,7 @@ import { cardFacts } from '../src/table/card.js';
 import { mainButton, type Playback } from '../src/table/mainButton.js';
 import { resultRows } from '../src/table/result.js';
 import { markOf, standingRows } from '../src/table/standings.js';
+import { zoomOf } from '../src/table/zoom.js';
 import { recording } from './helpers/room.js';
 
 const ME = recording.yourSeat;
@@ -233,4 +234,13 @@ describe('the result', () => {
 it('writes a sum without the sign where a heading has it', () => {
   expect(bare(22_800_000)).toBe('22,8\u00a0млн');
   expect(bare(600_000)).toBe('600\u00a0тис');
+});
+
+it('grows the page only in a landscape window larger than 1600x900, up to 1.35 times', () => {
+  expect(zoomOf(1440, 900)).toBe(1);
+  expect(zoomOf(1920, 1080)).toBeCloseTo(1.2);
+  expect(zoomOf(2560, 1440)).toBe(1.35);
+  expect(zoomOf(1800, 2400)).toBe(1);
+  // Nearly square: the page is laid out as in portrait.
+  expect(zoomOf(1700, 1600)).toBe(1);
 });
