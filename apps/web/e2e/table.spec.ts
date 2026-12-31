@@ -365,17 +365,21 @@ test('the main button has the dice on it only when it throws them', async ({ pag
   await expect(main.locator('.dice')).toHaveCount(0);
 });
 
-// Plates in a row above the board, then the rail of a phone on its side.
+// Plates in a row above the board, in two rows, the open table of a phone, then the rail of a phone on its side.
 for (const [width, height] of [
   [868, 1070],
+  [800, 1000],
+  [390, 844],
   [667, 375],
 ] as const) {
   test(`what is told of a row covers no row at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await showing(page, { ...crowded(), phase: 'roll' });
+    if (width < 600) await page.locator('.line').click();
     for (const row of await page.locator('.seat').all()) {
       await row.hover();
       await expect(page.locator('.tip')).toBeVisible();
+      expect(await faults(page, ['.tip'])).toEqual([]);
       const covered = await page.evaluate(() => {
         const tip = (document.querySelector('.tip') as Element).getBoundingClientRect();
         return [...document.querySelectorAll('.seat')].filter((seat) => {
