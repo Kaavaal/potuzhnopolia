@@ -1,6 +1,6 @@
-// Every text of the page by id (design-spec.md). Sums come in already written by money.ts, numbers of the game from
-// @game/rules: none stands here.
-import type { CardId, Piece } from '@game/rules';
+// The texts of the page by id (design-spec.md); the lines of cards and fees are in talk/places.js. Sums come in already
+// written by money.ts, numbers of the game from @game/rules: none stands here.
+import type { Piece } from '@game/rules';
 import type { Who } from './names.js';
 
 export function plural(n: number, one: string, few: string, many: string): string {
@@ -74,12 +74,6 @@ const accusative: Record<string, string> = {
 // Where the board and a toast have no room for the whole name.
 const short: Record<string, string> = { uz: 'Залізниця', subs: 'Підписки' };
 
-// The line under a fee the person has paid. It is about the person, never about a company.
-const feeLines: Record<string, [string, string]> = {
-  komunalka: ['Ванна з піною, серіал і чайник. Лічильник усе бачив.', 'Крапав кран. Ви казали, що це заспокоює.'],
-  subs: ['Додаток для медитації. Спокій скасовано, списання ні.', 'Курс іспанської. Вивчено одне слово: hola.'],
-};
-
 export const uk = {
   title: 'Потужнополія',
   defaultName: 'Магнат',
@@ -100,17 +94,6 @@ export const uk = {
     transport: 'Транспорт і доставка',
     connection: 'Зв’язок і світло',
   } as Record<string, string>,
-  // By CardId, from the table of rules.md section 9.
-  cards: {
-    grandma: 'Бабуся передала пиріжки. На дні пакета конверт.',
-    'water-refund': 'Перерахунок за воду на вашу користь. Квитанцію в рамку!',
-    'cat-vase': 'Кіт скинув вазу. Дивився вам просто в очі.',
-    'colleague-gift': 'Скинулися на подарунок колезі. Якому, ніхто не знає.',
-    repairs: 'Сезон ремонту. Кожен поверх просить фарби.',
-    'to-start': 'Навігатор каже повертати додому. Ви знову на Старті.',
-    'to-post': 'Прийшла посилка. Паспорт узяли, номер забули. Ідемо на пошту.',
-    'to-pound': 'Аварійка блимала чесно. Не допомогло.',
-  } satisfies Record<CardId, string>,
   pieces: { varenyk: 'вареник', melon: 'кавун', mug: 'кава', corn: 'кукурудза' } satisfies Record<Piece, string>,
   plural,
   places,
@@ -248,7 +231,7 @@ export const uk = {
     rentNote: (owner: Who, place: string) =>
       `Оренда за ${place}, ${owner.you ? 'отримуєте ви' : `отримує ${owner.name}`}`,
     tax: (place: string, sum: string) => `${place}: −${sum}`,
-    taxNote: (who: Who, id: string, round: number) => (who.you ? feeLines[id]?.[round % 2] : who.name),
+    taxNote: (who: Who, line: string | undefined) => (who.you ? line : who.name),
     sold: (who: Who, sum: string) => `${who.name} продає банку майно на ${sum}`,
     bankrupt: (who: Who) => `${who.name} вибуває з гри`,
     conflict: 'Хід уже зроблено, можливо в іншій вкладці',

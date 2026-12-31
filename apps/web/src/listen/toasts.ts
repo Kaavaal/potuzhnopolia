@@ -8,6 +8,7 @@ import type { Sale, Toast } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
+import { CARD_TEXT, TAX_TEXT } from '../talk/places.js';
 import { districtName, placeAcc, placeId, placeShort } from './board.js';
 
 type Sum = (amount: number) => string;
@@ -95,12 +96,13 @@ export function toastFor(
         seat: event.to,
       };
     case 'taxPaid': {
-      const note = uk.toast.taxNote(by(event.seat), placeId(event.space), after.round);
+      const lines = TAX_TEXT[placeId(event.space) as keyof typeof TAX_TEXT];
+      const note = uk.toast.taxNote(by(event.seat), lines[after.round % 2]);
       return { title: uk.toast.tax(placeShort(event.space), sum(event.amount)), ...(note && { note }) };
     }
     // The window for the own card comes with slice 4, until then the toast says it to everybody.
     case 'cardDrawn':
-      return uk.toast.card(by(event.seat), uk.cards[event.card]);
+      return uk.toast.card(by(event.seat), CARD_TEXT[event.card]);
     case 'cardCollected':
       return { title: uk.toast.cardCollected(by(event.seat), sum(event.amount)) };
     case 'cardPaid':

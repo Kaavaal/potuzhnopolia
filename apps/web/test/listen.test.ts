@@ -5,9 +5,9 @@ import { Pace } from '../src/game/playback.js';
 import { Store } from '../src/game/store.svelte.js';
 import type { Subscriber } from '../src/game/subscribers.js';
 import { inFull, money } from '../src/i18n/money.js';
-import { uk } from '../src/i18n/uk.js';
 import { journal, journalLine } from '../src/listen/journal.js';
 import { toastFor, toasts } from '../src/listen/toasts.js';
+import { CARD_TEXT } from '../src/talk/places.js';
 import { recording } from './helpers/room.js';
 
 const ME = recording.yourSeat;
@@ -16,7 +16,7 @@ const plain = (text: string) => text.replaceAll('\u00a0', ' ');
 // A word that speaks to the person: «ви», «вам», «ваш…».
 const toYou = (text: string) => text.split(/[^\p{L}]+/u).some((word) => /^(ви|вам|вас|ваш\p{L}*)$/iu.test(word));
 // What the page says of its own: the words of a card are the card's and speak to whoever drew it.
-const ownWords = (text: string) => Object.values(uk.cards).reduce((rest, card) => rest.replace(card, ''), text);
+const ownWords = (text: string) => Object.values(CARD_TEXT).reduce((rest, card) => rest.replace(card, ''), text);
 const concernsMe = (event: GameEvent) =>
   ('seat' in event && event.seat === ME) ||
   ('to' in event && event.type === 'rentPaid' && event.to === ME) ||
@@ -84,6 +84,24 @@ describe('texts for seat 2', () => {
       if (said && !concernsMe(event))
         expect(toYou(ownWords(`${said.title} ${said.note ?? ''}`)), said.title).toBe(false);
     }
+  });
+
+  it('give the person the line of a fee, by turns, and the others the name of who pays', () => {
+    const tax = { type: 'taxPaid', seat: ME, space: 38, amount: 1_000_000 } as const;
+    const note = (seat: 0 | typeof ME, round: number) =>
+      toastFor({ ...tax, seat }, { ...recording.start, round }, ME, money)?.note;
+    expect([note(ME, 2), note(ME, 3), note(0, 2)]).toEqual([
+      'Додаток для медитації. Спокій скасовано, списання ні.',
+      'Курс іспанської. Вивчено одне слово: hola.',
+      'Гречка',
+    ]);
+  });
+
+  it('say the words of a card in the toast and in the journal', () => {
+    const card = { type: 'cardDrawn', seat: 0, space: 2, card: 'cat-vase' } as const;
+    const words = 'Кіт скинув вазу. Дивився вам просто в очі.';
+    expect(toastFor(card, recording.start, ME, money)).toEqual({ title: words, note: 'Гречка' });
+    expect(journalLine(card, recording.start, ME)).toBe(`Гречка тягне картку «${words}»`);
   });
 
   it('say «ви» in the rent of the person and name the owner who is paid', () => {
