@@ -94,6 +94,49 @@ test('pieces of the still board slide only where motion is wanted and never afte
   expect(sliding).toEqual({ reduced: 0, wanted: true, snapshot: 0 });
 });
 
+// Points read off public/img/board.webp by eye: the board's square is its 1000 pixels from (400, 450).
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test(`a press on the still board names its space at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, '?still');
+    const box = await page.locator('.still-board').boundingBox();
+    if (!box) throw new Error('no board');
+    const at = (x: number, y: number) =>
+      [box.x + ((x - 400) / 1000) * box.width, box.y + ((y - 450) / 1000) * box.height] as const;
+    const pressed = async (x: number, y: number) => {
+      await page.mouse.click(...at(x, y));
+      return page.evaluate(() => dev.tiles.splice(0));
+    };
+    expect(await pressed(510, 1300), 'start').toEqual([0]);
+    expect(await pressed(560, 1290), 'start, beside the first street').toEqual([0]);
+    expect(await pressed(590, 1290), 'the first street, beside the start').toEqual([1]);
+    expect(await pressed(900, 1290), 'the middle of the near row').toEqual([5]);
+    expect(await pressed(1290, 1300), 'the pound').toEqual([10]);
+    expect(await pressed(1262, 1160), 'the lowest on the right').toEqual([11]);
+    expect(await pressed(1262, 935), 'the middle of the right side').toEqual([15]);
+    expect(await pressed(1262, 710), 'the highest on the right').toEqual([19]);
+    expect(await pressed(1290, 590), 'the parking').toEqual([20]);
+    expect(await pressed(900, 650), 'the middle of the far row').toEqual([25]);
+    expect(await pressed(520, 660), 'the tow truck').toEqual([30]);
+    expect(await pressed(535, 880), 'the fourth on the left').toEqual([34]);
+    expect(await pressed(535, 1160), 'the lowest on the left').toEqual([39]);
+
+    expect(await pressed(1117, 925), 'the fountain').toEqual([]);
+    expect(await pressed(900, 1350), 'the frame of the board').toEqual([]);
+    expect(await pressed(900, 520), 'the railway').toEqual([]);
+
+    await page.mouse.move(...at(900, 1290));
+    await page.mouse.down();
+    await page.mouse.move(...at(1000, 1290));
+    await page.mouse.move(...at(900, 1290));
+    await page.mouse.up();
+    expect(await page.evaluate(() => dev.tiles)).toEqual([]);
+  });
+}
+
 // AC-60. One scene that stays behind holds about 220 MB, so a few megabytes of warm-up are no leak.
 test('a scene that is left gives its memory back', async ({ page }) => {
   await open(page, '?empty');
@@ -154,6 +197,48 @@ test('a snapshot in the middle of a ride keeps the camera on the new space', asy
   const after = await camera(page);
   expect(after.tx).toBeCloseTo(there.tx ?? 0, 1);
   expect(after.tz).toBeCloseTo(there.tz ?? 0, 1);
+});
+
+for (const [name, act] of [
+  ['a snapshot', () => dev.scene?.reset(dev.state)],
+  ['a ride', () => dev.scene?.move(0, [12])],
+  ['a tow', () => dev.scene?.tow(0)],
+] as const) {
+  test(`${name} of the own piece brings the camera back from a visit`, async ({ page }) => {
+    await open(page, '?view=all');
+    await page.evaluate(() => dev.scene?.zoomBy(2));
+    const before = await camera(page);
+    await page.evaluate(() => dev.scene?.reveal(25));
+    expect(await camera(page)).toMatchObject({ visit: true });
+    await page.evaluate(act);
+    const after = await camera(page);
+    expect(after).toMatchObject({ visit: false });
+    expect(after.tx).toBeCloseTo(before.tx ?? 0, 3);
+    expect(after.tz).toBeCloseTo(before.tz ?? 0, 3);
+  });
+}
+
+test('in fast mode a tow is over at once', async ({ page }) => {
+  await open(page, '?empty');
+  const mount = (position: number) =>
+    page.evaluate(async (position) => {
+      dev.scene?.dispose();
+      const seats = dev.state.seats.map((s, seat) => (seat === 2 ? { ...s, position } : s));
+      dev.scene = await dev.mount({ ...dev.state, seats });
+      return dev.scene.head(2);
+    }, position);
+  const pound = await mount(10);
+  await mount(30);
+  const towed = await page.evaluate(async () => {
+    dev.reduced = false;
+    dev.scene?.setFast(true);
+    const late = new Promise((done) => setTimeout(done, 300, 'late'));
+    const first = await Promise.race([dev.scene?.tow(2).then(() => 'over'), late]);
+    return { first, head: dev.scene?.head(2) };
+  });
+  expect(towed.first).toBe('over');
+  expect(towed.head?.x).toBeCloseTo(pound.x, 1);
+  expect(towed.head?.foot).toBeCloseTo(pound.foot, 1);
 });
 
 test('a viewer has a camera that follows nobody', async ({ page }) => {

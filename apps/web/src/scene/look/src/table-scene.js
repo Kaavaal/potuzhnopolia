@@ -354,7 +354,7 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
     // ---- the world around the board
     // 0 is morning, 1 is evening; `ms` lets the light change slowly
     day(t, ms = 0) { const a = dayAt, id = ++dawn; if (!ms) { dayAt = t; light(); return; } return anim(ms, (k) => { if (id !== dawn) return; dayAt = a + (t - a) * ease(k); light(); }); },
-    worldEvent(kind, i, color) { if (reduced()) return; const p = i === undefined ? V3(0, 0, 0) : tilePos(i); world.event(kind, { x: p.x, z: p.z, color }); dirty(); },
+    worldEvent(kind, i, color) { if (reduced() || fast) return; const p = i === undefined ? V3(0, 0, 0) : tilePos(i); world.event(kind, { x: p.x, z: p.z, color }); dirty(); },
     get world() { return world; }, get detail() { return level; }, get post() { return end; },
     // seconds between the rare events, [from, to]; null switches them off. What answers the game or a press always plays
     set rare(gap) { rareGap = gap; if (gap) world.rareEvery(gap); }, set easing(on) { easing = on; },
@@ -400,7 +400,7 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
     // `speed` 1 is the usual step; the game gives it for the bots
     async move(who, path, speed = 1) {
       const o = tokens[who], q = o.userData.piece, lead = who === me && mode === 'follow', to = path.at(-1);
-      if (who === me) { visit = null; if (lead) { user.dx = user.dz = 0; tellZoom(); } }
+      if (lead) { visit = null; user.dx = user.dz = 0; tellZoom(); } else if (who === me) api.leave();
       if (reduced() || fast) { o.userData.tile = to; settle(); if (who === me) { at = to; if (lead) jumpTo(); } dirty(); return; }
       const start = o.userData.tile, from = o.position.clone(), s0 = o.scale.x; o.userData.tile = to; const s1 = q.size;
       const r = boardRoute({ from, start, path, slot: (i, last) => (last ? slot(who, i) : slotOf(i)), busy: (i) => tokens.some((t, k) => k !== who && t.userData.tile === i) });
@@ -414,11 +414,12 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
     },
     // the tow truck takes a piece from the space 30 to the pound; the promise is kept when the piece stands there
     async tow(who, speed = 1) {
+      if (fast) return api.jump(who, 10);
       const o = tokens[who], from = o.position.clone(); o.userData.tile = o.userData.step = 10; const to = slot(who, 10);
-      if (who === me) { at = 10; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal(), 3200 / speed); } }
+      if (who === me) { at = 10; if (mode === 'follow') { visit = null; user.dx = user.dz = 0; tellZoom(); flyTo(goal(), 3200 / speed); } else api.leave(); }
       dirty(); await troupe.tow(o.userData.piece, [from, ...towRoute(from, to).slice(1)], { pace: 2.2 * speed, yaw: heading(10) }); settle(); dirty();
     },
-    jump(who, i, speed) { if (i === 10 && tokens[who].userData.tile === 30 && !fast && !reduced()) return api.tow(who, speed); tokens[who].userData.tile = i; settle(); if (who === me) { at = i; visit = null; if (mode === 'follow') { user.dx = user.dz = 0; tellZoom(); flyTo(goal()); } } dirty(); },
+    jump(who, i, speed) { if (i === 10 && tokens[who].userData.tile === 30 && !fast && !reduced()) return api.tow(who, speed); tokens[who].userData.tile = i; settle(); if (who === me) { at = i; if (mode === 'follow') { visit = null; user.dx = user.dz = 0; tellZoom(); flyTo(goal()); } else api.leave(); } dirty(); },
     highlight(i) { for (const k in marks) marks[k].visible = false; if (i !== null) { const p = tilePos(i), m = marks[i % 10 === 0 ? 'corner' : Math.floor(i / 10) % 2 ? 'side' : 'row']; m.position.set(p.x, TOP + 0.03, p.z); m.visible = true; } dirty(false); },
     async raiseFlag(i, S) { if (!fast) tokens[S.owner[i]].userData.piece.play('buy'); setOwners(S.owner, S.houses); flags.setColorAt(i, new Color(colors[S.owner[i]])); flags.instanceColor.needsUpdate = true; poles.computeBoundingSphere(); flags.computeBoundingSphere(); await anim(900, (t) => flagAt(i, t < 0.4 ? 1 - (1 - t / 0.4) ** 3 : t < 0.75 ? 1 : t < 1 ? (1 - t) * 4 : 0)); },
     async pay(from, to, n = 7) {
