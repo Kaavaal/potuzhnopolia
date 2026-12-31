@@ -19,5 +19,6 @@ export { botAction, runBots } from './bots.js';
 export { drawDeal } from './deal.js';
 export { evolve } from './evolve.js';
 export { actor, canOffer, legalActions, netWorth, nextBid, rentFor, standings } from './queries.js';
+export { canTrade, tradeAnswer } from './trade.js';
 export type * from './types.js';
 export { IllegalAction } from './types.js';
