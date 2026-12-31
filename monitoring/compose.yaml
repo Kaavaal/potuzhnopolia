@@ -1,0 +1,48 @@
+# Prometheus and Grafana for the adoption metric, see README.md. The game itself needs none of this.
+name: game-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    volumes:
+      - prometheus:/prometheus
+    ports:
+      - 127.0.0.1:${PROMETHEUS_PORT:-9090}:9090
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      # Only this machine reaches it, and everybody there may look.
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/games.json
+    volumes:
+      - ./grafana/datasource.yaml:/etc/grafana/provisioning/datasources/game.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/game.yaml:ro
+      - ./grafana/games.json:/etc/grafana/dashboards/games.json:ro
+    ports:
+      - 127.0.0.1:${GRAFANA_PORT:-3030}:3000
+    depends_on:
+      - prometheus
+
+configs:
+  prometheus:
+    content: |
+      global:
+        # The counter reads its whole table for every scrape, and the host counts read rows.
+        scrape_interval: 1m
+      scrape_configs:
+        - job_name: game
+          scheme: ${GAME_SCHEME:-http}
+          static_configs:
+            - targets: ['${GAME_HOST:-host.docker.internal:8787}']
+
+volumes:
+  prometheus:
