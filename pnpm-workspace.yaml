@@ -3,3 +3,8 @@ packages:
   - packages/*
 minimumReleaseAgeExclude:
   - svelte@5.64.0
+# Both check the binary of their platform after install. sharp is only for Images, which nothing here uses.
+allowBuilds:
+  esbuild: true
+  sharp: false
+  workerd: true
