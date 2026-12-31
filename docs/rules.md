@@ -618,10 +618,11 @@ largest of
 need)`. The function is public, so the window shows the answer before the offer is sent. It says nothing about a person: they
 decide themselves.
 
-**What a bot offers.** It looks for a street of another seat that is the one missing place of its own district and that `canTrade`. It
-offers cash; if no such deal passes, one own place that does not belong to that district, plus or minus cash. The net cash is the
-`need` of the other seat; for a person it is the smaller of that and the bot's own ceiling. The deal is dropped when the net is above
-the bot's ceiling or above `cash - reserve`, or when the bot gains less than 200 000. Of several the one with the largest gain.
+**What a bot offers.** It looks for a street of another seat that is the one missing place of its own district and that `canTrade`. For
+each such street it offers cash; if that deal does not pass, one own place that does not belong to that district, plus or minus cash.
+The net cash is the `need` of the other seat; for a person it is the smaller of that and the bot's own ceiling. A deal does not pass
+when the net is above the bot's ceiling or above `cash - reserve`, or when the bot gains less than 200 000. Of several that pass the
+one with the largest gain.
 
 *Examples* (they are test cases). Round 10 of 40, the person holds Фокстрот and Comfy, Бублик (steady, cash 10 000 000) holds Rozetka,
 list price 2 900 000:
