@@ -72,6 +72,7 @@ export interface SceneCommands {
   day(time: number, ms?: number): Promise<void> | void;
   /** For 'last': 'buy', 'floor' and 'tow' come by themselves with `raiseFlag`, `sync` and `jump` from 30 to the pound. */
   worldEvent(kind: string, space?: number, color?: string): void;
+  /** -1 for a bankrupt seat; `head` still gives the place where its piece stood. */
   tileOf(seat: number): number;
   head(seat: number): { x: number; y: number; foot: number };
   boxes(): number[][];
