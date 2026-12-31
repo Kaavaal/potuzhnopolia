@@ -1,6 +1,7 @@
 // What the tests of a turn start from.
 import {
   apply,
+  type CardId,
   type Chance,
   createGame,
   type Die,
@@ -17,7 +18,7 @@ export const BOTS: SeatSetup[] = [
   { kind: 'bot', bot: 'steady', name: 'Сирник', piece: 'corn' },
 ];
 
-export const chance = (a: Die, b: Die): Chance => ({ dice: [a, b], card: 'grandma', nerve: 100 });
+export const chance = (a: Die, b: Die, card: CardId = 'grandma'): Chance => ({ dice: [a, b], card, nerve: 100 });
 
 interface Change {
   turn?: SeatId;
@@ -38,4 +39,5 @@ export function game({ turn = 0, round = 1, seats = {}, owns = {} }: Change = {}
   };
 }
 
-export const roll = (state: GameState, a: Die, b: Die) => apply(state, state.turn, { type: 'roll' }, chance(a, b));
+export const roll = (state: GameState, a: Die, b: Die, card?: CardId) =>
+  apply(state, state.turn, { type: 'roll' }, chance(a, b, card));
