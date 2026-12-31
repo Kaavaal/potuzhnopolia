@@ -12,7 +12,7 @@ import {
   type TradeSide,
   tradeAnswer,
 } from '../src/index.js';
-import { position, tradeAllowed } from '../src/trade.js';
+import { botOffer, position, tradeAllowed } from '../src/trade.js';
 import { seeded } from './seeded.js';
 import { BOTS, game } from './table.js';
 
@@ -195,6 +195,7 @@ describe('tradeAllowed', () => {
     ['a deed the asked seat does not hold', deal(PERSON, BUBLIK, side(), side([FOXTROT]))],
     ['a place of the bank', deal(PERSON, BUBLIK, side([], 100_000), side([SILPO]))],
     ['cash that is no multiple of 100 000', deal(PERSON, BUBLIK, side([], 150_000), rozetka)],
+    ['cash sent as text', deal(PERSON, BUBLIK, side([], '100000' as unknown as number), rozetka)],
     ['cash that is not whole', deal(PERSON, BUBLIK, side([], 100_000.5), rozetka)],
     ['cash below zero', deal(PERSON, BUBLIK, side([], -100_000), rozetka)],
     ['cash above what the seat has', deal(PERSON, BUBLIK, side([], 1_100_000), rozetka)],
@@ -209,6 +210,62 @@ describe('tradeAllowed', () => {
 
   it('refuses a street of a district with a floor on another place', () => {
     expect(tradeAllowed(built, deal(PERSON, BUBLIK, side([COMFY])))).toBe(false);
+  });
+});
+
+describe('botOffer', () => {
+  // Бублик lacks АТБ for Продукти.
+  const offer = (holder: SeatId, change: Change = {}, floors: Record<number, number> = {}) => {
+    const state = table({
+      ...change,
+      round: change.round ?? 10,
+      seats: { [BUBLIK]: { cash: 10_000_000 }, ...change.seats },
+      owns: { [FORA]: BUBLIK, [SILPO]: BUBLIK, [ATB]: holder, ...change.owns },
+    });
+    for (const [space, count] of Object.entries(floors)) {
+      state.deeds[Number(space)] = { owner: BUBLIK, floors: count };
+    }
+    return botOffer(state, BUBLIK);
+  };
+
+  it('offers a person cash, no more than two list prices of the place', () => {
+    expect(offer(PERSON)).toEqual(deal(BUBLIK, PERSON, side([], 4_200_000), side([ATB])));
+  });
+
+  it('offers a bot one of its places when cash alone does not pass, and takes what that bot would pay', () => {
+    const owns = { [ROZETKA]: BUBLIK, [FOXTROT]: GRECHKA, [COMFY]: GRECHKA };
+    expect(offer(GRECHKA, { owns })).toEqual(deal(BUBLIK, GRECHKA, side([ROZETKA]), side([ATB], 3_000_000)));
+  });
+
+  it('parts with no place when cash alone passes, though a swap would gain more', () => {
+    const owns = { [ROZETKA]: BUBLIK, [FOXTROT]: PERSON, [COMFY]: PERSON };
+    expect(offer(PERSON, { owns })).toEqual(deal(BUBLIK, PERSON, side([], 4_200_000), side([ATB])));
+  });
+
+  it('gives no place with a floor in its district', () => {
+    const owns = { [ROZETKA]: BUBLIK, [FOXTROT]: BUBLIK, [COMFY]: BUBLIK };
+    expect(offer(GRECHKA, { owns }, { [ROZETKA]: 1 })).toBeNull();
+  });
+
+  it('keeps its reserve', () => {
+    expect(offer(PERSON, { seats: { [BUBLIK]: { cash: 5_600_000 } } })).toBeNull();
+    expect(offer(PERSON, { seats: { [BUBLIK]: { cash: 5_700_000 } } })).not.toBeNull();
+  });
+
+  it('offers nothing it would gain less than 200 000 by, as in the last round', () => {
+    expect(offer(PERSON, { round: 40 })).toBeNull();
+  });
+
+  it('takes the deal it gains most by', () => {
+    const owns = { [FOXTROT]: BUBLIK, [COMFY]: BUBLIK, [ROZETKA]: PERSON };
+    expect(offer(PERSON, { owns, seats: { [BUBLIK]: { cash: 30_000_000 } } })).toEqual(
+      deal(BUBLIK, PERSON, side([], 5_800_000), side([ROZETKA])),
+    );
+  });
+
+  it('is nothing when no district lacks one place only, and nothing for a person', () => {
+    expect(botOffer(table({ owns: { [FORA]: BUBLIK, [ATB]: PERSON } }), BUBLIK)).toBeNull();
+    expect(botOffer(table({ owns: { [FORA]: PERSON, [SILPO]: PERSON, [ATB]: BUBLIK } }), PERSON)).toBeNull();
   });
 });
 
@@ -290,6 +347,40 @@ function swapped(state: GameState, { from, to, give, take }: Trade): GameState {
 }
 
 describe('20 000 random tables', () => {
+  it('make no bot offer a deal that breaks a rule or its own limits', () => {
+    const random = seeded(7);
+    const seen = { cash: 0, place: 0, person: 0, bot: 0 };
+    for (let k = 0; k < 20_000; k++) {
+      const { state, person } = randomTable(random);
+      const limit = state.mode === 'long' ? 40 : 20;
+      const fade = Math.min(1, (limit - state.round) / (limit / 4));
+      for (const seat of state.seats) {
+        const trade = seat.bot && !seat.bankrupt ? botOffer(state, seat.id) : null;
+        if (!trade) continue;
+        const after = swapped(state, trade);
+        const worth = (at: GameState) =>
+          position(
+            Object.keys(at.deeds)
+              .map(Number)
+              .filter((space) => at.deeds[space]?.owner === seat.id),
+            fade,
+          );
+        const net = trade.give.cash - trade.take.cash;
+        const listed = (places: number[]) => places.reduce((sum, space) => sum + position([space], 0), 0);
+        expect(trade.from).toBe(seat.id);
+        expect(trade.take.deeds).toHaveLength(1);
+        expect(tradeAllowed(state, trade)).toBe(true);
+        expect(net).toBeLessThanOrEqual(seat.cash - RESERVE[seat.bot as BotProfile]);
+        expect(net).toBeLessThanOrEqual((1 + fade) * listed(trade.take.deeds) - listed(trade.give.deeds) + 0.01);
+        expect(worth(after) - worth(state) - net).toBeGreaterThanOrEqual(200_000 - 0.01);
+        if (trade.to !== person) expect(tradeAnswer(state, trade).accept).toBe(true);
+        seen[trade.give.deeds.length ? 'place' : 'cash']++;
+        seen[trade.to === person ? 'person' : 'bot']++;
+      }
+    }
+    for (const [what, count] of Object.entries(seen)) expect(count, what).toBeGreaterThan(100);
+  }, 60_000);
+
   it('earn the person nothing by a deal cut into two, there and back, or round two bots', () => {
     const random = seeded(42);
     const seen: Record<string, number> = {};

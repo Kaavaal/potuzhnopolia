@@ -1,6 +1,6 @@
-// Trade (rules.md section 14): whether a deal may be offered and what a bot says to it. Pure sums: nothing here
+// Trade (rules.md section 14): whether a deal may be offered, what a bot says to it and what it offers. Pure sums: nothing here
 // changes a state, and whose turn it is to offer is for the caller to check.
-import { BOT_RESERVE, ROUND_LIMIT, TRADE_CEILING, TRADE_MARGIN, TRADE_STEP } from './board.js';
+import { BOARD, BOT_RESERVE, ROUND_LIMIT, TRADE_CEILING, TRADE_MARGIN, TRADE_STEP } from './board.js';
 import { seatOf } from './evolve.js';
 import { deedsOf, groupOf, priceOf, spaceAt } from './queries.js';
 import type { GameState, SeatId, Trade, TradeAnswer, TradeSide } from './types.js';
@@ -84,4 +84,44 @@ export function tradeAllowed(state: GameState, { from, to, give, take }: Trade):
   return (
     from !== to && deeds.length > 0 && new Set(deeds).size === deeds.length && holds(from, give) && holds(to, take)
   );
+}
+
+// The deal a bot would offer now, or null. How often it may offer is for the caller to check.
+export function botOffer(state: GameState, from: SeatId): Trade | null {
+  const { bot, cash } = seatOf(state, from);
+  if (!bot) return null;
+  const held = deedsOf(state, from);
+  // The streets of other seats that are the one place a district of the bot lacks.
+  const wanted = BOARD.flatMap(({ i, type }) => {
+    const owner = state.deeds[i]?.owner;
+    const last = type === 'street' && groupOf(i).every((space) => space === i || held.includes(space));
+    return last && owner !== undefined && owner !== from ? [{ space: i, to: owner }] : [];
+  });
+  // The deal that gets `space` for the places `own` and cash, when it is worth offering.
+  const priced = ({ space, to }: (typeof wanted)[number], own: number[]) => {
+    const give = { deeds: own, cash: 0 };
+    const take = { deeds: [space], cash: 0 };
+    const high = ceiling(own, take.deeds, fadeOf(state));
+    const need = needOf(state, { from, to, give, take });
+    // A person decides for themselves, so is never offered more than the bot's ceiling.
+    const net = seatOf(state, to).kind === 'human' ? Math.min(need, high) : need;
+    const trade: Trade = {
+      from,
+      to,
+      give: { ...give, cash: Math.max(0, net) },
+      take: { ...take, cash: Math.max(0, -net) },
+    };
+    const value = gain(state, from, own, take.deeds) - net;
+    const worthIt = net <= high && net <= cash - BOT_RESERVE[bot] && value >= TRADE_MARGIN;
+    return worthIt && tradeAllowed(state, trade) ? { trade, value } : null;
+  };
+  // For each street cash first: the bot parts with a place only when that street cannot be had for money alone.
+  const deals = wanted.flatMap((want) => {
+    const forCash = priced(want, []);
+    if (forCash) return [forCash];
+    const spare = held.filter((space) => !groupOf(want.space).includes(space));
+    return spare.flatMap((space) => priced(want, [space]) ?? []);
+  });
+  // The one the bot gains most by; of equal ones the first in board order.
+  return deals.sort((a, b) => b.value - a.value)[0]?.trade ?? null;
 }
