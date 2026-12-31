@@ -1,0 +1,316 @@
+/* The layer over the board, as the look draws it. Colours come from the roles of tokens.css. */
+
+/* A label is set at 20 px and laid into the plane of its space by one matrix, so it is a part of the board at every
+   distance and turn. --qc and --qi (0 to 1) let the ₴ and the owner's sign grow in when there is room. */
+.over-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--font-label);
+}
+.over-labels .lab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  transform-origin: 50% 100%;
+  display: grid;
+  justify-items: center;
+  row-gap: 0.08em;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.04;
+  white-space: nowrap;
+  text-align: center;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  transition: opacity 0.15s;
+}
+.over-labels b {
+  font-weight: 600;
+  transform: scaleX(var(--sx, 1));
+}
+.over-labels .tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.3em;
+  padding: 0 0.36em;
+  border-radius: 0.75em;
+  font-size: var(--t, 1.1em);
+  line-height: 1;
+}
+.over-labels .tag > * + * {
+  margin-left: 0.2em;
+}
+.over-labels .tag.own {
+  background: var(--color-seat);
+  color: var(--color-on-seat);
+}
+/* The owner is told by the shape of the tag too, the same as on their chip. */
+.over-labels .tag[data-seat="1"] {
+  border-radius: 0.15em;
+}
+.over-labels .tag[data-seat="2"] {
+  border-radius: 0;
+  padding: 0 0.5em;
+  clip-path: polygon(0.35em 0, calc(100% - 0.35em) 0, 100% 50%, calc(100% - 0.35em) 100%, 0.35em 100%, 0 50%);
+}
+.over-labels .tag[data-seat="3"] {
+  border-radius: 0;
+  padding: 0 0.5em;
+  clip-path: polygon(0.35em 0, 100% 0, calc(100% - 0.35em) 100%, 0 100%);
+}
+.over-labels .tag :is(svg, em) {
+  font-size: calc(var(--qi, 0) * 1em);
+}
+.over-labels .tag .cur {
+  font-size: calc(var(--qc, 0) * 1em);
+}
+.over-labels .tag svg {
+  flex: none;
+  width: 0.86em;
+  height: 0.86em;
+}
+.over-labels .tag svg .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.over-labels .tag svg + * {
+  margin-left: calc(var(--qi, 0) * 0.2em);
+}
+.over-labels .tag em {
+  font-family: var(--font-text);
+  font-style: normal;
+}
+.over-labels .tag.none {
+  visibility: hidden;
+}
+/* a die: the rent of a connection place is for every point */
+.over-labels .tag i {
+  position: relative;
+  width: 0.74em;
+  height: 0.74em;
+  border: 0.1em solid;
+  border-radius: 0.18em;
+}
+.over-labels .tag i::after {
+  content: "";
+  position: absolute;
+  inset: 0.17em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.over-labels .corner .tag:not(.pay) {
+  display: none;
+}
+.over-labels .corner b {
+  font-size: 1.12em;
+}
+.over-labels .corner:has(.pay) {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+}
+.over-labels .corner .pay {
+  padding: 0;
+}
+.over-labels .sel b {
+  border-radius: 0.1em;
+  background: var(--color-accent);
+  color: var(--color-text);
+  box-shadow: 0 0 0 0.18em var(--color-accent);
+}
+
+.over-note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  pointer-events: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  scale: var(--z, 1);
+  transform-origin: 0 0;
+}
+.over-note[hidden] {
+  display: none;
+}
+.over-note small {
+  display: block;
+  font-family: var(--font-text);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.over-toast {
+  z-index: 4;
+  max-width: min(372px, calc(100vw - 16px));
+  padding: 10px 16px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-plate);
+  background: var(--color-surface);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  animation: over-drop 0.3s var(--ease);
+}
+.over-toast small {
+  margin-top: 2px;
+  line-height: 1.35;
+}
+/* whose it is: a rent, a place won */
+.over-toast[data-seat] {
+  background: var(--color-seat);
+  color: var(--color-on-seat);
+}
+.over-hint {
+  z-index: 3;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 9px 18px 10px;
+  border: 3px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-accent);
+  box-shadow: 0 4px 0 var(--color-border);
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  animation: over-pop 0.35s var(--ease);
+}
+.over-hint small {
+  margin-top: 3px;
+  line-height: 1.25;
+}
+.over-hint.mini {
+  padding: 6px 13px 7px;
+  font-size: 16px;
+}
+.over-hint.mini small {
+  display: none;
+}
+.over-hint.dice::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  rotate: 45deg;
+  background: var(--color-accent);
+  border: solid var(--color-border);
+  border-width: 0 3px 3px 0;
+}
+.over-hint.again {
+  animation: over-again 0.8s var(--ease);
+}
+.over-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.over-values {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.over-coin,
+.over-delta,
+.over-stamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.over-coin {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-text);
+  box-shadow: 0 2px 0 var(--color-border);
+  font: 700 13px / 1 var(--font-label);
+}
+.over-delta {
+  padding: 4px 9px 5px;
+  border: 2px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-gain);
+  color: var(--color-on-seat);
+  box-shadow: 0 3px 0 var(--color-border);
+  font: 700 15px / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.over-delta.minus {
+  background: var(--color-loss);
+}
+.over-stamp {
+  padding: 8px 12px;
+  border: 4px solid var(--color-seat);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-seat);
+  font: 800 16px / 1 var(--font-display);
+  white-space: nowrap;
+  transform: rotate(-9deg);
+  animation: over-stamp 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) both;
+}
+
+@keyframes over-drop {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+@keyframes over-pop {
+  from {
+    transform: translateY(16px) scale(0.94);
+    opacity: 0;
+  }
+}
+@keyframes over-again {
+  30% {
+    transform: scale(1.07);
+  }
+  55% {
+    transform: none;
+  }
+  75% {
+    transform: scale(1.03);
+  }
+}
+@keyframes over-stamp {
+  from {
+    transform: rotate(4deg) scale(3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .over-labels .lab,
+  .over-note,
+  .over-stamp {
+    animation: none;
+    transition: none;
+  }
+}
