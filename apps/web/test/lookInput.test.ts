@@ -1,6 +1,6 @@
+import { BOARD } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { lookOwners, lookTiles } from '../src/scene/lookInput.js';
-import { BOARD } from './fixtures/board.js';
 import { MOCKUP } from './fixtures/mockup.js';
 
 describe('what the look is told', () => {

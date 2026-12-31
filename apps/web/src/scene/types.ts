@@ -1,5 +1,6 @@
 // The commands of the scene, the same for the 3D one and for the still board.
-import type { Dice, Piece, SceneSeat, SceneState } from './lookInput.js';
+import type { Piece } from '@game/rules';
+import type { Dice, SceneSeat, SceneState } from './lookInput.js';
 
 export type CameraMode = 'all' | 'follow' | 'far';
 
