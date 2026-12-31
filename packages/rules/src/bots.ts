@@ -1,25 +1,50 @@
 // The bots and the stand-in (rules.md section 11).
 import { apply } from './apply.js';
 import { BOT_RESERVE } from './board.js';
-import { seatOf } from './evolve.js';
-import { actor, groupOf, priceOf, spaceAt } from './queries.js';
+import { auctionOf, seatOf } from './evolve.js';
+import { actor, groupOf, nextBid, priceOf, spaceAt } from './queries.js';
 import type { Action, BotProfile, Chance, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
+
+// Is this place the only one of a district the seat lacks?
+const completes = (state: GameState, id: SeatId, space: number) =>
+  spaceAt(space).type === 'street' &&
+  groupOf(space).every((other) => other === space || state.deeds[other]?.owner === id);
+
+// Does another seat hold a place of the group?
+const contested = (state: GameState, id: SeatId, space: number) =>
+  groupOf(space).some((other) => (state.deeds[other]?.owner ?? id) !== id);
 
 // The first line that fits.
 function buys(state: GameState, { id, cash, position }: Seat, profile: BotProfile) {
-  const street = spaceAt(position).type === 'street';
-  const others = groupOf(position).filter((space) => space !== position);
-  if (street && others.every((space) => state.deeds[space]?.owner === id)) return true;
+  if (completes(state, id, position)) return true;
   if (cash - priceOf(position) < BOT_RESERVE[profile]) return false;
-  if (!street || profile === 'cautious') return true;
-  return others.every((space) => (state.deeds[space]?.owner ?? id) === id);
+  if (spaceAt(position).type !== 'street' || profile === 'cautious') return true;
+  return !contested(state, id, position);
 }
 
-// For actor(state). A person who is away is played as `steady`. `chance.nerve` is read from slice 2, by the auction.
-export function botAction(state: GameState, _chance: Chance): Action {
+// What a bank property is worth to a bot at an auction, in tenths of its list price.
+function worth(state: GameState, id: SeatId, space: number) {
+  const held = groupOf(space).filter((other) => state.deeds[other]?.owner === id).length;
+  if (spaceAt(space).type !== 'street') return 10 + 2 * held;
+  if (completes(state, id, space)) return 20;
+  if (contested(state, id, space)) return 7;
+  return held > 0 ? 13 : 10;
+}
+
+// `nerve` shakes the limit at every decision. Whole numbers only, so a bid at the very limit is taken.
+function bids(state: GameState, { id, cash }: Seat, profile: BotProfile, nerve: number) {
+  const { space } = auctionOf(state);
+  const reserve = completes(state, id, space) ? 0 : BOT_RESERVE[profile];
+  const limit = Math.min(cash - reserve, (priceOf(space) * worth(state, id, space)) / 10);
+  return nextBid(state) * 100 <= limit * nerve;
+}
+
+// For actor(state). A person who is away is played as `steady`.
+export function botAction(state: GameState, { nerve }: Chance): Action {
   const seat = seatOf(state, actor(state));
-  if (state.phase === 'buy') return { type: buys(state, seat, seat.bot ?? 'steady') ? 'buy' : 'decline' };
-  if (state.phase === 'auction') return { type: 'pass' };
+  const profile = seat.bot ?? 'steady';
+  if (state.phase === 'buy') return { type: buys(state, seat, profile) ? 'buy' : 'decline' };
+  if (state.phase === 'auction') return { type: bids(state, seat, profile, nerve) ? 'bid' : 'pass' };
   return { type: 'roll' };
 }
 

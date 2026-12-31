@@ -1,6 +1,6 @@
 // rules.md section 11: the purchase, the roll, the stand-in and runBots.
 import { describe, expect, it } from 'vitest';
-import { actor, botAction, type GameState, runBots, type SeatId, type SeatSetup } from '../src/index.js';
+import { actor, apply, botAction, type GameState, runBots, type SeatId, type SeatSetup } from '../src/index.js';
 import { BOTS, chance, game } from './table.js';
 
 const CAUTIOUS: SeatId = 0;
@@ -55,6 +55,79 @@ describe('a bot offered a place', () => {
   });
 });
 
+// The seat is asked at an auction. The next bid is `next`: the standing one is a step below it.
+function asked(
+  seat: SeatId,
+  space: number,
+  next: number,
+  step: number,
+  cash: number,
+  owns: Record<number, SeatId> = {},
+  setup = BOTS,
+) {
+  const auction = { space, price: next - step, leader: ((seat + 1) % 4) as SeatId, seat, in: [0, 1, 2, 3] as SeatId[] };
+  const state: GameState = { ...game({ seats: { [seat]: { cash } }, owns }, setup), phase: 'auction', auction };
+  return (nerve: number) => botAction(state, { ...chance(1, 1), nerve }).type;
+}
+
+describe('a bot at an auction', () => {
+  // Фора 16, its district 16, 18 and 19, step 200 000
+  const fora = (next: number, cash: number, owns: Record<number, SeatId> = {}, seat: SeatId = STEADY) =>
+    asked(seat, 16, next, 200_000, cash, owns);
+
+  it.each([
+    [CAUTIOUS, 2_500_000],
+    [STEADY, 1_500_000],
+    [BOLD, 500_000],
+  ])('in seat %i keeps its reserve of %i', (seat, reserve) => {
+    // 1 000 000 above the reserve, and at nerve 85 only 850 000 of it
+    const cash = reserve + 1_000_000;
+    expect(fora(1_000_000, cash, {}, seat)(100)).toBe('bid');
+    expect(fora(1_100_000, cash, {}, seat)(100)).toBe('pass');
+    expect(fora(850_000, cash, {}, seat)(85)).toBe('bid');
+    expect(fora(900_000, cash, {}, seat)(85)).toBe('pass');
+  });
+
+  it.each([
+    ['its first in a district nobody holds: the list price', {}, 1_900_000, 1_600_000],
+    ['the second, the third is free: 1.3 times', { 18: STEADY }, 2_470_000, 2_099_500],
+    ['another seat holds one: 0.7', { 18: BOLD }, 1_330_000, 1_130_500],
+    ['its own and another seat: 0.7 too', { 18: STEADY, 19: BOLD }, 1_330_000, 1_130_500],
+    ['the last one of its district: 2 times', { 18: STEADY, 19: STEADY }, 3_800_000, 3_230_000],
+  ])('values a street as %s', (_name, owns, full, shaken) => {
+    expect(fora(full, 20_000_000, owns)(100)).toBe('bid');
+    expect(fora(full + 100_000, 20_000_000, owns)(100)).toBe('pass');
+    expect(fora(shaken, 20_000_000, owns)(85)).toBe('bid');
+    expect(fora(shaken + 100_000, 20_000_000, owns)(85)).toBe('pass');
+  });
+
+  it.each([
+    ['the first transport place', 15, {}, 2_000_000],
+    ['the third transport place', 15, { 5: STEADY, 25: STEADY, 35: BOLD }, 2_800_000],
+    ['the second connection place, no district', 28, { 12: STEADY }, 1_800_000],
+  ])('adds a fifth for each of the group it holds: %s', (_name, space, owns, limit) => {
+    expect(asked(STEADY, space, limit, 200_000, 20_000_000, owns)(100)).toBe('bid');
+    expect(asked(STEADY, space, limit + 100_000, 200_000, 20_000_000, owns)(100)).toBe('pass');
+    // the reserve is kept for them
+    expect(asked(STEADY, space, limit, 200_000, limit + 1_400_000, owns)(100)).toBe('pass');
+  });
+
+  it('gives all it has for the last place of its district, and no more', () => {
+    const owns = { 18: CAUTIOUS, 19: CAUTIOUS };
+    expect(fora(1_500_000, 1_500_000, owns, CAUTIOUS)(100)).toBe('bid');
+    expect(fora(1_600_000, 1_500_000, owns, CAUTIOUS)(100)).toBe('pass');
+    // Буковель with Smartass: the district of two
+    expect(asked(BOLD, 39, 8_400_000, 500_000, 15_000_000, { 37: BOLD })(100)).toBe('bid');
+    expect(asked(BOLD, 39, 8_500_000, 500_000, 15_000_000, { 37: BOLD })(100)).toBe('pass');
+  });
+
+  it('plays a person who is away as steady', () => {
+    const setup = [PERSON, ...BOTS.slice(1)];
+    expect(asked(0, 16, 1_000_000, 200_000, 2_500_000, {}, setup)(100)).toBe('bid');
+    expect(asked(0, 16, 1_100_000, 200_000, 2_500_000, {}, setup)(100)).toBe('pass');
+  });
+});
+
 describe('runBots', () => {
   const setup = [BOTS[0], PERSON, BOTS[2], PERSON] as SeatSetup[];
   // every roll is 1+2
@@ -75,6 +148,28 @@ describe('runBots', () => {
     expect(events.at(-1)).toEqual({ type: 'turnStarted', seat: 1, round: 1 });
     // roll and buy, a fresh Chance for each
     expect(dice.made()).toBe(2);
+  });
+
+  // Seat 0 is a bot that cannot afford the place it reaches; the person in seat 1 is asked first.
+  it("stops in the middle of a bot's turn for the bid of a person, and goes on from there", () => {
+    const poor = game({ seats: { 0: { cash: 700_000 } } }, setup);
+    const stopped = runBots(poor, chances().next, []).state;
+    expect(stopped).toMatchObject({ phase: 'auction', turn: 0, auction: { seat: 1, space: 3, leader: null } });
+    expect(actor(stopped)).toBe(1);
+    expect(runBots(stopped, chances().next, [])).toEqual({ state: stopped, events: [] });
+
+    const passed = apply(stopped, 1, { type: 'pass' }, chance(1, 1)).state;
+    const { events } = runBots(passed, chances().next, []);
+    // the next bot bids, the other person is asked
+    expect(events[0]).toEqual({ type: 'bidPlaced', seat: 2, space: 3, amount: 400_000 });
+    expect(events.at(-1)).toEqual({ type: 'bidAsked', seat: 3 });
+  });
+
+  it('holds an auction without a person to its end and finishes the turn', () => {
+    const { state, events } = runBots(game({ seats: { 0: { cash: 700_000 } } }, setup), chances().next, [1, 3]);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'auctionWon', space: 3 }));
+    expect(events).toContainEqual({ type: 'turnStarted', seat: 1, round: 1 });
+    expect(state.status).toBe('finished');
   });
 
   it('does nothing when that is the case already', () => {
