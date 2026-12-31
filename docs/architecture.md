@@ -109,6 +109,8 @@ apps/web/                       @game/web
   src/finale/                   the facts of this game, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import, the still board without WebGL
+  dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), pictures.mjs
+  e2e/                          the scene in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
   src/i18n/uk.ts                every other text; names of spaces, groups and cards by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -352,13 +354,13 @@ so the list is checked against the folder first.
 | --- | --- |
 | `src/table-scene.js`, `src/table-models.js`, `src/table-card.js` | board, camera, dice, moves; the picture in a place's card |
 | `src/table-town.js`, `src/table-fx.js` | the town in the middle; dice and coins, reactions of the scene |
-| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera |
+| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera. Moved with the scene, which imports it; it is first started in slice 9 |
 | `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
 | `pieces/` | the four pieces, their walk, gestures and the tow truck |
 | `world/` | the world "Вся Україна", its light and events |
 | `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. Changed on the way: they are modules, the caller gives the clock and the randomness, `careful` is `cautious`, the lines of places and cards are keyed by the ids of the engine |
 | `soundKit` and `soundDesk` of `src/table-sound.js` | the sounds, made in code without files, and the volumes |
-| `icons/`, `src/table-poster.json` | the scripts that draw the still board and the small pictures, and their result, saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB |
+| `icons/`, `src/table-poster.json` | `icons.js` as it is, and the result saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB. `build.mjs` and `poster.mjs` need the mock-up's page: `apps/web/dev/pictures.mjs` draws the pictures in their place |
 | `vendor/fonts/` | Unbounded, Golos Text and Oswald only; the other families are not used by the look |
 
 **Moves with changes:**
@@ -366,7 +368,8 @@ so the list is checked against the folder first.
 | Part | What changes |
 | --- | --- |
 | the CSS of `src/table.html` | colours become the two layers of `tokens.css`, the rest goes into the components |
-| `money`, `plural`, accusative forms, group names, `TOKEN_PATH`, rules and toast texts | to `i18n/` and `table/`; every number in a text comes from `packages/rules`, every text is keyed by id |
+| `TOKEN_PATH` | to `scene/still.ts`: the still board draws the pieces with it, and `scene/` imports nothing of `table/` |
+| `money`, `plural`, accusative forms, group names, rules and toast texts | to `i18n/` and `table/`; every number in a text comes from `packages/rules`, every text is keyed by id |
 | `Pace`, `sleep`, `gate` of `src/table-core.js`, `table-fx-ui.js` | to `game/playback.ts`, typed |
 | placing of labels, toasts, the bubble and its tail, the hint, the tour, room for a card | to `over/` as functions with their numbers |
 | the listening half of `src/table-sound.js`, the facts and the picture of `src/table-finale.js` | to `listen/` and `finale/`; they hear events instead of wrapping functions of the page |
