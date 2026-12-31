@@ -13,12 +13,13 @@ import {
 } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { CARD_TEXT, PLACE_TEXT, TAX_TEXT } from '../src/talk/places.js';
-import { NAMES, PIECE_TALK, REPLIES, TALK, type TalkEvent } from '../src/talk/talk.js';
+import { PIECE_TALK, REPLIES, TALK, type TalkEvent } from '../src/talk/talk.js';
 import { TOWN } from '../src/talk/town.js';
 import { type Bubble, createTalk, type Heard, WHEN } from '../src/talk/when.js';
 
 const PROFILES: BotProfile[] = ['cautious', 'steady', 'bold'];
 const EVENTS = Object.keys(WHEN.chance) as TalkEvent[];
+// For each voice a name with the longest vocative.
 const names = {
   cautious: { name: 'Пампушка', voc: 'Пампушко' },
   steady: { name: 'Борщик', voc: 'Борщику' },
@@ -57,7 +58,7 @@ function eager(extra: Partial<Parameters<typeof createTalk>[0]> = {}) {
 
 describe('talk texts', () => {
   it('are keyed by the bot profiles of the engine', () => {
-    for (const texts of [TALK, REPLIES, NAMES]) expect(Object.keys(texts).sort()).toEqual([...PROFILES].sort());
+    for (const texts of [TALK, REPLIES]) expect(Object.keys(texts).sort()).toEqual([...PROFILES].sort());
   });
 
   it('have a chance for every event a voice speaks about', () => {
