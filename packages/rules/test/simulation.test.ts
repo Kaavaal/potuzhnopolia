@@ -91,6 +91,9 @@ function moneyOf(event: GameEvent): Record<number, number> {
       return { [event.seat]: -event.price };
     case 'deedSold':
       return { [event.seat]: price(event.space) / 2 };
+    case 'finePaid':
+      must(event.amount === 600_000, 'the fine', event);
+      return { [event.seat]: -600_000 };
     case 'taxPaid':
       must(event.amount <= (FEES[event.space] ?? -1), 'no more than the fee', event);
       return { [event.seat]: -event.amount };
@@ -100,6 +103,33 @@ function moneyOf(event: GameEvent): Record<number, number> {
     default:
       return {};
   }
+}
+
+// Only the piece of the seat in turn moves, and only these events touch the pound.
+function checkPieces(before: GameState, event: GameEvent, after: GameState, previous?: GameEvent) {
+  const moves = new Map<number, [position: number, inJail: boolean]>();
+  const mover = before.seats[before.turn];
+  if (event.type === 'rolled') must(event.seat === before.turn && !mover?.inJail, 'no roll from the pound', event);
+  if (event.type === 'moved') {
+    must(event.seat === before.turn && event.from === mover?.position, 'the piece in turn moves', event);
+    moves.set(event.seat, [event.to, false]);
+  }
+  if (event.type === 'sentToJail') {
+    must(event.seat === before.turn, 'the seat in turn is towed', event);
+    moves.set(event.seat, [10, true]);
+  }
+  if (event.type === 'finePaid' || event.type === 'jailWaited') {
+    must(event.seat === before.turn && mover?.inJail === true, 'out of the pound from inside it', event);
+    if (event.type === 'finePaid') must(mover.cash >= 600_000, 'the fine is at hand', event);
+    moves.set(event.seat, [10, false]);
+  }
+  for (const seat of after.seats) {
+    const [position, inJail] = moves.get(seat.id) ?? [before.seats[seat.id]?.position, before.seats[seat.id]?.inJail];
+    must(seat.position === position && seat.inJail === inJail, 'the piece is where the event puts it', { event, seat });
+  }
+  // The salary follows a move that reaches or passes Start, and nothing else.
+  const passed = previous?.type === 'moved' && previous.to <= previous.from;
+  must(passed === (event.type === 'salaryPaid'), 'the salary is for Start', { previous, event });
 }
 
 function check(before: GameState, event: GameEvent, after: GameState) {
@@ -130,9 +160,10 @@ function check(before: GameState, event: GameEvent, after: GameState) {
 // The step is the fold of its events, and every event keeps the invariants.
 function followed(state: GameState, step: Step): GameState {
   let folded = state;
-  for (const event of step.events) {
+  for (const [i, event] of step.events.entries()) {
     const next = frozen(evolve(folded, event));
     check(folded, event, next);
+    checkPieces(folded, event, next, step.events[i - 1]);
     folded = next;
   }
   must(isDeepStrictEqual(folded, step.state), 'the state is the fold of the events', step.events);
@@ -174,6 +205,9 @@ describe('seeded long games', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 1000; seed++) play(seed, BOTS, count);
     expect(count.get('gameFinished')).toBe(1000);
+    for (const happened of ['sentToJail', 'finePaid', 'jailWaited']) {
+      expect(count.get(happened), happened).toBeGreaterThan(0);
+    }
   }, 30_000);
 
   // Without auctions and floors (slices 2 and 3) a game from 15 000 000 ends in no bankruptcy, so poor tables force it.

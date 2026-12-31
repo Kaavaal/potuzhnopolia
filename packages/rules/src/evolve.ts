@@ -1,3 +1,4 @@
+import { JAIL_SPACE } from './board.js';
 import type { GameEvent, GameState, Seat, SeatId, Step } from './types.js';
 
 export const seatOf = (state: GameState, id: SeatId) => state.seats[id] as Seat;
@@ -36,6 +37,12 @@ export function evolve(state: GameState, event: GameEvent): GameState {
       const { [event.space]: _, ...deeds } = state.deeds;
       return { ...addCash(state, event.seat, event.amount), deeds };
     }
+    case 'sentToJail':
+      return withSeat(state, event.seat, { position: JAIL_SPACE, inJail: true });
+    case 'finePaid':
+      return withSeat(addCash(state, event.seat, -event.amount), event.seat, { inJail: false });
+    case 'jailWaited':
+      return withSeat(state, event.seat, { inJail: false });
     case 'wentBankrupt':
       return withSeat(state, event.seat, { bankrupt: true, place: event.place });
     case 'turnStarted':

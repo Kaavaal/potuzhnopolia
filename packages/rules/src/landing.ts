@@ -3,7 +3,7 @@ import { pay } from './payment.js';
 import { rentFor, spaceAt } from './queries.js';
 import type { SeatId } from './types.js';
 
-// The effect of the space the seat has reached. Card spaces and the tow truck act from slice 4.
+// The effect of the space the seat has reached. Card spaces act from slice 4.
 export function land(run: Run, seat: SeatId, diceSum: number) {
   const space = seatOf(run.state, seat).position;
   const { type, price, fee } = spaceAt(space);
@@ -18,5 +18,7 @@ export function land(run: Run, seat: SeatId, diceSum: number) {
     }
   } else if (type === 'tax' && fee) {
     pay(run, seat, fee, (amount) => ({ type: 'taxPaid', seat, space, amount }), null);
+  } else if (type === 'gojail') {
+    run.emit({ type: 'sentToJail', seat });
   }
 }

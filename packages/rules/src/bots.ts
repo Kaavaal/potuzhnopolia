@@ -1,6 +1,6 @@
 // The bots and the stand-in (rules.md section 11).
 import { apply } from './apply.js';
-import { BOT_RESERVE } from './board.js';
+import { BOARD, BOT_RESERVE, JAIL_FINE } from './board.js';
 import { seatOf } from './evolve.js';
 import { actor, groupOf, priceOf, spaceAt } from './queries.js';
 import type { Action, BotProfile, Chance, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
@@ -19,6 +19,11 @@ function buys(state: GameState, { id, cash, position }: Seat, profile: BotProfil
 export function botAction(state: GameState, _chance: Chance): Action {
   const seat = seatOf(state, actor(state));
   if (state.phase === 'buy') return { type: buys(state, seat, seat.bot ?? 'steady') ? 'buy' : 'decline' };
+  if (seat.inJail) {
+    const free = BOARD.some(({ i, price }) => price !== undefined && !state.deeds[i]);
+    const spare = seat.cash - JAIL_FINE >= BOT_RESERVE[seat.bot ?? 'steady'];
+    return { type: free && spare ? 'payFine' : 'wait' };
+  }
   return { type: 'roll' };
 }
 
