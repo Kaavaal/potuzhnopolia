@@ -1,7 +1,8 @@
 # Monitoring
 
 Prometheus reads `/metrics` of a game once a minute, Grafana shows one dashboard with the adoption metric of the
-[idea brief](../docs/idea-brief.md): games started, completion rate and median length, for each mode, alone and with friends.
+[idea brief](../docs/idea-brief.md): games started, completion rate and median length, for each mode, alone and with friends, the
+completion rate for both modes together too.
 The game itself does not need this. It takes Docker with Compose 2.23.1 or newer.
 
 ```sh

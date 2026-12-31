@@ -29,7 +29,7 @@ alone and with friends apart: a table of friends is left more easily.
 
 | | Definition |
 | --- | --- |
-| Started | a game with at least one accepted action of a person. What only bots or a stand-in have played is not started, nor is a table that gathers |
+| Started | a game with at least one accepted action of a person. What only bots or a stand-in have played is not started, nor is a table that gathers. A table that only a stand-in has played is therefore left out, which makes the rate slightly higher |
 | Played to a winner | `status = 'finished'`. A game where every person went bankrupt counts: the bots play it out at once and people see the winner |
 | Window | games started more than 1 hour ago, so a game still in play does not count against the rate |
 | Source | the shared counter, to which every room reports the first action of a person and its end; read when `/metrics` is scraped |

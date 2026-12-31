@@ -83,6 +83,16 @@
       "targets": [
         {
           "refId": "A",
+          "expr": "sum(game_hour_old_games{state=\"finished\"}) / (sum(game_hour_old_games{state=\"started\"}) > 0)",
+          "legendFormat": "all games"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (friends) (game_hour_old_games{state=\"finished\"}) / (sum by (friends) (game_hour_old_games{state=\"started\"}) > 0)",
+          "legendFormat": "both modes, friends: {{friends}}"
+        },
+        {
+          "refId": "C",
           "expr": "game_completion_ratio",
           "legendFormat": "{{mode}}, friends: {{friends}}"
         }

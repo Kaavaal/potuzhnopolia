@@ -136,6 +136,8 @@ paths:
       description: >-
         `game_games{mode="long"|"short",friends="yes"|"no",state="started"|"finished"}`: all games in which a
         person has acted, and those of them that are finished; 0 when there are none.
+        `game_hour_old_games{mode,friends,state}`: the same two counts of the games started more than an hour
+        ago only; their sums give the completion rate of several combinations together.
         `game_completion_ratio{mode,friends}`: the finished share, 0 to 1, of the games started more than an
         hour ago. `game_length_median_seconds{mode,friends}`: the median time from the start to the end of
         finished games. The last two have no line for a combination without such games. `friends` is "yes" for
