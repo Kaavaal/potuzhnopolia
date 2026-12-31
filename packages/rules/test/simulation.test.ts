@@ -1,4 +1,4 @@
-// Seeded long games with the invariants of rules.md section 12 that apply to slices 1, 2 and 4: after every event,
+// Seeded long games with the invariants of rules.md section 12 that apply to slices 1 to 4: after every event,
 // or, for what rules.md marks with *, after every action.
 // Every sum here is written from the tables of rules.md, not taken from the engine.
 import { isDeepStrictEqual } from 'node:util';
@@ -56,6 +56,37 @@ const PRICES: Record<number, number> = {
 const FEES: Record<number, number> = { 4: 1_500_000, 38: 1_000_000 };
 const price = (space: number) => (PRICES[space] ?? Number.NaN) * 1000;
 
+// The districts of rules.md section 9 and what one of their floors costs, in thousands.
+const DISTRICTS: [floorCost: number, spaces: number[]][] = [
+  [500, [1, 3]],
+  [600, [6, 8, 9]],
+  [1000, [11, 13, 14]],
+  [1400, [16, 18, 19]],
+  [1400, [21, 23, 24]],
+  [1500, [26, 27, 29]],
+  [1600, [31, 32, 34]],
+  [2000, [37, 39]],
+];
+const district = (space: number) => DISTRICTS.find(([, spaces]) => spaces.includes(space));
+const floorCost = (space: number) => (district(space)?.[0] ?? Number.NaN) * 1000;
+const floorsAt = (state: GameState, space: number) => state.deeds[space]?.floors ?? 0;
+const floorsOf = (state: GameState, seat: number) =>
+  Object.values(state.deeds).reduce((sum, deed) => sum + (deed.owner === seat ? deed.floors : 0), 0);
+
+// The build rule of section 5 for one street, and for any.
+function canBuildOn(state: GameState, seat: number, space: number) {
+  const streets = district(space)?.[1] ?? [];
+  return (
+    streets.length > 0 &&
+    streets.every((other) => state.deeds[other]?.owner === seat) &&
+    floorsAt(state, space) < 5 &&
+    streets.every((other) => floorsAt(state, other) >= floorsAt(state, space)) &&
+    (state.seats[seat]?.cash ?? 0) >= floorCost(space)
+  );
+}
+const canBuild = (state: GameState, seat: number) =>
+  DISTRICTS.some(([, streets]) => streets.some((space) => canBuildOn(state, seat, space)));
+
 // The rows of the cards in rules.md section 9.
 const COLLECTS: Partial<Record<CardId, number>> = { grandma: 1_000_000, 'water-refund': 800_000 };
 const PAYS: Partial<Record<CardId, number>> = { 'cat-vase': 600_000, 'colleague-gift': 400_000 };
@@ -91,6 +122,34 @@ function must(holds: boolean, what: string, detail?: unknown): asserts holds {
   if (!holds) throw new Error(`${what}: ${JSON.stringify(detail)}`);
 }
 
+// What one event may do to the deeds.
+function checkDeeds(before: GameState, event: GameEvent, after: GameState) {
+  if (event.type === 'deedBought' || event.type === 'auctionWon') {
+    must(!before.deeds[event.space], 'a property of the bank', event);
+    const deed = { owner: event.seat, floors: 0 };
+    must(isDeepStrictEqual(after.deeds, { ...before.deeds, [event.space]: deed }), 'a new deed', event);
+  } else if (event.type === 'deedSold') {
+    must(before.deeds[event.space]?.owner === event.seat && !after.deeds[event.space], 'the deed goes back', event);
+    must(floorsOf(before, event.seat) === 0, 'floors are sold before deeds', event);
+  } else if (event.type === 'floorBuilt' || event.type === 'floorSold') {
+    const deed = before.deeds[event.space];
+    must(deed?.owner === event.seat, 'a floor on its own street', event);
+    const floors = deed.floors + (event.type === 'floorBuilt' ? 1 : -1);
+    must(isDeepStrictEqual(after.deeds, { ...before.deeds, [event.space]: { ...deed, floors } }), 'one floor', event);
+    if (event.type === 'floorBuilt') {
+      must(before.phase === 'build' && event.seat === before.turn, 'built at the end of its own turn', event);
+      must(canBuildOn(before, event.seat, event.space), 'the build rule', event);
+    } else {
+      const better = Object.entries(before.deeds).some(
+        ([space, other]) =>
+          other.owner === event.seat &&
+          (other.floors > deed.floors || (other.floors === deed.floors && Number(space) > event.space)),
+      );
+      must(!better, 'the most built street is sold first, on a tie the higher', event);
+    }
+  } else must(isDeepStrictEqual(before.deeds, after.deeds), 'no other event moves a deed', event);
+}
+
 // What one event may do to the cash of each seat.
 function moneyOf(event: GameEvent): Record<number, number> {
   switch (event.type) {
@@ -107,9 +166,15 @@ function moneyOf(event: GameEvent): Record<number, number> {
     case 'cardCollected':
       must(event.amount === COLLECTS[event.card], 'the sum of the card', event);
       return { [event.seat]: event.amount };
+    case 'floorBuilt':
+      must(event.cost === floorCost(event.space), 'a floor at the cost of its district', event);
+      return { [event.seat]: -event.cost };
+    case 'floorSold':
+      must(event.amount === floorCost(event.space) / 2, 'a floor back at half its cost', event);
+      return { [event.seat]: event.amount };
     case 'cardPaid':
-      // nobody has a floor yet, so the repairs are never paid
-      must(event.amount <= (PAYS[event.card] ?? -1), 'no more than the card asks', event);
+      // the sum of the repairs depends on the floors, checkCard knows them
+      must(event.card === 'repairs' || event.amount <= (PAYS[event.card] ?? -1), 'no more than the card asks', event);
       return { [event.seat]: -event.amount };
     case 'finePaid':
       must(event.amount === 600_000, 'the fine', event);
@@ -158,18 +223,35 @@ function check(before: GameState, event: GameEvent, after: GameState) {
     must(Number.isInteger(seat.cash) && seat.cash >= 0, 'cash is whole and not negative', { event, seat });
     must(seat.cash - (before.seats[seat.id]?.cash ?? 0) === (money[seat.id] ?? 0), 'money moves by the event', event);
   }
-  if (event.type === 'deedBought' || event.type === 'auctionWon') {
-    must(!before.deeds[event.space] && after.deeds[event.space]?.owner === event.seat, 'a new deed', event);
-  } else if (event.type === 'deedSold') {
-    must(before.deeds[event.space]?.owner === event.seat && !after.deeds[event.space], 'the deed goes back', event);
-  } else must(isDeepStrictEqual(before.deeds, after.deeds), 'no other event moves a deed', event);
-  const deeds = Object.entries(after.deeds);
-  for (const [space, deed] of deeds) {
-    must(!Number.isNaN(price(Number(space))) && deed.floors === 0, 'a deed is a property without floors', space);
+  checkDeeds(before, event, after);
+  // Invariant 3.
+  for (const [key, deed] of Object.entries(after.deeds)) {
+    const space = Number(key);
+    must(!Number.isNaN(price(space)), 'a deed is a property', space);
     must(!after.seats[deed.owner]?.bankrupt, 'a bankrupt seat has no deeds', space);
+    must(Number.isInteger(deed.floors) && deed.floors >= 0 && deed.floors <= 5, 'from 0 to 5 floors', { space, deed });
+    if (deed.floors === 0) continue;
+    const streets = district(space)?.[1] ?? [];
+    must(
+      streets.length > 0 && streets.every((other) => after.deeds[other]?.owner === deed.owner),
+      'floors only on a street of a whole district',
+      { event, space },
+    );
+    must(
+      streets.every((other) => Math.abs(floorsAt(after, other) - deed.floors) <= 1),
+      'a district is built evenly',
+      { event, space },
+    );
   }
   for (const seat of after.seats) must(!seat.bankrupt || seat.cash === 0, 'a bankrupt seat has no cash', seat);
   if (event.type === 'turnStarted') must(!after.seats[event.seat]?.bankrupt, 'no turn for the bankrupt', event);
+  if (event.type === 'buildStarted') {
+    must(
+      event.seat === before.turn && before.phase !== 'build' && canBuild(before, event.seat),
+      'a build phase',
+      event,
+    );
+  }
   if (event.type === 'wentBankrupt') {
     must(event.place === before.seats.filter((seat) => !seat.bankrupt).length, 'the place of a bankrupt', event);
   }
@@ -189,8 +271,10 @@ function check(before: GameState, event: GameEvent, after: GameState) {
   must(after.trade === null, 'no trade yet', event);
 }
 
-// Invariant 8 for the seat that is asked, between two actions.
-function asked({ auction, seats }: GameState) {
+// Between two actions: the build phase offers a floor, and invariant 8 for the seat that is asked.
+function asked(state: GameState) {
+  const { auction, seats, phase, status, turn } = state;
+  if (status === 'active' && phase === 'build') must(canBuild(state, turn), 'something to build', turn);
   if (!auction) return;
   const { space, seat, leader } = auction;
   const next = auction.price === 0 ? price(space) / 2 : auction.price + Math.ceil(price(space) / 1_000_000) * 100_000;
@@ -198,11 +282,12 @@ function asked({ auction, seats }: GameState) {
   must((seats[seat]?.cash ?? 0) >= next, 'the seat asked can pay the next bid', auction);
 }
 
-// What follows a card is the effect of its row.
-function checkCard(events: GameEvent[]) {
+// What follows a card is the effect of its row. `floorsThen`: by event index, the floors of the seat when its card came.
+function checkCard(events: GameEvent[], floorsThen: Map<number, number>) {
   for (const [i, event] of events.entries()) {
     if (event.type !== 'cardDrawn') continue;
     const { card, seat, space } = event;
+    const floors = floorsThen.get(i) ?? 0;
     must(CARD_SPACES.includes(space), 'a card comes from a card space', event);
     // the events of the same turn: runBots hands over many turns at once
     const later = events.slice(i + 1);
@@ -212,31 +297,42 @@ function checkCard(events: GameEvent[]) {
     const [next] = rest;
     must(next !== undefined, 'something follows a card', event);
     if (card in COLLECTS) must(next.type === 'cardCollected' && next.card === card, 'a card that brings', next);
-    else if (card in PAYS) {
-      const paid = rest.find((one) => one.type !== 'deedSold');
-      must(paid?.type === 'cardPaid' && paid.card === card, 'a card that takes', paid);
-      const short = paid.amount < (PAYS[card] as number);
+    else if (card in PAYS || (card === 'repairs' && floors > 0)) {
+      const due = card === 'repairs' ? 250_000 * floors : (PAYS[card] as number);
+      const paid = rest.find((one) => one.type !== 'deedSold' && one.type !== 'floorSold');
+      must(paid?.type === 'cardPaid' && paid.card === card && paid.amount <= due, 'a card that takes', paid);
+      const short = paid.amount < due;
       const broke = rest.some((one) => one.type === 'wentBankrupt' && one.seat === seat);
       must(short === broke, 'short of the sum means bankrupt', paid);
     } else if (card in TARGETS) {
       must(next.type === 'moved' && next.to === TARGETS[card], 'a card that moves', next);
     } else if (card === 'to-pound') must(next.type === 'sentToJail', 'a card to the pound', next);
-    else must(next.type === 'turnStarted' || next.type === 'gameFinished', 'no floors, no repairs', next);
+    else {
+      const ends = ['turnStarted', 'gameFinished', 'buildStarted'];
+      must(ends.includes(next.type), 'no floors, no repairs', next);
+    }
   }
 }
 
 // The step is the fold of its events, and every event keeps the invariants.
 function followed(state: GameState, step: Step): GameState {
   let folded = state;
+  const floorsThen = new Map<number, number>();
   for (const [i, event] of step.events.entries()) {
     const next = frozen(evolve(folded, event));
+    // A turn ends without its build phase only when there is nothing to build, or the seat waits in the pound.
+    const ends = event.type === 'turnStarted' || event.type === 'gameFinished';
+    if (ends && folded.phase !== 'build' && step.events[i - 1]?.type !== 'jailWaited') {
+      must(!canBuild(folded, folded.turn), 'the build phase was not skipped', { event, turn: folded.turn });
+    }
+    if (event.type === 'cardDrawn') floorsThen.set(i, floorsOf(folded, event.seat));
     check(folded, event, next);
     checkPieces(folded, event, next, step.events[i - 1]);
     folded = next;
   }
   must(isDeepStrictEqual(folded, step.state), 'the state is the fold of the events', step.events);
   asked(folded);
-  checkCard(step.events);
+  checkCard(step.events, floorsThen);
   if (folded.status === 'active') must(!folded.seats[actor(folded)]?.bankrupt, 'no bankrupt actor', folded.turn);
   return folded;
 }
@@ -251,6 +347,7 @@ function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?:
   const fresh = createGame({ mode: 'long', deal: null, seats: setup });
   const seats = fresh.seats.map((seat) => ({ ...seat, cash: cash ?? seat.cash }));
   let state = frozen({ ...fresh, seats });
+  const happened = new Set<GameEvent['type']>();
   for (let actions = 0; state.status === 'active'; actions++) {
     must(actions < 2000, 'the game ends', { seed, round: state.round });
     const seat = actor(state);
@@ -268,27 +365,43 @@ function play(seed: number, setup: SeatSetup[], count: Count = new Map(), cash?:
       add(count, event.type);
       if (event.type === 'bidPlaced' && state.seats[event.seat]?.inJail) add(count, 'bidFromPound');
       if (event.type === 'cardDrawn') add(count, event.card);
+      if (event.type === 'cardPaid' && event.card === 'repairs') add(count, 'repairsPaid');
     }
+    for (const type of emitted) happened.add(type);
   }
   const places = state.result?.standings.map((row) => row.place);
   must(isDeepStrictEqual(places, [1, 2, 3, 4]), 'four places', { seed, places });
   must(state.result?.winner === state.result?.standings[0]?.seat, 'the winner is first', { seed });
   add(count, state.result?.reason);
+  return happened;
 }
 
+// The table of the balance model (rules.md section 13): seat 0 plays as `steady` for the person, then the three bots.
+const MODEL = [1, 0, 3, 2].map((i) => BOTS[i] as SeatSetup);
+
 describe('seeded long games', () => {
-  it('of four bots all finish and keep the invariants', () => {
+  it('of four bots all finish, keep the invariants and stay inside the bounds of the balance', () => {
     const count: Count = new Map();
-    for (let seed = 0; seed < 1000; seed++) play(seed, BOTS, count);
+    let built = 0;
+    let bankrupt = 0;
+    for (let seed = 0; seed < 1000; seed++) {
+      const happened = play(seed, MODEL, count);
+      if (happened.has('floorBuilt')) built++;
+      if (happened.has('wentBankrupt')) bankrupt++;
+    }
     expect(count.get('gameFinished')).toBe(1000);
-    for (const happened of ['auctionWon', 'bidPassed', 'bidFromPound'])
+    for (const happened of ['auctionWon', 'bidPassed', 'bidFromPound', 'floorSold', 'repairsPaid'])
       expect(count.get(happened), happened).toBeGreaterThan(0);
     for (const happened of [...CARD_IDS, 'sentToJail', 'finePaid', 'jailWaited']) {
       expect(count.get(happened), happened).toBeGreaterThan(0);
     }
+    // rules.md section 13, the long game
+    expect(built, 'games with a floor').toBeGreaterThanOrEqual(950);
+    expect(bankrupt, 'games with a bankruptcy').toBeGreaterThanOrEqual(550);
+    expect(bankrupt, 'games with a bankruptcy').toBeLessThanOrEqual(750);
   }, 30_000);
 
-  // Without floors (slice 3) a game from 15 000 000 seldom ends in a bankruptcy, so poor tables force it.
+  // Poor tables force what a game from 15 000 000 seldom shows, a property nobody can bid for among them.
   it('from 500 000 a seat keep the invariants through sales, bankruptcies and both endings', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 300; seed++) play(seed, BOTS, count, 500_000);

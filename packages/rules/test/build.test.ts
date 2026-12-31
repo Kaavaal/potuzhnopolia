@@ -2,7 +2,7 @@
 // a floor costs 1 400 000; district 0 is Кулиничі 1 and Аврора 3, a floor costs 500 000.
 import { describe, expect, it } from 'vitest';
 import { apply, type GameState, IllegalAction, legalActions, type Seat, type SeatId } from '../src/index.js';
-import { chance, game } from './table.js';
+import { chance, game, roll } from './table.js';
 
 const DISTRICT = { 16: 0, 18: 0, 19: 0 } as Record<number, SeatId>;
 
@@ -80,5 +80,57 @@ describe('the build rule', () => {
   it('is only for the seat in turn', () => {
     expect(legalActions(building(), 1)).toEqual([]);
     expect(() => apply(building(), 1, { type: 'endTurn' }, chance(1, 1))).toThrow(IllegalAction);
+  });
+});
+
+// Seat 0 owns district 3 and throws 1+1.
+const at = (position: number, seat: Partial<Seat> = {}, owns = DISTRICT) =>
+  game({ owns, seats: { 0: { position, ...seat } } });
+const types = (step: { events: { type: string }[] }) => step.events.map((event) => event.type);
+const act = (state: GameState, type: 'buy' | 'wait' | 'payFine' | 'pass' | 'bid' | 'decline', seat: SeatId = 0) =>
+  apply(state, seat, { type }, chance(1, 1));
+
+describe('the build phase', () => {
+  it('opens at the end of a turn with something to build', () => {
+    // «Парковка», space 20
+    const { state, events } = roll(at(18), 1, 1);
+    expect(events.at(-1)).toEqual({ type: 'buildStarted', seat: 0 });
+    expect(types({ events })).not.toContain('turnStarted');
+    expect(state).toMatchObject({ phase: 'build', turn: 0 });
+  });
+
+  it('does not open with nothing to build', () => {
+    expect(types(roll(at(18, { cash: 1_300_000 }), 1, 1))).toEqual(['rolled', 'moved', 'turnStarted']);
+  });
+
+  it('opens with the last street of a district bought', () => {
+    const offered = roll(at(17, {}, { 16: 0, 18: 0 }), 1, 1).state;
+    expect(types(act(offered, 'buy'))).toEqual(['deedBought', 'buildStarted']);
+  });
+
+  it('opens after the auction of that turn, whoever won it', () => {
+    let state = act(roll(at(3), 1, 1).state, 'decline').state;
+    for (const seat of [1, 2, 3] as SeatId[]) state = act(state, 'pass', seat).state;
+    expect(types(act(state, 'pass'))).toEqual(['bidPassed', 'auctionUnsold', 'buildStarted']);
+  });
+
+  it('opens for a seat towed to the pound', () => {
+    const step = roll(at(28), 1, 1);
+    expect(types(step)).toEqual(['rolled', 'moved', 'sentToJail', 'buildStarted']);
+    expect(step.state.seats[0]?.inJail).toBe(true);
+  });
+
+  it('never opens for a seat that waits in the pound', () => {
+    const state = at(10, { inJail: true });
+    expect(types(act(state, 'wait'))).toEqual(['jailWaited', 'turnStarted']);
+    // the fine is followed by the throw, and only that turn can end in building
+    expect(types(act(state, 'payFine'))).toEqual(['finePaid']);
+  });
+
+  it('can end the game when the turn ends', () => {
+    const state: GameState = { ...building(), turn: 3, round: 40 };
+    const owns = Object.fromEntries([16, 18, 19].map((space) => [space, { owner: 3 as SeatId, floors: 0 }]));
+    const step = apply({ ...state, deeds: owns }, 3, { type: 'endTurn' }, chance(1, 1));
+    expect(types(step)).toEqual(['gameFinished']);
   });
 });

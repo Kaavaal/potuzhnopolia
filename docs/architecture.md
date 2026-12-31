@@ -58,7 +58,8 @@ packages/rules/                 @game/rules
   src/types.ts                  GameState, Seat, Deed, Auction, Trade, Action, GameEvent, Chance, Step
   src/board.ts                  BOARD, GROUPS, CARDS, constants
   src/evolve.ts                 evolve
-  src/apply.ts                  createGame; apply: checks the action, runs the turn flow
+  src/apply.ts                  createGame; apply: checks the action and runs its handler
+  src/turn.ts                   after-landing and the end of a turn
   src/landing.ts                landing by space type, cards
   src/auction.ts                start, next seat to ask, end
   src/trade.ts                  canTrade, tradeAllowed, position, tradeAnswer, the bot's offer
