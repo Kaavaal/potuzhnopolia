@@ -1,5 +1,5 @@
-<!-- A window in the middle of the screen that keeps the focus inside. With `onclose` it also closes by Esc and a press
-     beside it; without, it waits for one of its own buttons. The focus goes back where it was. -->
+<!-- A window in the middle of the screen that keeps the focus inside. With `onclose` it also closes by Esc, «Back» of a
+     phone and a press beside it; without, it waits for one of its own buttons. The focus goes back where it was. -->
 <script lang="ts">
 import type { Snippet } from 'svelte';
 
@@ -12,9 +12,15 @@ let {
 
 const open = (dialog: HTMLDialogElement) => {
   const from = document.activeElement;
-  dialog.showModal();
-  dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
+  const show = () => {
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
+  };
+  const closed = () => (onclose ? onclose() : show());
+  show();
+  dialog.addEventListener('close', closed);
   return () => {
+    dialog.removeEventListener('close', closed);
     dialog.close();
     // After the element is gone, so that the browser does not move the focus once more.
     queueMicrotask(() => from instanceof HTMLElement && from.isConnected && from.focus({ preventScroll: true }));

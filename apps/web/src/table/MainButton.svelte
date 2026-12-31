@@ -13,7 +13,7 @@ let { main, onpress }: { main: Main; onpress: () => void } = $props();
   onclick={onpress}
   {@attach settling(main.label + main.off)}
 >
-  {#if main.kind === 'move' && main.action?.type !== 'payFine' && main.action?.type !== 'endTurn'}
+  {#if main.kind === 'move' && (main.action?.type ?? 'roll') === 'roll'}
     <svg class="dice" viewBox="0 0 42 42" aria-hidden="true">
       <g class="die">
         <rect x="3" y="9" width="24" height="24" rx="6" transform="rotate(-12 15 21)" />
