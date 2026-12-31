@@ -31,6 +31,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 export function createLabels(stage: Element) {
   const root = element('div', 'over-labels');
   root.setAttribute('aria-hidden', 'true');
+  // Until the scene says where the spaces are.
+  root.hidden = true;
   const labs = BOARD.map(({ i }) => {
     const lab = element('div', i % 10 ? 'lab' : 'lab corner');
     lab.dataset.space = String(i);
@@ -88,6 +90,7 @@ export function createLabels(stage: Element) {
   // smooth function of the size of the spaces, so no distance has a step of its own.
   function place(at: LabelPlace[]) {
     last = at;
+    root.hidden = false;
     const corner = at[5] as LabelPlace;
     for (let n = 0; n < 4; n++) {
       let fit = Math.max(22, Math.min(38, corner.unit * 0.15));

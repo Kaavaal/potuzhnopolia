@@ -63,9 +63,10 @@ export function createNotes(page: Element, around: () => Around | null) {
       return;
     }
     const room: Box = [pad.left, pad.top, innerWidth - pad.right, innerHeight - pad.bottom - 10];
+    // First: asking for the pieces brings the camera up to date, and the words with it.
+    const pieces = near.pieces();
     const dice = near.dice();
     const words = near.words();
-    const pieces = near.pieces();
     const card = near.card();
     const plates = [...near.plates(), ...(card ? [card] : [])];
     const buildings = near.buildings();
