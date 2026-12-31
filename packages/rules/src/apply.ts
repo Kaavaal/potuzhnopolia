@@ -1,5 +1,5 @@
 import { passBid, placeBid, startAuction } from './auction.js';
-import { ROUND_LIMIT, SALARY, START_CASH } from './board.js';
+import { JAIL_FINE, ROUND_LIMIT, SALARY, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
 import { land } from './landing.js';
 import { finish } from './payment.js';
@@ -53,6 +53,11 @@ export function apply(state: GameState, seat: SeatId, action: Action, chance: Ch
   }
   const run = startRun(state);
   const space = seatOf(state, seat).position;
+  if (action.type === 'payFine') {
+    // The phase stays `roll`: the same seat throws next.
+    run.emit({ type: 'finePaid', seat, amount: JAIL_FINE });
+    return { state: run.state, events: run.events };
+  }
   if (action.type === 'roll') {
     roll(run, seat, chance);
     // The call waits for `buy` or `decline`.
@@ -63,6 +68,8 @@ export function apply(state: GameState, seat: SeatId, action: Action, chance: Ch
     placeBid(run, seat);
   } else if (action.type === 'pass') {
     passBid(run, seat);
+  } else if (action.type === 'wait') {
+    run.emit({ type: 'jailWaited', seat });
   } else {
     run.emit({ type: 'purchaseDeclined', seat, space });
     startAuction(run, space);
