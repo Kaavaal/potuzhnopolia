@@ -1,0 +1,30 @@
+{
+  "name": "game",
+  "version": "0.0.0",
+  "description": "A property-trading board game in the browser",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Kaavaal",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "format": "biome check --write .",
+    "format:check": "biome ci .",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "test": "vitest run",
+    "arch:check": "depcruise --config .dependency-cruiser.cjs apps packages",
+    "lint:api": "redocly lint --config redocly.yaml openapi.yaml",
+    "check": "pnpm format:check && pnpm typecheck && pnpm test && pnpm arch:check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@redocly/cli": "2.99.0",
+    "@types/node": "24.19.5",
+    "dependency-cruiser": "18.9.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

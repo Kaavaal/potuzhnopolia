@@ -1,0 +1,18 @@
+{
+  "name": "@game/web",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@game/protocol": "workspace:*",
+    "@game/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "svelte": "5.64.0",
+    "svelte-check": "4.8.2"
+  }
+}
