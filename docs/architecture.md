@@ -154,7 +154,7 @@ because two shells and the tests stand behind it.
 ```
 apps/web  ->  packages/protocol  <-  apps/server
     \_________  packages/rules  _________/          protocol -> rules (types only)
-inside the server:   shell  ->  http, room;   room  ->  ports, @game/rules, @game/protocol
+inside the server:   shell  ->  http, room;   http  ->  room/incoming;   room  ->  ports, @game/rules, @game/protocol
 inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   i18n is open to all but scene and sound
 ```
 

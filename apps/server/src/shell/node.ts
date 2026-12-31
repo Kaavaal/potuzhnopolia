@@ -161,11 +161,13 @@ async function answer(request: IncomingMessage, response: ServerResponse, url: U
   response.end(Buffer.from(await reply.arrayBuffer()));
 }
 
-// The built page, with index.html for every address of the game.
+// The built page: a file by its name or 404, and index.html for every address of the game. sirv's own `ignores` is off:
+// its pattern takes minutes on a long address full of dots.
 const files = sirv(page, { dev: true, etag: true });
 const addresses = sirv(page, { dev: true, etag: true, single: true, ignores: false });
 const address = (request: IncomingMessage) => new URL(request.url ?? '/', 'http://localhost');
 
+// TCP probes find a line that broke without a word; without them its seat would stay online.
 const server = createServer({ keepAlive: true, keepAliveInitialDelay: 30_000 }, (request, response) => {
   const bad = (error: unknown) => {
     console.error(error);
