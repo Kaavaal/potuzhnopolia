@@ -12,17 +12,15 @@
       "!apps/web/test/fixtures/game.json"
     ]
   },
-  "overrides": [
-    {
-      "includes": ["apps/**/*.ts", "apps/**/*.svelte", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
-      "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
-    }
-  ],
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "overrides": [
     {
       "includes": ["**/*.svelte"],
       "linter": { "rules": { "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" } } }
+    },
+    {
+      "includes": ["apps/**/*.ts", "apps/**/*.svelte", "packages/**/*.ts", "!apps/web/src/scene/look/**"],
+      "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
     }
   ],
   "javascript": { "formatter": { "quoteStyle": "single" } }
