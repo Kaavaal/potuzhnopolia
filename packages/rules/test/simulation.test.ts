@@ -1,4 +1,5 @@
-// Seeded long games with the invariants of rules.md section 12 that apply to slice 1, checked after every event.
+// Seeded long games with the invariants of rules.md section 12 that apply to slices 1 and 2: after every event,
+// or, for what rules.md marks with *, after every action.
 // Every sum here is written from the tables of rules.md, not taken from the engine.
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -89,6 +90,9 @@ function moneyOf(event: GameEvent): Record<number, number> {
     case 'deedBought':
       must(event.price === price(event.space), 'bought at the list price', event);
       return { [event.seat]: -event.price };
+    case 'auctionWon':
+      must(event.amount >= price(event.space) / 2, 'sold for at least half the price', event);
+      return { [event.seat]: -event.amount };
     case 'deedSold':
       return { [event.seat]: price(event.space) / 2 };
     case 'taxPaid':
@@ -108,7 +112,7 @@ function check(before: GameState, event: GameEvent, after: GameState) {
     must(Number.isInteger(seat.cash) && seat.cash >= 0, 'cash is whole and not negative', { event, seat });
     must(seat.cash - (before.seats[seat.id]?.cash ?? 0) === (money[seat.id] ?? 0), 'money moves by the event', event);
   }
-  if (event.type === 'deedBought') {
+  if (event.type === 'deedBought' || event.type === 'auctionWon') {
     must(!before.deeds[event.space] && after.deeds[event.space]?.owner === event.seat, 'a new deed', event);
   } else if (event.type === 'deedSold') {
     must(before.deeds[event.space]?.owner === event.seat && !after.deeds[event.space], 'the deed goes back', event);
@@ -124,7 +128,28 @@ function check(before: GameState, event: GameEvent, after: GameState) {
     must(event.place === before.seats.filter((seat) => !seat.bankrupt).length, 'the place of a bankrupt', event);
   }
   must(after.round >= 1 && after.round <= 40, 'the round is within the limit', after.round);
-  must(after.auction === null && after.trade === null, 'no auction and no trade in slice 1', event);
+  must((after.auction !== null) === (after.phase === 'auction'), 'an auction exactly in its phase', event);
+  const { auction } = after;
+  if (auction) {
+    must(!after.deeds[auction.space], 'only a bank property is auctioned', auction);
+    must(
+      auction.in.every((id) => !after.seats[id]?.bankrupt),
+      'no bankrupt bidder',
+      auction,
+    );
+    const { leader } = auction;
+    must(leader === null || (after.seats[leader]?.cash ?? 0) >= auction.price, 'the leader can pay', auction);
+  }
+  must(after.trade === null, 'no trade yet', event);
+}
+
+// Invariant 8 for the seat that is asked, between two actions.
+function asked({ auction, seats }: GameState) {
+  if (!auction) return;
+  const { space, seat, leader } = auction;
+  const next = auction.price === 0 ? price(space) / 2 : auction.price + Math.ceil(price(space) / 1_000_000) * 100_000;
+  must(auction.in.includes(seat) && seat !== leader, 'the seat asked is in and does not lead', auction);
+  must((seats[seat]?.cash ?? 0) >= next, 'the seat asked can pay the next bid', auction);
 }
 
 // The step is the fold of its events, and every event keeps the invariants.
@@ -136,6 +161,7 @@ function followed(state: GameState, step: Step): GameState {
     folded = next;
   }
   must(isDeepStrictEqual(folded, step.state), 'the state is the fold of the events', step.events);
+  asked(folded);
   if (folded.status === 'active') must(!folded.seats[actor(folded)]?.bankrupt, 'no bankrupt actor', folded.turn);
   return folded;
 }
@@ -174,13 +200,14 @@ describe('seeded long games', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 1000; seed++) play(seed, BOTS, count);
     expect(count.get('gameFinished')).toBe(1000);
+    expect(count.get('auctionStarted')).toBeGreaterThan(0);
   }, 30_000);
 
-  // Without auctions and floors (slices 2 and 3) a game from 15 000 000 ends in no bankruptcy, so poor tables force it.
+  // Without floors (slice 3) a game from 15 000 000 seldom ends in a bankruptcy, so poor tables force it.
   it('from 500 000 a seat keep the invariants through sales, bankruptcies and both endings', () => {
     const count: Count = new Map();
     for (let seed = 0; seed < 300; seed++) play(seed, BOTS, count, 500_000);
-    for (const happened of ['deedSold', 'wentBankrupt', 'last_standing', 'round_limit']) {
+    for (const happened of ['deedSold', 'wentBankrupt', 'last_standing', 'round_limit', 'auctionUnsold']) {
       expect(count.get(happened), happened).toBeGreaterThan(0);
     }
   });

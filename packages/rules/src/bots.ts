@@ -19,6 +19,7 @@ function buys(state: GameState, { id, cash, position }: Seat, profile: BotProfil
 export function botAction(state: GameState, _chance: Chance): Action {
   const seat = seatOf(state, actor(state));
   if (state.phase === 'buy') return { type: buys(state, seat, seat.bot ?? 'steady') ? 'buy' : 'decline' };
+  if (state.phase === 'auction') return { type: 'pass' };
   return { type: 'roll' };
 }
 

@@ -1,3 +1,4 @@
+import { passBid, placeBid, startAuction } from './auction.js';
 import { ROUND_LIMIT, SALARY, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
 import { land } from './landing.js';
@@ -58,10 +59,16 @@ export function apply(state: GameState, seat: SeatId, action: Action, chance: Ch
     if (run.state.phase === 'buy') return { state: run.state, events: run.events };
   } else if (action.type === 'buy') {
     run.emit({ type: 'deedBought', seat, space, price: priceOf(space) });
+  } else if (action.type === 'bid') {
+    placeBid(run, seat);
+  } else if (action.type === 'pass') {
+    passBid(run, seat);
   } else {
-    // A declined place stays with the bank; the auction is slice 2.
     run.emit({ type: 'purchaseDeclined', seat, space });
+    startAuction(run, space);
   }
+  // The call waits for the seat that is asked to bid or pass.
+  if (run.state.auction) return { state: run.state, events: run.events };
   // After-landing; the `build` phase joins it in slice 3.
   if (run.state.status === 'active') endTurn(run);
   return { state: run.state, events: run.events };
