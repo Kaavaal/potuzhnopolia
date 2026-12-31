@@ -8,14 +8,13 @@ import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { NewGame, SeatTaken, ServerMessage } from '@game/protocol';
-import { type GameState, RULES_VERSION } from '@game/rules';
+import { actor, type GameState, RULES_VERSION } from '@game/rules';
 import { Ajv } from 'ajv';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { parse } from 'yaml';
-import type { NewSeat } from '../../src/room/store.js';
 import { batches, choose, view } from '../helpers/client.js';
-import { PERSON, peopleAt } from '../helpers/room.js';
+import { PERSON } from '../helpers/room.js';
 import { SHORT } from './short.js';
 
 export const server = fileURLToPath(new URL('../..', import.meta.url));
@@ -85,6 +84,27 @@ function inContract(method: string, path: string, status: number, type: string, 
   expect(ajv.validate({ $ref: `api${ref}` }, JSON.parse(body)), ajv.errorsText()).toBe(true);
 }
 
+async function callTo({ url }: Running, method: 'get' | 'post', path: string, route: string, body?: unknown) {
+  const response = await fetch(url + route, {
+    method: method.toUpperCase(),
+    body: body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  const text = await response.text();
+  inContract(method, path, response.status, response.headers.get('content-type') ?? '', text);
+  return { status: response.status, body: text && JSON.parse(text.startsWith('{') ? text : 'null') };
+}
+
+async function createIn(running: Running, change: Partial<NewGame> = {}) {
+  const { status, body } = await callTo(running, 'post', '/api/games', '/api/games', { ...PERSON, ...change });
+  expect(status).toBe(201);
+  return body as SeatTaken;
+}
+
+const SEATS = '/api/games/{gameId}/seats';
+const FRIEND = { name: 'Оля', piece: 'mug' } as const;
+const sitAt = (running: Running, gameId: string, person: unknown = FRIEND) =>
+  callTo(running, 'post', SEATS, `/api/games/${gameId}/seats`, person);
+
 interface Client {
   socket: WebSocket;
   received: ServerMessage[];
@@ -116,8 +136,8 @@ async function helloTo(address: string, ...[token, after, received]: Said) {
   const client = await connectTo(address, received);
   const before = client.received.length;
   client.send({ type: 'hello', token, after, rules: RULES_VERSION });
-  // Every answer to a hello ends with the table.
-  await client.until(() => client.received.slice(before).some((message) => message.type === 'table'));
+  // Every answer to a hello ends with the table, before the start with who gathers.
+  await client.until(() => client.received.slice(before).some(({ type }) => type === 'table' || type === 'gathering'));
   return client;
 }
 
@@ -140,52 +160,42 @@ export function shellSuite(name: string, start: Start) {
 
     const address = (gameId: string) => addressOf(running, gameId);
 
-    async function call(method: 'get' | 'post', path: string, route: string, body?: unknown) {
-      const response = await fetch(running.url + route, {
-        method: method.toUpperCase(),
-        body: body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body),
-      });
-      const text = await response.text();
-      inContract(method, path, response.status, response.headers.get('content-type') ?? '', text);
-      return { status: response.status, body: text && JSON.parse(text.startsWith('{') ? text : 'null') };
-    }
-
-    async function newGame(change: Partial<NewGame> = {}) {
-      const { status, body } = await call('post', '/api/games', '/api/games', { ...PERSON, ...change });
-      expect(status).toBe(201);
-      return body as SeatTaken;
-    }
-
+    const call = (method: 'get' | 'post', path: string, route: string, body?: unknown) =>
+      callTo(running, method, path, route, body);
+    const newGame = (change?: Partial<NewGame>) => createIn(running, change);
+    const sit = (gameId: string, person?: unknown) => sitAt(running, gameId, person);
     const connect = (gameId: string) => connectTo(address(gameId));
     const hello = (gameId: string, ...said: Said) => helloTo(address(gameId), ...said);
 
-    async function play(client: Client, stop: (state: GameState) => boolean) {
+    // Whoever must decide does, and everybody hears it.
+    async function play(people: Client[], stop: (state: GameState) => boolean = () => false) {
       for (;;) {
-        const { state, version } = view(client.received);
+        const { state, version } = view((people[0] as Client).received);
         if (state.status !== 'active' || stop(state)) return state;
-        client.send({ type: 'act', version, action: choose(state) });
-        await client.until(() => view(client.received).version > version);
+        const client = people.find((each) => view(each.received).seat === actor(state));
+        client?.send({ type: 'act', version, action: choose(state) });
+        for (const each of people) await each.until(() => view(each.received).version > version);
       }
+    }
+
+    async function restart() {
+      const { url } = running;
+      await running.kill();
+      await expect(fetch(`${url}/health`)).rejects.toThrow();
+      running = await start(data);
     }
 
     it('answers as the contract says', async () => {
       expect((await call('get', '/health', '/health')).status).toBe(200);
       expect((await call('get', '/metrics', '/metrics')).status).toBe(200);
-      for (const body of [
-        '{',
-        { ...PERSON, mode: 'endless' },
-        { ...PERSON, name: ' ' },
-        { ...PERSON, friends: true },
-      ]) {
+      for (const body of ['{', { ...PERSON, mode: 'endless' }, { ...PERSON, name: ' ' }]) {
         expect((await call('post', '/api/games', '/api/games', body)).status).toBe(400);
       }
       const { gameId } = await newGame();
-      const seats = '/api/games/{gameId}/seats';
-      const person = { name: 'Оля', piece: 'mug' };
       const unknown = '00000000-0000-4000-8000-000000000000';
-      expect((await call('post', seats, `/api/games/${gameId}/seats`, person)).status).toBe(409);
-      expect((await call('post', seats, `/api/games/${gameId}/seats`, {})).status).toBe(400);
-      expect((await call('post', seats, `/api/games/${unknown}/seats`, person)).status).toBe(404);
+      expect(await sit(gameId)).toMatchObject({ status: 409, body: { error: { code: 'started' } } });
+      expect((await sit(gameId, {})).status).toBe(400);
+      expect((await sit(unknown)).status).toBe(404);
       const socket = '/api/games/{gameId}/socket';
       expect((await call('get', socket, `/api/games/${gameId}/socket`)).status).toBe(426);
       expect((await call('get', socket, `/api/games/${unknown}/socket`)).status).toBe(404);
@@ -251,18 +261,15 @@ export function shellSuite(name: string, start: Start) {
         const history: ServerMessage[] = [];
         let mine = await hello(gameId, playerToken, null, history);
         const lagging = await hello(gameId, null, null);
-        await play(mine, (state) => state.round > early);
+        await play([mine], (state) => state.round > early);
         await lagging.until(() => view(lagging.received).version === view(history).version);
         const seen = view(lagging.received).version;
         lagging.socket.close();
-        const before = await play(mine, (state) => state.round > later);
+        const before = await play([mine], (state) => state.round > later);
         expect(before.status).toBe('active');
         const { version } = view(history);
 
-        const killed = running.url;
-        await running.kill();
-        await expect(fetch(`${killed}/health`)).rejects.toThrow();
-        running = await start(data);
+        await restart();
 
         // Without a version: the state as it was. With one: exactly the batches after it.
         const fresh = await hello(gameId, playerToken, null);
@@ -273,13 +280,66 @@ export function shellSuite(name: string, start: Start) {
         expect(sent.length).toBeGreaterThan(0);
 
         mine = await hello(gameId, playerToken, version, history);
-        const end = await play(mine, () => false);
+        const end = await play([mine]);
         expect(end).toMatchObject({ status: 'finished', mode });
         const last = await hello(gameId, null, null);
         expect(view(last.received).state).toEqual(view(history).state);
         for (const client of [mine, fresh, missed, last]) client.socket.close();
       },
     );
+
+    it('gives the last seat, a piece and a name to one of two who ask at once (AC-51)', async () => {
+      const { gameId } = await newGame({ friends: true });
+      const race = async (...people: { name: string; piece: string }[]) => {
+        const answers = await Promise.all(people.map((person) => sit(gameId, person)));
+        return answers.map(({ status, body }) => (status === 201 ? body.seat : body.error.code)).sort();
+      };
+      expect(await race({ name: 'Оля', piece: 'mug' }, { name: 'Іван', piece: 'mug' })).toEqual([1, 'piece_taken']);
+      expect(await race({ name: 'Леся', piece: 'corn' }, { name: 'ЛЕСЯ', piece: 'melon' })).toEqual([2, 'name_taken']);
+      const last = ['corn', 'melon'].map((piece, i) => ({ name: `Гість ${i}`, piece }));
+      // The piece of one of them is taken already, and the last seat may be gone before it is asked about.
+      expect((await race(...last)).filter((answer) => answer === 3)).toHaveLength(1);
+      expect(await race({ name: 'Ще один', piece: 'mug' })).toEqual(['full']);
+    });
+
+    it('gathers two people and plays their short game to its end, killed twice on the way (AC-23, AC-51)', async () => {
+      const { gameId, playerToken } = await newGame({ mode: 'short', friends: true });
+      await hello(gameId, playerToken, null);
+      const { status, body } = await sit(gameId);
+      expect([status, body.seat]).toEqual([201, 1]);
+      await restart();
+
+      // The same table, with nobody at it yet.
+      const tokens = [playerToken, body.playerToken as string];
+      const come = (after: number | null, histories: ServerMessage[][]) =>
+        Promise.all(tokens.map((token, i) => hello(gameId, token, after, histories[i])));
+      const histories: ServerMessage[][] = [[], []];
+      let people = await come(null, histories);
+      const all = [{ name: PERSON.name, piece: PERSON.piece, online: true }, { ...FRIEND, online: true }, null, null];
+      await vi.waitFor(() => {
+        for (const each of people) expect(each.received.at(-1)).toMatchObject({ type: 'gathering', seats: all });
+      });
+      people[1]?.send({ type: 'start' });
+      await people[1]?.until(() => people[1]?.received.at(-1)?.type === 'refused');
+      people[0]?.send({ type: 'start' });
+      for (const each of people) await each.until(() => each.received.at(-1)?.type === 'table');
+      expect(people.map((each) => view(each.received).seat)).toEqual([0, 1]);
+      expect(Object.keys(view(histories[0] ?? []).state.deeds)).toHaveLength(8);
+
+      const before = await play(people, (state) => state.round > 5);
+      expect(before.status).toBe('active');
+      await restart();
+      people = await come(view(histories[0] ?? []).version, histories);
+      const end = await play(people);
+      expect(end).toMatchObject({ status: 'finished', mode: 'short' });
+      const last = await hello(gameId, null, null);
+      for (const history of histories) expect(view(history).state).toEqual(view(last.received).state);
+      expect(batches(histories[1] ?? [])).toEqual(batches(histories[0] ?? []));
+      expect(await sit(gameId, { name: 'Іван', piece: 'corn' })).toMatchObject({
+        body: { error: { code: 'started' } },
+      });
+      for (const client of [...people, last]) client.socket.close();
+    });
 
     it('applies one of two actions sent at once, and both sockets hear it (AC-22, AC-50)', async () => {
       const { gameId, playerToken } = await newGame();
@@ -303,14 +363,9 @@ export function shellSuite(name: string, start: Start) {
   });
 }
 
-// The alarm of a shell, with the times of short.ts. `begin` writes a game of these people into a running server.
-export function alarmSuite(
-  name: string,
-  start: Start,
-  begin: (server: Running, data: string, gameId: string, people: NewSeat[]) => Promise<void>,
-) {
+// The alarm of a shell, with the times of short.ts.
+export function alarmSuite(name: string, start: Start) {
   describe(`the alarm of ${name}`, { timeout: 60_000 }, () => {
-    const tokens = ['a'.repeat(43), 'b'.repeat(43)] as const;
     let data: string;
     let running: Running;
 
@@ -324,15 +379,19 @@ export function alarmSuite(
       rmSync(data, { recursive: true, force: true });
     });
 
-    async function newGame() {
-      const gameId = crypto.randomUUID();
-      await begin(running, data, gameId, await peopleAt([0, 2], tokens));
-      return gameId;
+    // A game of two people, begun by the first while the second is not there. Its socket is still open.
+    async function begun() {
+      const { gameId, playerToken } = await createIn(running, { friends: true });
+      const { body } = await sitAt(running, gameId);
+      const one = await helloTo(addressOf(running, gameId), playerToken, null);
+      one.send({ type: 'start' });
+      await one.until(() => tables(one).length > 0);
+      return { gameId, one, token: (body as SeatTaken).playerToken };
     }
     const tables = (client: Client) => client.received.filter((message) => message.type === 'table');
     const waited = { seat: 0, leftMs: expect.any(Number) };
 
-    // The stand-in has rolled for seat 0, and seat 2 decides without a deadline.
+    // The stand-in has rolled for seat 0, and seat 1 decides without a deadline.
     async function played(client: Client) {
       await client.until(() => tables(client).at(-1)?.seats[0]?.away === true);
       expect(batches(client.received)).toHaveLength(1);
@@ -341,11 +400,10 @@ export function alarmSuite(
     }
 
     it('rings when the time is up (AC-52)', async () => {
-      const gameId = await newGame();
-      const one = await helloTo(addressOf(running, gameId), tokens[0], null);
+      const { gameId, one, token } = await begun();
       expect(tables(one).at(-1)?.deadline).toBeNull();
       const began = Date.now();
-      const two = await helloTo(addressOf(running, gameId), tokens[1], null);
+      const two = await helloTo(addressOf(running, gameId), token, null);
       expect(tables(two).at(-1)?.deadline).toEqual(waited);
       await played(two);
       expect(Date.now() - began).toBeGreaterThan(SHORT.decision * 1000 - 100);
@@ -356,18 +414,17 @@ export function alarmSuite(
     });
 
     it('rings after a restart with a deadline that has passed, for whoever is there (AC-52, AC-53)', async () => {
-      const gameId = await newGame();
-      await helloTo(addressOf(running, gameId), tokens[0], null);
-      const before = await helloTo(addressOf(running, gameId), tokens[1], null);
+      const { gameId, token } = await begun();
+      const before = await helloTo(addressOf(running, gameId), token, null);
       expect(tables(before).at(-1)?.deadline).toEqual(waited);
       await running.kill();
       expect(batches(before.received)).toEqual([]);
       await setTimeout(SHORT.decision * 1000);
       running = await start(data);
 
-      // Nothing was played while nobody was there; now seat 2 waits for seat 0 the whole time.
+      // Nothing was played while nobody was there; now seat 1 waits for seat 0 the whole time.
       const began = Date.now();
-      const two = await helloTo(addressOf(running, gameId), tokens[1], null);
+      const two = await helloTo(addressOf(running, gameId), token, null);
       expect(view(two.received).version).toBe(0);
       expect(tables(two).at(-1)).toMatchObject({ seats: { 0: { online: false, away: false } }, deadline: waited });
       await played(two);

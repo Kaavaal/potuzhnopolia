@@ -4,12 +4,8 @@ import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFi
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { chances } from '../../src/room/chance.js';
-import { Room } from '../../src/room/room.js';
-import { nodeSql } from '../../src/shell/sqlite.js';
 import { PERSON } from '../helpers/room.js';
 import { alarmSuite, type Running, SEED, server, shellSuite, started } from './list.js';
 
@@ -23,21 +19,7 @@ const start = async (data: string, home = server, entry = 'src/shell/node.ts'): 
 };
 
 shellSuite('the Node spare', (data) => start(data));
-alarmSuite(
-  'the Node spare',
-  (data) => start(data, server, 'test/shells/shortNode.ts'),
-  async (_, data, gameId, people) => {
-    const db = new DatabaseSync(join(data, `${gameId}.db`));
-    new Room({
-      sql: nodeSql(db),
-      clock: { now: Date.now },
-      alarm: { set() {} },
-      sockets: { open: () => [] },
-      chances: chances(SEED),
-    }).begin(gameId, 'long', people);
-    db.close();
-  },
-);
+alarmSuite('the Node spare', (data) => start(data, server, 'test/shells/shortNode.ts'));
 
 // The names of the files the process has open.
 const opened = ({ pid }: Running) => spawnSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' }).stdout;

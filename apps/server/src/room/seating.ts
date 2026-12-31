@@ -18,6 +18,10 @@ export interface Person {
   piece: Piece;
 }
 
+// Where the next friend sits down; undefined: the table is full.
+export const freeSeat = (people: readonly Person[]) =>
+  SEATS.find((seat) => !people.some((person) => person.seat === seat));
+
 // The four seats: the people where they are, bots in the rest. `random` is in [0, 1).
 export function seatTable(people: readonly Person[], random: () => number): SeatSetup[] {
   const profiles: BotProfile[] = ['cautious', 'steady', 'bold'];

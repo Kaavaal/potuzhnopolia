@@ -26,9 +26,7 @@ draft pull request with screenshots at 1440x900 and 390x844 when a screen change
 7 takes what is in `main`. The subscribers of slice 1 keep the rest apart: a new event is a new line in each module, not in one file.
 
 **Complete from slice 1:** all types, events and actions of rules.md (trade too), all messages of protocol.md, `openapi.yaml`, the
-tables of a room. Later slices add behaviour, not fields. What is not built yet is refused: `friends: true` with 400 `invalid`
-until slice 6 (so `POST .../seats` finds only started games), `start` with `conflict` until task 6.1. `/metrics` answers an
-empty text until slice 11.
+tables of a room. Later slices add behaviour, not fields. `/metrics` answers an empty text until slice 11.
 
 ## Slice 1. Playable table
 

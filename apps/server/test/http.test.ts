@@ -76,29 +76,31 @@ describe('POST /api/games', () => {
     expect(made.size).toBe(0);
   });
 
-  it('refuses friends, which are not built yet', async () => {
-    const { made, post } = server();
-    const answer = await post('/api/games', { ...PERSON, friends: true });
-    expect([answer.status, answer.body.error.code]).toEqual([400, 'invalid']);
-    expect([...made.values()].map((t) => t.room.exists())).toEqual([false]);
-  });
-
-  it('keeps only the hash of the token and logs neither it nor a name', async () => {
+  it('keeps only the hash of a token and logs, shows or sends neither it nor its hash', async () => {
     const logged: unknown[] = [];
     for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
       vi.spyOn(console, method).mockImplementation((...line) => void logged.push(line));
     }
     const { room, post } = server();
-    const { body } = await post('/api/games', { ...PERSON, name: 'Таємниця' });
-    expect(body.playerToken).toMatch(/^[\w-]{43}$/);
+    const { body } = await post('/api/games', { ...PERSON, name: 'Таємниця', friends: true });
     const t = room(body.gameId);
+    const viewer = await t.hello();
+    const { body: friend } = await post(`/api/games/${body.gameId}/seats`, { name: 'Оля', piece: 'mug' });
     const mine = await t.hello(body.playerToken);
-    expect(view(mine.received).seat).toBe(body.seat);
+    const other = await t.hello(friend.playerToken);
+    await t.say(mine, { type: 'start' });
+    expect([mine, other].map((socket) => view(socket.received).seat)).toEqual([body.seat, friend.seat]);
     await t.say(mine, { type: 'act', version: 0, action: { type: 'roll' } });
-    const seats = t.db.prepare('SELECT * FROM seats').all();
-    expect(seats[0]?.token_hash).toBe(createHash('sha256').update(body.playerToken).digest('hex'));
-    const everything = JSON.stringify([seats, t.stored(), mine.received]);
-    expect(everything).not.toContain(body.playerToken);
+
+    const seats = t.db.prepare('SELECT * FROM seats ORDER BY seat').all();
+    const sent = JSON.stringify([mine.received, other.received, viewer.received]);
+    for (const [i, { playerToken }] of [body, friend].entries()) {
+      expect(playerToken).toMatch(/^[\w-]{43}$/);
+      const hash = createHash('sha256').update(playerToken).digest('hex');
+      expect(seats[i]?.token_hash).toBe(hash);
+      expect(JSON.stringify([seats, t.stored(), sent])).not.toContain(playerToken);
+      expect(sent).not.toContain(hash);
+    }
     expect(logged).toEqual([]);
   });
 
@@ -115,6 +117,23 @@ describe('POST /api/games', () => {
 
 describe('the other routes', () => {
   const person = { name: 'Оля', piece: 'mug' };
+
+  it('gives a friend a seat, or says why not (AC-51)', async () => {
+    const { room, post } = server();
+    const { gameId } = (await post('/api/games', { ...PERSON, friends: true })).body;
+    const sit = async (name: string, piece: string) => {
+      const { status, body } = await post(`/api/games/${gameId}/seats`, { name, piece });
+      return [status, body.error?.code ?? body.seat];
+    };
+    expect(await sit('  Оля \n', 'mug')).toEqual([201, 1]);
+    expect(await sit('оля', 'corn')).toEqual([409, 'name_taken']);
+    expect(await sit('Іван', 'mug')).toEqual([409, 'piece_taken']);
+    for (const name of ['', '  ', 'Щ'.repeat(13)]) expect(await sit(name, 'corn')).toEqual([400, 'invalid']);
+    expect(await sit('Іван', 'corn')).toEqual([201, 2]);
+    expect(await sit('Леся', 'melon')).toEqual([201, 3]);
+    expect(await sit('Пʼятий', 'melon')).toEqual([409, 'full']);
+    expect(room(gameId).db.prepare('SELECT name FROM seats WHERE seat = 1').get()).toEqual({ name: 'Оля' });
+  });
 
   it('has no seat to give: an unknown game is 404, a game is on already', async () => {
     const { post } = server();

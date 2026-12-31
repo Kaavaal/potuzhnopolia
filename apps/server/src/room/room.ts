@@ -1,11 +1,19 @@
 // The game of one room: all the logic of a game on the server (docs/protocol.md, docs/architecture.md section 5).
 // Every method is one synchronous call, from the first read to the last write and send (ADR-0002, test/sources.test.ts).
-import type { ClientMessage, NewGame, ServerMessage } from '@game/protocol';
+import {
+  type ClientMessage,
+  type NewGame,
+  type Person,
+  type SeatRefusal,
+  type ServerMessage,
+  sameName,
+} from '@game/protocol';
 import {
   actor,
   apply,
   createGame,
   drawDeal,
+  type GameEvent,
   IllegalAction,
   type Mode,
   RULES_VERSION,
@@ -17,8 +25,8 @@ import type { ChanceSource, Chances } from './chance.js';
 import { botTurns, deadline, type Seconds, standIns } from './deadline.js';
 import type { Incoming } from './incoming.js';
 import type { Alarm, Clock, Socket, Sockets, Sql } from './ports.js';
-import { HOST_SEAT, seatTable } from './seating.js';
-import { type NewSeat, type Playing, Store } from './store.js';
+import { freeSeat, HOST_SEAT, SEATS, seatTable } from './seating.js';
+import { type Gathering, type NewSeat, type Playing, Store } from './store.js';
 
 // The gift of a short game is on (docs/rules.md section 8).
 const SHORT_GAME_GIFT = true;
@@ -66,27 +74,41 @@ export class Room {
     this.ports.sql.run('SELECT name FROM sqlite_master');
   }
 
-  // The seat of the host, who holds this token. null: not built yet, gathering is task 6.1.
-  create(gameId: string, { mode, name, piece, friends }: NewGame, tokenHash: string): SeatId | null {
-    if (friends) return null;
-    this.begin(gameId, mode, [{ seat: HOST_SEAT, name, piece, tokenHash }]);
+  // The seat of the host, who holds this token. With friends the table gathers, else the game begins.
+  create(gameId: string, { mode, name, piece, friends }: NewGame, tokenHash: string): SeatId {
+    const host = { seat: HOST_SEAT, name, piece, tokenHash };
+    if (friends) this.store.create(gameId, mode, [host], null, this.ports.clock.now());
+    else this.begin(gameId, mode, [host]);
     return HOST_SEAT;
   }
 
-  // A game for these people, the first of them the host. Bots take the other seats.
+  // A game for these people, the first of them the host.
   begin(gameId: string, mode: Mode, people: NewSeat[]) {
+    this.store.create(gameId, mode, people, this.first(mode, people), this.ports.clock.now());
+  }
+
+  // The first state, with bots in the free seats, and what they do before the first person decides.
+  private first(mode: Mode, people: Gathering['people']): Step {
     const chance = this.ports.chances(0);
     const seats = seatTable(people, chance.random);
     const deal = mode === 'short' && SHORT_GAME_GIFT ? drawDeal(chance.random) : null;
     const state = createGame({ mode, deal, seats });
     // A bot moves at once when it sits in seat 0.
-    const first = runBots(state, chance.next, []);
-    this.store.create(gameId, mode, people, first.state, first.events, this.ports.clock.now());
+    return runBots(state, chance.next, []);
   }
 
-  // Every game has started until tables gather (task 6.1), so there is never a seat to take.
-  takeSeat(): 'not_found' | 'started' {
-    return this.exists() ? 'started' : 'not_found';
+  // The seat of a friend, who holds this token, or why there is none.
+  takeSeat({ name, piece }: Person, tokenHash: string): SeatId | SeatRefusal {
+    const table = this.store.gathering();
+    if (!table) return this.exists() ? 'started' : 'not_found';
+    const seat = freeSeat(table.people);
+    if (seat === undefined) return 'full';
+    if (table.people.some((other) => sameName(other.name, name))) return 'name_taken';
+    if (table.people.some((other) => other.piece === piece)) return 'piece_taken';
+    this.store.sit({ seat, name, piece, tokenHash });
+    const to = this.ports.sockets.open();
+    this.gathers(to, onlineOf(to));
+    return seat;
   }
 
   // The shell has accepted this socket.
@@ -107,8 +129,9 @@ export class Room {
     if (!who) return;
     if (who.seat === null) return refuse(socket, 'unauthorized', 'a viewer only watches');
     if (message.type === 'act') return this.act(socket, who.seat, message);
+    if (message.type === 'start' && this.start(who.seat)) return;
+    // Only the host of a gathering table starts, and only a seat that is away comes back.
     if (message.type === 'back' && this.back(who.seat)) return;
-    // `start` waits for gathering (task 6.1), and only a seat that is away comes back.
     refuse(socket, 'conflict', 'there is nothing to do now');
   }
 
@@ -116,9 +139,10 @@ export class Room {
     const seat = socket.attachment()?.seat ?? null;
     if (seat === null) return;
     const others = this.ports.sockets.open().filter((other) => other !== socket);
-    const game = this.playing();
     const online = onlineOf(others);
-    if (!game || online.has(seat)) return;
+    if (online.has(seat)) return;
+    const game = this.playing();
+    if (!game) return this.gathers(others, online);
     this.go(game, { away: game.away, was: new Set([...online, seat]), online, to: others });
   }
 
@@ -144,14 +168,17 @@ export class Room {
     if (rules !== RULES_VERSION) return outdate(socket);
     if (socket.attachment()) return refuse(socket, 'invalid', 'hello comes once');
     const found = this.playing();
-    if (!found) return;
+    if (!found && !this.store.gathering()) return;
     const seat = tokenHash === null ? null : this.seatFor(tokenHash);
     // Before this socket hears anything: it is answered with what its coming back has changed.
-    const game = seat === null ? found : this.cameBack(found, seat);
+    const game = found && seat !== null ? this.cameBack(found, seat) : found;
+    const was = onlineOf(this.ports.sockets.open());
     socket.attach({ seat, rules });
     if (tokenHash !== null && seat === null) refuse(socket, 'unauthorized', 'no seat has this token');
+    const to = this.ports.sockets.open();
+    // The others hear only of a person who was not here.
+    if (!game) return this.gathers(seat === null || was.has(seat) ? [socket] : to, onlineOf(to));
 
-    const { host, version, state } = game;
     if (after !== null && this.store.endsBatch(after)) {
       let from = after;
       for (const batch of this.store.batchesAfter(after)) {
@@ -159,10 +186,35 @@ export class Room {
         from = batch.version;
       }
     } else {
-      const recent = this.store.recent(RECENT_EVENTS);
-      send(socket, { type: 'snapshot', yourSeat: seat, host, version, state, recent });
+      send(socket, snapshot(game, this.store.recent(RECENT_EVENTS), seat));
     }
-    send(socket, table(game, onlineOf(this.ports.sockets.open()), this.ports.clock.now()));
+    send(socket, table(game, onlineOf(to), this.ports.clock.now()));
+  }
+
+  // Tells who sits at a table that has not started.
+  private gathers(to: Socket[], online: Set<SeatId>) {
+    const found = this.store.gathering();
+    if (found) tell(to, (seat) => gathering(found, online, seat));
+  }
+
+  // false: this is not the host of a gathering table.
+  private start(seat: SeatId) {
+    const found = this.store.gathering();
+    if (found?.host !== seat) return false;
+    const first = this.first(found.mode, found.people);
+    const { state, events } = first;
+    const to = this.ports.sockets.open();
+    const online = onlineOf(to);
+    const now = this.ports.clock.now();
+    const turns = botTurns(state, events);
+    const until = deadline(state, { online, away: [] }, { now, turns, running: null }, this.ports.seconds);
+    this.store.start(first, until, now);
+    if (until !== null) this.ports.alarm.set(until);
+
+    const game: Playing = { host: found.host, version: events.length, state, away: [], deadline: until };
+    tell(to, (yourSeat) => snapshot(game, events.slice(-RECENT_EVENTS), yourSeat));
+    broadcast(to, table(game, online, now));
+    return true;
   }
 
   // false: this seat is not away.
@@ -261,6 +313,14 @@ function broadcast(sockets: Socket[], message: ServerMessage) {
   for (const socket of sockets) if (socket.attachment()) post(socket, text);
 }
 
+// The same, each with what its own seat is to hear.
+function tell(sockets: Socket[], message: (seat: SeatId | null) => ServerMessage) {
+  for (const socket of sockets) {
+    const who = socket.attachment();
+    if (who) send(socket, message(who.seat));
+  }
+}
+
 function refuse(socket: Socket, code: Refusal, message: string) {
   send(socket, { type: 'refused', code, message });
 }
@@ -273,6 +333,18 @@ function outdate(socket: Socket) {
 
 // The people with an open socket.
 const onlineOf = (sockets: Socket[]) => new Set(sockets.flatMap((socket) => socket.attachment()?.seat ?? []));
+
+function snapshot({ host, version, state }: Playing, recent: GameEvent[], yourSeat: SeatId | null): ServerMessage {
+  return { type: 'snapshot', yourSeat, host, version, state, recent };
+}
+
+function gathering({ host, mode, people }: Gathering, online: Set<SeatId>, yourSeat: SeatId | null): ServerMessage {
+  const seats = SEATS.map((seat) => {
+    const person = people.find((each) => each.seat === seat);
+    return person ? { name: person.name, piece: person.piece, online: online.has(seat) } : null;
+  });
+  return { type: 'gathering', yourSeat, host, mode, seats };
+}
 
 function table({ state, away, deadline: until }: Playing, online: Set<SeatId>, now: number): ServerMessage {
   const seats = state.seats.map(({ id, kind }) => ({

@@ -91,12 +91,17 @@ The numbers are proposals: nobody has timed people. They are the constants `DECI
 
 ## 6. Gathering
 
-- the host is in seat 0 and is the only one who can `start`, with 0 to 3 friends at the table
+- the host is in seat 0 and is the only one who can `start`, with 0 to 3 friends at the table. The `start` of a guest, or a second
+  one, is refused with `conflict`, that of a viewer with `unauthorized`
+- a friend who has just sat down is `online: false` until the `hello` with their token. `hello` comes once, so a page that was
+  watching the table opens a new socket for it
+- when several things are wrong the answer of `POST .../seats` names the first of `started`, `full`, `name_taken`, `piece_taken`
 - a seat once taken stays taken; closing the page only makes it `online: false`. There is no leaving and no kicking in the first
   version
 - the length was chosen by the host and is shown to everybody
 - after the start the link is for watching: `POST .../seats` answers 409 `started`
 - the gift of a short game is dealt at the start
+- a friend who is not there at the start is not away: the deadline waits for them as for anybody (section 5)
 
 ## 7. One turn, for example
 
