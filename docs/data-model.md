@@ -97,7 +97,6 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | sit down | insert `seats` | yes |
 | start | update `room`: the first state, `started_at` | yes |
 | an accepted action, a missed deadline | update `room` (state, version, deadline, on finish the status), insert one `batches` row; `seats.away` when it changes | yes, together with setting the alarm |
-
 | a person comes, comes back or goes | `room.deadline_at` and `seats.away`, each only when it changes | yes, together with setting the alarm |
 
 One batch is one row on purpose: the host counts written rows, and a batch has about 11 events. The batch
