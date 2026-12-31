@@ -1,23 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { PERSON } from '../helpers/room.js';
-import { SEED, type Start, shellSuite, started } from './list.js';
+import { type Running, SEED, server, shellSuite, started } from './list.js';
 
-const start: Start = async (data) => {
+const start = async (data: string, home = server): Promise<Running> => {
   const { line, pid, kill } = await started(
-    ['--import', './ts-hooks.js', 'src/shell/node.ts'],
+    ['--import', join(home, 'ts-hooks.js'), join(home, 'src/shell/node.ts')],
     { PORT: '0', DATA_DIR: data, CHANCE_SEED: SEED },
     /listening on (http:\S+)/,
   );
   return { url: line[1] as string, pid, kill };
 };
 
-shellSuite('the Node spare', start);
+shellSuite('the Node spare', (data) => start(data));
 
 it('holds the database of a game open only while it has sockets', async () => {
   const data = mkdtempSync(join(tmpdir(), 'open-'));
@@ -50,5 +50,43 @@ it('answers 503 when the database cannot be read (AC-37)', async () => {
   } finally {
     await running.kill();
     rmSync(data, { recursive: true, force: true });
+  }
+}, 30_000);
+
+it('outlives a bad range, a rebuilt page and a file it cannot read', async () => {
+  // A copy of the server: the page beside the real one belongs to whoever built it.
+  const root = mkdtempSync(join(tmpdir(), 'page-'));
+  const home = join(root, 'apps/server');
+  const page = join(root, 'apps/web/dist');
+  for (const part of ['src', 'package.json', 'ts-hooks.js']) {
+    cpSync(join(server, part), join(home, part), { recursive: true });
+  }
+  symlinkSync(join(server, 'node_modules'), join(home, 'node_modules'));
+  mkdirSync(page, { recursive: true });
+  writeFileSync(join(page, 'index.html'), 'the first page');
+  writeFileSync(join(page, 'old.js'), 'old');
+  writeFileSync(join(page, 'locked.js'), 'locked');
+  chmodSync(join(page, 'locked.js'), 0);
+  const running = await start(join(root, 'data'), home);
+  const get = (path: string, headers = {}) => fetch(running.url + path, { headers });
+  try {
+    const whole = await get('/', { range: 'bytes=5-2' });
+    expect([whole.status, await whole.text()]).toEqual([200, 'the first page']);
+    await get('/locked.js').catch(() => {});
+    expect((await get('/health')).status).toBe(200);
+
+    rmSync(join(page, 'old.js'));
+    writeFileSync(join(page, 'index.html'), 'the page after a rebuild');
+    writeFileSync(join(page, 'new.js'), 'new');
+    expect((await get('/old.js')).status).toBe(404);
+    expect(await (await get('/new.js')).text()).toBe('new');
+    expect(await (await get('/game/1')).text()).toBe('the page after a rebuild');
+
+    rmSync(page, { recursive: true });
+    expect((await get('/')).status).toBe(404);
+    expect((await get('/health')).status).toBe(200);
+  } finally {
+    await running.kill();
+    rmSync(root, { recursive: true, force: true });
   }
 }, 30_000);
