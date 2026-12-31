@@ -97,7 +97,7 @@ In the look, to be moved with their styles:
 | Standings | `#players`, `#seats` | table; one line; open on a phone; leader, own, in turn, pound, away, bankrupt; just paid or got |
 | Space label | `.lab` | free, owned, whole district, fee, selected; from near to afar without a threshold |
 | Places | `#all`, `.set`, `.row` | filters; free, owned, own, floors, selected; empty |
-| Place card | `#card` | reading; buying with two buttons; five floors; transport, connection, other spaces; stamp |
+| Place card | `#card` | reading; buying with two buttons; five floors; transport, connection, other spaces |
 | Camera buttons | `#zoom` | plus, minus, back; at the limit |
 | Recap | `#recap` | what changed; nothing changed |
 | Speech bubble | `#say`, `#town` | over the piece; at the row in the standings; a line of the town |
