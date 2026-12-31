@@ -2,8 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"]
+    "types": ["node", "vite/client"]
   },
   "contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*"] }],
-  "include": ["src", "dev", "e2e"]
+  "include": ["src", "dev", "e2e", "test", "vite.config.ts"]
 }

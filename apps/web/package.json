@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "build": "vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test:browser": "playwright test"
   },
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "svelte": "5.64.0",
     "svelte-check": "4.8.2",
     "vite": "8.4.6"

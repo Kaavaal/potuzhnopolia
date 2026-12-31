@@ -12,6 +12,7 @@ split in two, palette and roles, and components use roles only.
 | --- | --- | --- |
 | `--c-ink`, `--c-ink-soft` | `#14262d`, `#4a5f66` | `--ink`, `--ink2`; on the 3D table ink is `#12323b` |
 | `--c-paper`, `--c-cream` | `#fffdf7`, `#f7f1e3` | `--plate`; the ground of every space and picture |
+| `--c-white` | `#ffffff` | text on a seat, the ring of the focus |
 | `--c-land` | `#a9b985` | `--sea`; the page behind the world "Вся Україна", seen before the scene is ready |
 | `--c-red-dark` | `#a92b16` | `--red-d`, a loss |
 | `--c-sun`, `--c-sun-light` | `#ffce2e`, `#ffdc65` | `--sun`, the hover of `.buy` |
@@ -32,7 +33,8 @@ colours. Smallest CIEDE2000 distance (Machado simulation, full strength):
 | two seats | 27.8 | 20.6 |
 
 A colour belongs to a seat and not to a person: every browser at a table shows the same four. A seat and a group never stand in
-one place: a bar is a group, a round tag with a silhouette is a seat. White text on a group or a seat has 4.65:1 or more.
+one place: a bar is a group, a round tag with a silhouette is a seat. White text on a seat has 4.65:1 or more; no text lies
+on a group colour (on sky, orange and yellow white would not be read).
 
 **Buildings** have their own company colours in `brands/brands.js` and one shared material, the other spaces too. The
 town (`table-town.js`) and the world (`world/`) are
@@ -50,6 +52,7 @@ drawn in their own files; nothing there is brighter than the ring. The time of d
 | `--color-accent` | sun | the seat in turn, the selected space and row |
 | `--color-disabled`, `--color-divider`, `--color-hover` | mist, mist-line, mist | disabled button; list dividers; quiet hover |
 | `--color-gain`, `--color-loss` | green, red-dark | a cash counter going up or down |
+| `--color-on-seat`, `--color-focus-ring` | white | text on a seat colour; the ring of the focus |
 | `--color-seat` (set per element) | seat 0..3 | the sign of a piece, rent tag, tile of an owned place, rent toast, stamp «Продано!» |
 | `--color-group` (set per element) | group 0..7, transport, connection | the bar on the board, in the card and in the places window, the square beside a group's name |
 
