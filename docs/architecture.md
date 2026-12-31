@@ -383,7 +383,7 @@ not exist in the mock-up at all.
 
 | Gap | Slice |
 | --- | --- |
-| **a scene is not freed after `dispose()`**: all pieces share one material of the module `pieces/rig.js`, it keeps the renderer alive, five scenes in a row take 1.1 GB. The material is made per troupe and disposed with it | 1 |
+| a scene is freed after `dispose()` only because the troupe disposes the one material that all pieces share (`pieces/rig.js`): without that line five scenes in a row take 1.1 GB. Closed in the mock-up before the move; `apps/web/e2e` holds it (AC-60) | 1 |
 | the camera, the pace and the light of the dice follow seat 0: they take `me` | 1 |
 | a piece of a bankrupt seat cannot leave the board | 1 |
 | after a snapshot pieces must be put on new spaces without a ride: `setFast` and `jump`, to be checked for the pound | 1 |
