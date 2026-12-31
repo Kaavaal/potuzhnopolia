@@ -7,6 +7,7 @@ import type { Pace } from '../game/playback.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { Toast } from '../game/view.js';
 import type { LabelPlace, Pad, Scene } from '../scene/index.js';
+import { createBubble } from './bubble.js';
 import { createLabels } from './labels.js';
 import { type Around, boxOf, createNotes } from './notes.js';
 import type { Box } from './spot.js';
@@ -41,6 +42,10 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     const table = scene();
     if (!table || !labels.placed()) return null;
     return {
+      room: () => {
+        const { left, top, right, bottom } = notes.pad();
+        return [left, top, innerWidth - right, innerHeight - bottom];
+      },
       dice: () => table.diceBox() as unknown as Box,
       pieces: () =>
         (state?.seats ?? []).flatMap((seat): Box[] => {
@@ -61,6 +66,12 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
 
   const notes = createNotes(document.body, around);
   const values = createValues(document.body, (seat) => row?.(seat) ?? null);
+  // After the notes: the bubble gives way to them.
+  const bubble = createBubble(document.body, {
+    around,
+    head: (seat) => (labels.placed() ? (scene()?.head(seat) ?? null) : null),
+    row: (seat) => row?.(seat) ?? null,
+  });
 
   let touched = performance.now();
   const touch = () => {
@@ -147,6 +158,7 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     places(places: LabelPlace[]) {
       labels.place(places);
       notes.place();
+      bubble.place();
     },
     // Whenever the state on the screen changes.
     show(next: GameState, yourSeat: SeatId | null) {
@@ -157,6 +169,9 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
       notes.place();
     },
     toast: (toast: Toast | null) => notes.toast(toast),
+    // A bot's line: listen/talk.ts says when, and when it is over.
+    say: bubble.say,
+    hush: bubble.hush,
     heard: (text: string) => notes.heard(text),
     // The name of the person while they may throw, else null.
     turn: (name: string | null) => notes.turn(name),
@@ -169,6 +184,7 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
       removeEventListener('pointerdown', touch, true);
       removeEventListener('keydown', touch, true);
       values.dispose();
+      bubble.dispose();
       notes.dispose();
       labels.dispose();
     },

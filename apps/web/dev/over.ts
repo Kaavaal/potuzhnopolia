@@ -1,10 +1,12 @@
 // Development page, not a page of the game: the scene with the layer over it.
 // Without a query the moment of the mock-up, round 7. ?still (no WebGL) &pad=left,right,top,bottom &name=…
 // ?recorded or ?recorded=12: the recorded game from its 12th batch; `dev.act()` sends the first of the choices.
+// ?page puts the game screen of the page around the board, ?page=buy with the card of a purchase open.
 import '../src/fonts.css';
 import '../src/tokens.css';
 import { BOARD, createGame, type GameState, type SeatId } from '@game/rules';
 import { createSession } from '../src/game/session.js';
+import type { GameView } from '../src/game/view.js';
 import { toasts } from '../src/listen/toasts.js';
 import { mountOver, type Over } from '../src/over/index.js';
 import { type LabelPlace, loadScene, type Pad, type Scene } from '../src/scene/index.js';
@@ -68,13 +70,52 @@ let places: LabelPlace[] = [];
 let over: Over;
 const tiles: number[] = [];
 
+// The game screen of the page, with a view that stands still.
+let table: { row(seat: SeatId): Element | null; card(): Element | null; plates(): Element[] } | undefined;
+if (query.has('page')) {
+  const buying = query.get('page') === 'buy';
+  const shown: GameState = buying
+    ? { ...fixed, phase: 'buy', seats: fixed.seats.map((seat) => (seat.id ? seat : { ...seat, position: 39 })) }
+    : fixed;
+  const still: GameView = {
+    shown,
+    yourSeat: 0,
+    host: 0,
+    connection: 'live',
+    gathering: null,
+    table: null,
+    playing: false,
+    choices: () => (buying ? [{ type: 'buy' }, { type: 'decline' }] : [{ type: 'roll' }]),
+    ready: true,
+    act() {},
+    start() {},
+    back() {},
+    hold: () => () => {},
+    skip() {},
+    toast: null,
+    heard: '',
+    journal: [],
+    recap: null,
+    sale: null,
+    closeRecap() {},
+    closeSale() {},
+  };
+  await import('../src/table/base.css');
+  const [{ mount }, { default: GameScreen }] = await Promise.all([
+    import('svelte'),
+    import('../src/table/GameScreen.svelte'),
+  ]);
+  table = mount(GameScreen, { target: document.body, props: { view: still } });
+}
+
 function mountLayer(pace: { hurried: boolean }) {
   return mountOver({
     stage,
     pace,
     scene: () => scene,
-    row: (seat: SeatId) => (rows[seat]?.hidden ? null : (rows[seat] ?? null)),
-    card: () => (card.hidden ? null : card),
+    row: (seat: SeatId) => table?.row(seat) ?? (rows[seat]?.hidden ? null : (rows[seat] ?? null)),
+    card: () => table?.card() ?? (card.hidden ? null : card),
+    plates: () => table?.plates() ?? [],
   });
 }
 
@@ -113,6 +154,10 @@ export const dev = {
   },
   get view() {
     return view;
+  },
+  // A bot's line on the board, as listen/talk.ts shows it. The name may be another one than the seat's.
+  say(seat: SeatId, text: string, name = fixed.seats[seat]?.name ?? '') {
+    over.say({ seat, name, piece: fixed.seats[seat]?.piece ?? 'melon', text, sr: `${name}: ${text}` });
   },
   act() {
     const [first] = view?.choices() ?? [];

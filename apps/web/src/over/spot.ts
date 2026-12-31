@@ -28,14 +28,21 @@ const SHARES = [0.5, 0, 1, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875];
 const STEP = 13;
 const GAP = 4;
 
-export function spotFor({ width, height, room, dice, taken, nearDice, last }: Ask): Spot | null {
+// Inside the room and, with a little air, on none of the boxes.
+export function isFree(x: number, y: number, width: number, height: number, room: Box, taken: readonly Box[]) {
   const [left, top, right, end] = room;
-  const free = (x: number, y: number) =>
+  return (
     x >= left + GAP &&
     x + width <= right - GAP &&
     y >= top + GAP &&
     y + height <= end &&
-    !taken.some(([a, b, c, d]) => x < c + GAP && x + width > a - GAP && y < d + GAP && y + height > b - GAP);
+    !taken.some(([a, b, c, d]) => x < c + GAP && x + width > a - GAP && y < d + GAP && y + height > b - GAP)
+  );
+}
+
+export function spotFor({ width, height, room, dice, taken, nearDice, last }: Ask): Spot | null {
+  const [left, top, right, end] = room;
+  const free = (x: number, y: number) => isFree(x, y, width, height, room, taken);
 
   const mx = (dice[0] + dice[2]) / 2;
   const my = (dice[1] + dice[3]) / 2;

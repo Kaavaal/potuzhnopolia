@@ -7,6 +7,8 @@ import { type Box, type Spot, spotFor } from './spot.js';
 
 // What a note must not cover, on a stage that fills the window.
 export interface Around {
+  // What the page leaves to the board.
+  room(): Box;
   dice(): Box;
   pieces(): Box[];
   words(): Box[];
