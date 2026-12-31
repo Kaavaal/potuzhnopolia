@@ -327,7 +327,9 @@ test('a snapshot drops the sales that wait for their payment', async ({ page }) 
   await expect(page.locator('.over-delta')).toHaveText(['−200 тис ₴']);
 });
 
-test('until the scene has said where the spaces are, no word is shown and no coin flies, only the sum at the row', async ({ page }) => {
+test('until the scene has said where the spaces are, no word is shown and no coin flies, only the sum at the row', async ({
+  page,
+}) => {
   await open(page, '?rows');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const pay = (placed: boolean) =>

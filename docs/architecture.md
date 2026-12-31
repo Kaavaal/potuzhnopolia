@@ -110,7 +110,8 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
                                 Settings, PlaceCard, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules, Result
-  src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour
+  src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
+                                the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
@@ -266,6 +267,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
 | `listen/book.ts` | remembers the facts of this game for the finale | no |
+| `over/` | the coins and sums of a payment, the stamp «Продано!»; the rest of it is drawn from `shown` and the toast | no |
 
 Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
 other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right
