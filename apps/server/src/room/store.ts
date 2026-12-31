@@ -7,7 +7,11 @@ export interface Game {
   host: SeatId;
   version: number;
   state: GameState | null; // null while the table gathers
+  deadline: number | null; // until when the room waits for a decision, ms since 1970
+  away: SeatId[];
 }
+// A game that has started.
+export type Playing = Game & { state: GameState };
 export interface NewSeat {
   seat: SeatId;
   name: string;
@@ -31,13 +35,14 @@ export class Store {
 
   read(): Game | null {
     if (!this.created) return null;
-    const [row] = this.sql.run<{ host: SeatId; version: number; state: string | null }>(
-      'SELECT host, version, state FROM room',
+    const [row] = this.sql.run<{ host: SeatId; version: number; state: string | null; deadline: number | null }>(
+      'SELECT host, version, state, deadline_at AS deadline FROM room',
     );
-    return row ? { ...row, state: row.state === null ? null : (JSON.parse(row.state) as GameState) } : null;
+    if (!row) return null;
+    const away = this.sql.run<{ seat: SeatId }>('SELECT seat FROM seats WHERE away = 1').map(({ seat }) => seat);
+    return { ...row, state: row.state === null ? null : (JSON.parse(row.state) as GameState), away };
   }
 
-  // Until when the room waits for a decision.
   deadline(): number | null {
     if (!this.created) return null;
     const [row] = this.sql.run<{ deadline_at: number | null }>('SELECT deadline_at FROM room');
@@ -69,22 +74,29 @@ export class Store {
           piece,
         );
       }
-      if (events.length > 0) this.write(events.length, first, events, now);
+      if (events.length > 0) this.write(events.length, first, null, events, now);
     });
     this.created = true;
   }
 
-  // An accepted action with the decisions after it.
-  commit(version: number, state: GameState, events: GameEvent[], now: number) {
-    this.sql.transaction(() => this.write(version, state, events, now));
+  // Only what a call has changed: the host counts written rows.
+  save(was: Playing, is: Playing, events: GameEvent[], now: number) {
+    const moved = is.deadline !== was.deadline;
+    const turned = [...is.away, ...was.away].filter((seat) => is.away.includes(seat) !== was.away.includes(seat));
+    this.sql.transaction(() => {
+      if (events.length > 0) this.write(is.version, is.state, is.deadline, events, now);
+      else if (moved) this.sql.run('UPDATE room SET deadline_at = ?', is.deadline);
+      for (const seat of turned) this.sql.run('UPDATE seats SET away = 1 - away WHERE seat = ?', seat);
+    });
   }
 
-  private write(version: number, state: GameState, events: GameEvent[], now: number) {
+  private write(version: number, state: GameState, deadline: number | null, events: GameEvent[], now: number) {
     this.sql.run(
-      'UPDATE room SET version = ?, rules_version = ?, state = ?, status = ?, finished_at = ?',
+      'UPDATE room SET version = ?, rules_version = ?, state = ?, deadline_at = ?, status = ?, finished_at = ?',
       version,
       RULES_VERSION,
       JSON.stringify(state),
+      deadline,
       state.status,
       state.status === 'finished' ? new Date(now).toISOString() : null,
     );

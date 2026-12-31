@@ -1,11 +1,12 @@
 // A Room with a database in memory, fake sockets and a fake clock.
 import { DatabaseSync } from 'node:sqlite';
 import type { NewGame, ServerMessage } from '@game/protocol';
-import { actor, type GameState, RULES_VERSION } from '@game/rules';
+import { actor, type GameState, RULES_VERSION, type SeatId } from '@game/rules';
 import { type Chances, chances } from '../../src/room/chance.js';
 import { hashToken, incoming, newToken } from '../../src/room/incoming.js';
 import type { Attachment, Socket } from '../../src/room/ports.js';
 import { Room } from '../../src/room/room.js';
+import type { NewSeat } from '../../src/room/store.js';
 import { nodeSql } from '../../src/shell/sqlite.js';
 import { choose, view } from './client.js';
 
@@ -37,6 +38,17 @@ function testSocket(): TestSocket {
 export const PERSON = { mode: 'long', name: 'Магнат', piece: 'varenyk', friends: false } as const satisfies NewGame;
 export const GAME_ID = '11111111-2222-4333-8444-555555555555';
 
+// The people of a game, with the tokens they come with.
+export function peopleAt(seats: readonly SeatId[], tokens: readonly string[]): Promise<NewSeat[]> {
+  const pieces = ['varenyk', 'melon', 'mug'] as const;
+  return Promise.all(
+    seats.map(async (seat, i) => {
+      const tokenHash = await hashToken(tokens[i] as string);
+      return { seat, name: `Особа ${i}`, piece: pieces[i] ?? 'corn', tokenHash };
+    }),
+  );
+}
+
 // `rebuild`: every message meets a room that has just woken up and remembers nothing.
 export function makeTestRoom({
   rebuild = false,
@@ -61,6 +73,7 @@ export function makeTestRoom({
 
   const t = {
     db,
+    clock,
     alarms,
     get room() {
       if (rebuild) built = build();
@@ -88,6 +101,22 @@ export function makeTestRoom({
       socket.closedWith = 1000;
       t.room.closed(socket);
     },
+    // The process ends: the sockets are gone and the room has not heard of it.
+    restart() {
+      for (const socket of sockets) socket.closedWith ??= 1006;
+      built = build();
+    },
+    // Time goes by, and the alarm rings when it is due.
+    pass(ms: number) {
+      const end = clock.time + ms;
+      for (let at = alarms.at(-1) ?? null; at !== null && at <= end; at = alarms.at(-1) ?? null) {
+        clock.time = Math.max(clock.time, at);
+        alarms.push(null);
+        t.room.alarm();
+        if (alarms.at(-1) === at) throw new Error('the alarm has changed nothing');
+      }
+      clock.time = end;
+    },
     async create(game: Partial<NewGame> = {}) {
       const playerToken = newToken();
       const tokenHash = await hashToken(playerToken);
@@ -95,12 +124,17 @@ export function makeTestRoom({
       if (seat === null) throw new Error('not created');
       return { seat, playerToken };
     },
-    // Every person acts from their own socket until the game ends or `stop` says so.
+    // Every person acts from their own socket until the game ends or `stop` says so. Who has none is waited for.
     async play(people: TestSocket[], stop: (state: GameState) => boolean = () => false) {
       for (;;) {
         const { state, version } = view((people[0] as TestSocket).received);
         if (state.status !== 'active' || stop(state)) return;
-        const socket = people.find((each) => view(each.received).seat === actor(state)) as TestSocket;
+        const socket = people.find((each) => view(each.received).seat === actor(state));
+        if (!socket) {
+          t.pass(70_000);
+          if (t.stored().version === version) throw new Error('nobody decides');
+          continue;
+        }
         await t.say(socket, { type: 'act', version, action: choose(state) });
         if (view(socket.received).version === version) throw new Error('the action was refused');
       }

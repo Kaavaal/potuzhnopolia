@@ -98,8 +98,10 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | start | update `room`: the first state, `started_at` | yes |
 | an accepted action, a missed deadline | update `room` (state, version, deadline, on finish the status), insert one `batches` row; `seats.away` when it changes | yes, together with setting the alarm |
 
-One batch is one row on purpose: the host counts written rows, and a batch has about 11 events. A finished game is never updated,
-and the application deletes nothing.
+| a person comes, comes back or goes | `room.deadline_at` and `seats.away`, each only when it changes | yes, together with setting the alarm |
+
+One batch is one row on purpose: the host counts written rows, and a batch has about 11 events. The batch
+that finishes a game also sets every `away` back to 0: a finished game is never updated, and the application deletes nothing.
 
 ## Queries
 

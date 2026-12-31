@@ -2,20 +2,22 @@
 // Every method is one synchronous call, from the first read to the last write and send (ADR-0002, test/sources.test.ts).
 import type { ClientMessage, NewGame, ServerMessage } from '@game/protocol';
 import {
+  actor,
   apply,
   createGame,
-  type GameState,
   IllegalAction,
   type Mode,
   RULES_VERSION,
   runBots,
   type SeatId,
+  type Step,
 } from '@game/rules';
-import type { Chances } from './chance.js';
+import type { ChanceSource, Chances } from './chance.js';
+import { botTurns, deadline, type Seconds, standIns } from './deadline.js';
 import type { Incoming } from './incoming.js';
 import type { Alarm, Clock, Socket, Sockets, Sql } from './ports.js';
 import { HOST_SEAT, seatTable } from './seating.js';
-import { type NewSeat, Store } from './store.js';
+import { type NewSeat, type Playing, Store } from './store.js';
 
 const RECENT_EVENTS = 40;
 const SOCKET_LIMIT = 20;
@@ -25,9 +27,10 @@ const CLOSE_NORMAL = 1000;
 export interface Ports {
   sql: Sql;
   clock: Clock;
-  alarm: Alarm; // set from the deadline of task 6.2
+  alarm: Alarm;
   sockets: Sockets;
   chances: Chances;
+  seconds?: Seconds | undefined; // a test waits less
 }
 
 type Hello = Extract<Incoming, { type: 'hello' }>;
@@ -42,8 +45,8 @@ export class Room {
     this.ports = ports;
     this.store = new Store(ports.sql);
     // A new instance has no timer: after a restart of the spare, or when the platform gave up retrying an alarm.
-    const deadline = this.store.deadline();
-    if (deadline !== null) ports.alarm.set(deadline);
+    const until = this.store.deadline();
+    if (until !== null) ports.alarm.set(until);
     // A socket can sleep through a publication, and its page does not say `hello` again.
     for (const socket of ports.sockets.open()) {
       const rules = socket.attachment()?.rules;
@@ -100,7 +103,8 @@ export class Room {
     if (!who) return;
     if (who.seat === null) return refuse(socket, 'unauthorized', 'a viewer only watches');
     if (message.type === 'act') return this.act(socket, who.seat, message);
-    // `start` waits for gathering (task 6.1), `back` for a seat that is away (task 6.2).
+    if (message.type === 'back' && this.back(who.seat)) return;
+    // `start` waits for gathering (task 6.1), and only a seat that is away comes back.
     refuse(socket, 'conflict', 'there is nothing to do now');
   }
 
@@ -108,20 +112,38 @@ export class Room {
     const seat = socket.attachment()?.seat ?? null;
     if (seat === null) return;
     const others = this.ports.sockets.open().filter((other) => other !== socket);
-    const state = this.store.read()?.state;
-    if (state && !online(others).has(seat)) broadcast(others, table(state, others));
+    const game = this.playing();
+    const online = onlineOf(others);
+    if (!game || online.has(seat)) return;
+    this.go(game, { away: game.away, was: new Set([...online, seat]), online, to: others });
   }
 
-  // The deadline of a decision is task 6.2.
-  alarm() {}
+  // The time is up: the stand-in decides for the actor. It may ring twice, late, or a moment too early.
+  alarm() {
+    const game = this.playing();
+    if (!game || game.deadline === null) return;
+    const now = this.ports.clock.now();
+    if (now < game.deadline) return this.ports.alarm.set(game.deadline);
+    const to = this.ports.sockets.open();
+    const online = onlineOf(to);
+    // A restart closes every socket without a word. Then nobody is hurried any more, and `go` drops the deadline.
+    const due = this.waits(game, online) !== null;
+    this.go(game, { away: due ? [...game.away, actor(game.state)] : game.away, was: online, online, to });
+  }
+
+  private playing(): Playing | null {
+    const game = this.store.read();
+    return game?.state ? { ...game, state: game.state } : null;
+  }
 
   private hello(socket: Socket, { tokenHash, after, rules }: Hello) {
     if (rules !== RULES_VERSION) return outdate(socket);
     if (socket.attachment()) return refuse(socket, 'invalid', 'hello comes once');
-    const game = this.store.read();
-    if (!game?.state) return;
+    const found = this.playing();
+    if (!found) return;
     const seat = tokenHash === null ? null : this.seatFor(tokenHash);
-    const came = seat !== null && !online(this.ports.sockets.open()).has(seat);
+    // Before this socket hears anything: it is answered with what its coming back has changed.
+    const game = seat === null ? found : this.cameBack(found, seat);
     socket.attach({ seat, rules });
     if (tokenHash !== null && seat === null) refuse(socket, 'unauthorized', 'no seat has this token');
 
@@ -136,9 +158,23 @@ export class Room {
       const recent = this.store.recent(RECENT_EVENTS);
       send(socket, { type: 'snapshot', yourSeat: seat, host, version, state, recent });
     }
-    const all = this.ports.sockets.open();
-    if (came) broadcast(all, table(state, all));
-    else send(socket, table(state, all));
+    send(socket, table(game, onlineOf(this.ports.sockets.open()), this.ports.clock.now()));
+  }
+
+  // false: this seat is not away.
+  private back(seat: SeatId) {
+    const game = this.playing();
+    if (!game?.away.includes(seat)) return false;
+    this.cameBack(game, seat);
+    return true;
+  }
+
+  // The person of this seat is here again. Whoever is still away and was waited for is played at once.
+  private cameBack(game: Playing, seat: SeatId): Playing {
+    const to = this.ports.sockets.open();
+    const was = onlineOf(to);
+    const away = game.away.filter((other) => other !== seat);
+    return this.go(game, { away, was, online: new Set([...was, seat]), to });
   }
 
   private seatFor(hash: string): SeatId | null {
@@ -147,21 +183,57 @@ export class Room {
 
   // A second action at the same version reads the new one and is refused (ADR-0002).
   private act(socket: Socket, seat: SeatId, { version, action }: Act) {
-    const game = this.store.read();
-    if (!game?.state || version !== game.version) return refuse(socket, 'conflict', 'the game has moved on');
+    const game = this.playing();
+    if (!game || version !== game.version) return refuse(socket, 'conflict', 'the game has moved on');
     const chance = this.ports.chances(version);
-    let step: ReturnType<typeof apply>;
+    let step: Step;
     try {
       step = apply(game.state, seat, action, chance.next());
     } catch (error) {
       if (error instanceof IllegalAction) return refuse(socket, 'conflict', error.message);
       throw error;
     }
-    // Nobody is away until there is a deadline (task 6.2).
-    const rest = runBots(step.state, chance.next, []);
+    const to = this.ports.sockets.open();
+    const online = onlineOf(to);
+    this.go(game, { away: game.away, was: online, online, to }, step, chance);
+  }
+
+  // The deadline of the decision this game stands at, as if it began now.
+  private waits(game: Playing, online: Set<SeatId>) {
+    const now = this.ports.clock.now();
+    return deadline(game.state, { online, away: game.away }, { now, turns: 0, running: null }, this.ports.seconds);
+  }
+
+  // The rest of every call that changes something: the decisions of bots and stand-ins, the new deadline, one
+  // transaction with the alarm, then the messages. `was` and `online` are the people online before and now.
+  private go(
+    game: Playing,
+    { away, was, online, to }: { away: SeatId[]; was: Set<SeatId>; online: Set<SeatId>; to: Socket[] },
+    step: Step = { state: game.state, events: [] },
+    chance: ChanceSource = this.ports.chances(game.version),
+  ): Playing {
+    const rest = runBots(step.state, chance.next, standIns({ online, away }));
+    const { state } = rest;
     const events = [...step.events, ...rest.events];
-    this.store.commit(version + events.length, rest.state, events, this.ports.clock.now());
-    broadcast(this.ports.sockets.open(), { type: 'events', from: version, version: version + events.length, events });
+    const now = this.ports.clock.now();
+    // The same decision keeps its deadline, unless a restart has left it behind and nobody was waiting any more.
+    const running = events.length === 0 && this.waits(game, was) !== null ? game.deadline : null;
+    const turns = botTurns(state, events);
+    const next: Playing = {
+      host: game.host,
+      version: game.version + events.length,
+      state,
+      // Nobody is played for in a finished game, and it is never written again.
+      away: state.status === 'finished' ? [] : away,
+      deadline: deadline(state, { online, away }, { now, turns, running }, this.ports.seconds),
+    };
+    this.store.save(game, next, events, now);
+    if (next.deadline !== game.deadline) this.ports.alarm.set(next.deadline);
+
+    if (events.length > 0) broadcast(to, { type: 'events', from: game.version, version: next.version, events });
+    const told = table(next, online, now);
+    if (JSON.stringify(told) !== JSON.stringify(table(game, was, now))) broadcast(to, told);
+    return next;
   }
 }
 
@@ -194,12 +266,19 @@ function outdate(socket: Socket) {
   socket.close(CLOSE_NORMAL);
 }
 
-const online = (sockets: Socket[]) => new Set(sockets.map((socket) => socket.attachment()?.seat));
+// The people with an open socket.
+const onlineOf = (sockets: Socket[]) => new Set(sockets.flatMap((socket) => socket.attachment()?.seat ?? []));
 
-function table(state: GameState, sockets: Socket[]): ServerMessage {
-  const here = online(sockets);
-  const seats = state.seats.map((seat) => ({ online: seat.kind === 'bot' || here.has(seat.id), away: false }));
-  return { type: 'table', seats, deadline: null };
+function table({ state, away, deadline: until }: Playing, online: Set<SeatId>, now: number): ServerMessage {
+  const seats = state.seats.map(({ id, kind }) => ({
+    online: kind === 'bot' || online.has(id),
+    away: away.includes(id),
+  }));
+  return {
+    type: 'table',
+    seats,
+    deadline: until === null ? null : { seat: actor(state), leftMs: Math.max(0, until - now) },
+  };
 }
 
 // In the same time wherever the two differ.
