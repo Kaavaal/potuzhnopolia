@@ -1,9 +1,20 @@
 import { defineConfig } from 'vitest/config';
+import { BaseSequencer, type TestSpecification } from 'vitest/node';
+
+// The whole games are the longest tests in small files. With no cached times, as in CI, vitest orders by size and would
+// start them last, so they go first.
+class WholeGamesFirst extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const whole = (file: TestSpecification) => Number(file.moduleId.includes('/test/simulation-'));
+    return (await super.sort(files)).sort((a, b) => whole(b) - whole(a));
+  }
+}
 
 // Only this repo's tests. Without it vitest also crawls a local .pnpm-store, where pnpm links other projects.
 // The web app is a project of its own: its tests are compiled with the Svelte plugin of its Vite config.
 export default defineConfig({
   test: {
+    sequence: { sequencer: WholeGamesFirst },
     projects: [
       { test: { name: 'node', include: ['{test,packages/*/test,apps/server/test}/**/*.test.ts'] } },
       { extends: 'apps/web/vite.config.ts', test: { name: 'web', root: 'apps/web', include: ['test/**/*.test.ts'] } },
