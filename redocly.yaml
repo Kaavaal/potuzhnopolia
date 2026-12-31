@@ -1,0 +1,8 @@
+# pnpm lint:api
+extends:
+  - recommended
+rules:
+  # /health and /metrics take no input, so they have no 4xx answer.
+  operation-4xx-response: off
+  # The socket route answers 101 and nothing else when it works.
+  operation-2xx-response: off

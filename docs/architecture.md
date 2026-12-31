@@ -1,0 +1,458 @@
+# Architecture
+
+Inputs: [PRD.md](PRD.md), [rules.md](rules.md), [glossary.md](glossary.md). Decisions with their reasons are in
+[adr/](adr/), the messages between a browser and a room in [protocol.md](protocol.md).
+
+## 1. Shape
+
+One repository, four packages. Every game lives in its own room.
+
+```mermaid
+graph LR
+  web["apps/web<br/>Svelte page, Three.js scene"] -- "WebSocket: actions, events" --> room["apps/server: Room<br/>one per game"]
+  web -- "HTTP: create, sit down" --> room
+  web -- "evolve, legalActions" --> rules["packages/rules<br/>pure engine"]
+  room -- "apply, runBots" --> rules
+  web --> protocol["packages/protocol<br/>message types and checks"]
+  room --> protocol
+  protocol --> rules
+  room --> db[("SQLite of this room")]
+```
+
+- `packages/rules` decides everything about the game and knows nothing about the network, storage or the screen
+- `packages/protocol` is what the two apps say to each other: message types, the check of an incoming message, the check of a name
+- `apps/server` owns games: a room draws the dice, calls the engine, stores the result and tells everybody
+- `apps/web` shows a game and sends a person's actions. It never decides a rule; it uses `evolve` to replay
+  events, `legalActions` to enable buttons and the queries (`rentFor`, `nextBid`, `tradeAnswer`, `standings`) to show numbers
+
+The server also serves the built web files, so there is one origin and no CORS.
+
+**Stack**, exact versions, as measured in the stack study of 2026-12-31:
+
+| Part | Taken |
+| --- | --- |
+| Language, packages | TypeScript 7.1, pnpm 12 workspace, Node 24.11 or newer for the tools |
+| Page | Svelte 5.64, Vite 8.4. No router, no state library, no CSS framework: two screens, one store, the look's own CSS and the native `<dialog>` |
+| Scene | `three` 0.188.0 on WebGL, no Threlte |
+| Room | Cloudflare Durable Objects with their SQLite and sleeping WebSockets, `wrangler` 4.177. Spare: Node 26 LTS, `ws`, `node:sqlite`, `sirv` for the files |
+| Checks | Vitest 5, Playwright 1.66, Biome 2.6, dependency-cruiser 18, `svelte-check`, Ajv for the contract test |
+
+`typescript-eslint` does not take TypeScript 7 yet, hence Biome. `svelte-check` checks components with TypeScript 7.1 through
+the content mapper `@sveltejs/ts-content-mapper`; it calls this support experimental, and `test/arch.test.ts` proves that it still
+finds an error.
+
+**Commands**
+
+| Command | What it does |
+| --- | --- |
+| `pnpm start` | builds the web and starts the game at `http://localhost:8787` in the local engine of Durable Objects. No account, no internet after `pnpm install`. Phones in the same Wi-Fi can open it too |
+| `pnpm start:node` | the same game on the spare: one Node process, one SQLite file per game in `data/` |
+| `pnpm dev` | Vite with reload, `/api` and its sockets go to a local room |
+| `pnpm check` | format, types, tests, `arch:check`: the gate before a commit |
+| `pnpm run release` | publishes; needs the owner's Cloudflare account, started by hand. Not `pnpm deploy`: that is a command of pnpm itself |
+
+## 2. Packages and folders
+
+```
+packages/rules/                 @game/rules
+  src/types.ts                  GameState, Seat, Deed, Auction, Trade, Action, GameEvent, Chance, Step
+  src/board.ts                  BOARD, GROUPS, CARDS, constants
+  src/evolve.ts                 evolve
+  src/apply.ts                  apply: checks the action, runs the turn flow
+  src/landing.ts                landing by space type, cards
+  src/auction.ts                start, next seat to ask, end
+  src/trade.ts                  canTrade, position, tradeAnswer, the bot's offer
+  src/deal.ts                   drawDeal, the gift of a short game
+  src/payment.ts                payment, liquidation, bankruptcy, finish
+  src/queries.ts                actor, legalActions, canOffer, rentFor, nextBid, netWorth, standings
+  src/bots.ts                   botAction, runBots
+  src/index.ts                  the public API of rules.md section 1, nothing else
+  test/                         unit tests, the simulation of 1000 games of each mode
+
+packages/protocol/              @game/protocol
+  src/messages.ts               types of protocol.md; parseClientMessage(text): ClientMessage | null
+  src/name.ts                   cleanName(text): string | null
+
+apps/server/                    @game/server
+  wrangler.jsonc                the object class, static files with a fallback to index.html, the region wish
+  src/room/room.ts              Room: hello, start, act, back, alarm. All the logic of a game on the server
+  src/room/store.ts             reads and writes the tables of data-model.md through `Sql`
+  src/room/schema.ts            the schema steps, applied when a room wakes up
+  src/room/seating.ts           who sits where, names and pieces of the bots
+  src/room/chance.ts            ChanceSource: crypto, or seeded by CHANCE_SEED
+  src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
+  src/http.ts                   the routes of openapi.yaml, the same for both shells
+  src/shell/cloudflare.ts       the Worker and the Durable Object class around Room
+  src/shell/node.ts             http, ws, node:sqlite and timers around Room
+  src/stats/                    the shared counter and /metrics (slice 11)
+  test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
+  test/room/, test/shells.test.ts, test/contract.test.ts
+
+apps/web/                       @game/web
+  index.html
+  public/fonts/                 Unbounded, Golos Text, Oswald with their licences
+  public/img/                   the still board, the pictures of the 40 spaces and of the pieces, made from the models
+  src/main.ts                   picks the screen by location.pathname: "/" or "/g/{gameId}"
+  src/api/client.ts             createGame, takeSeat; the player token in localStorage
+  src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, act
+  src/game/store.svelte.ts      shown state, version, the queue of events, table (presence, deadline)
+  src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
+  src/game/subscribers.ts       the type Subscriber and the list
+  src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
+  src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
+                                Settings, PlaceCard, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules, Result
+  src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour
+  src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
+  src/talk/                     the look's talk/: when.js as it is, talk.js, places.js and town.js as texts
+  src/sound/                    the sounds made in code, the desk with its volumes
+  src/finale/                   the facts of this game, the picture to save
+  src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
+  src/scene/index.ts            typed wrapper, loadScene() by dynamic import, the still board without WebGL
+  src/i18n/uk.ts                every other text; names of spaces, groups and cards by id
+  src/i18n/names.ts             the forms of the bots' names; a person's name has one form
+  src/i18n/money.ts             the one function that writes a sum, short and in full
+  src/tokens.css                palette and roles from the look
+
+openapi.yaml, redocly.yaml      the HTTP contract and its lint rules
+docs/                           these documents
+monitoring/                     Prometheus and Grafana files (slice 11)
+```
+
+`Room` has no layers inside: a class of a few hundred lines over a store and the engine. The seam that earns its place is `ports.ts`,
+because two shells and the tests stand behind it.
+
+## 3. Naming
+
+- words come from the glossary. Never `player` for a seat, `tile` or `cell` for a space, `property` for a deed, `house` for a
+  floor, `token` for a piece. The look's own files keep their words (`tiles`, `houses`, `token`); the wrapper translates
+- space types say what a space is: `transport`, `connection`, `cashback`, `notice`. The look's `ferry`, `util`, `mail` and
+  `bottle` come from an old theme of a port; they are translated by one map in `scene/index.ts` and occur nowhere else. Renamed
+  before the first stored game, later it would be an upgrade of every room
+- a bot profile is `cautious`, `steady` or `bold` everywhere; `careful` in the look's `talk.js` is renamed when the file moves
+- actions are verbs in the imperative (`roll`, `buy`), events are facts in the past (`rolled`, `deedBought`)
+- a space is referred to by its index `i` in state, events and messages; `id` is for texts and art. No text is looked up by a
+  Ukrainian name
+- the working title appears in `apps/web/src/i18n/uk.ts` and in the documents only. Package names, the
+  Worker and metric names use `game`, so a rename touches one line
+- files: `camelCase.ts`, Svelte components `PascalCase.svelte`, tests `<subject>.test.ts`; relative imports end
+  in `.js`, type-only imports use `import type`
+- database: `snake_case` tables and columns; JSON: `camelCase`
+
+## 4. Dependency rule
+
+```
+apps/web  ->  packages/protocol  <-  apps/server
+    \_________  packages/rules  _________/          protocol -> rules (types only)
+inside the server:   shell  ->  http, room;   room  ->  ports, @game/rules, @game/protocol
+inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   i18n is open to all but scene and sound
+```
+
+| Rule | Enforced by |
+| --- | --- |
+| `packages/rules` imports nothing outside itself | dependency-cruiser `rules-pure`; its tsconfig has `lib: ["ES2023"]` and `types: []`, so `document` or `process` do not compile |
+| the apps never import each other; a package never imports an app | dependency-cruiser `no-app-to-app` |
+| a package is imported only through its `index.ts` | `exports` in its `package.json` |
+| `room/` imports nothing of Cloudflare, Node, `ws` or `shell/` | dependency-cruiser `room-knows-no-shell` |
+| `three` is imported only under `apps/web/src/scene/` | dependency-cruiser `three-only-in-scene` |
+| `scene/look`, `talk/` and `sound/` import nothing from the rest of the web app nor Svelte; `scene/index.ts` only types of `@game/rules` | dependency-cruiser `scene-standalone` |
+| `game/` imports neither `listen/` nor `table/`: playback does not know who listens | dependency-cruiser `playback-knows-no-listener` |
+| no cycles | dependency-cruiser `no-circular` |
+| no `{@html`, `innerHTML`, `outerHTML` or `insertAdjacentHTML` outside `scene/look` | a test that searches the sources |
+| nothing compares a seat with a literal 0 in `apps/web` and `room/`, except `seating.ts` | the same test (`seat === 0`, `seats[0]`, `yourSeat === 0`), and AC-43 with a person in seat 2 |
+| a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
+| state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
+
+`pnpm check` runs the format check, types, tests and `arch:check` for the whole workspace and is the gate before a commit.
+
+## 5. One action, one synchronous call
+
+`room.act(socket, { version, action })`:
+
+1. the seat of the socket, set by `hello`; a viewer: `unauthorized`
+2. compare `version` with the stored one; different: `conflict`
+3. `apply(state, seat, action, chance())`; `IllegalAction` (not this seat's decision, not legal now) becomes `conflict`
+4. `runBots(state, chance, away)`: every decision of a bot or a stand-in up to the next one of a present person or the end
+5. in one transaction: the new state, `version + events.length`, the status columns, the batch, the new deadline
+6. send `events` to every socket, then `table` if presence or the deadline changed
+
+There is no `await` between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
+the second arrives with an old `version` and gets `conflict`. The same path covers a double click, a second tab and two people.
+
+A missed deadline is the same call: the alarm runs step 3 with `botAction` for the seat and marks it away. The alarm may fire
+twice, so it first compares the stored deadline with the clock and does nothing if it has moved.
+
+Which seats are passed as `away` follows protocol.md section 5: the away seats while another person is present, none otherwise.
+When every person is bankrupt the actor is always a bot, and the call ends with `gameFinished`. A start runs step 4 as well: when
+a bot sits in seat 0, which only tests do, the first batch follows the first state at once.
+
+`chance` is a `ChanceSource`, a function that returns the next `Chance` (dice, card, nerve); the same source draws the gift and the
+names of the bots. By default it uses `crypto`. With `CHANCE_SEED` set it is a seeded sequence, so a test or a browser run plays
+the same game every time; `makeTestRoom()` can also take a scripted one.
+
+HTTP errors have one shape, `{ error: { code, message } }`: `invalid` 400, `not_found` 404, `name_taken`, `piece_taken`, `full`
+and `started` 409, `upgrade_required` 426, `too_many_requests` 429, `internal` 500, `unavailable` 503.
+
+## 6. Storage
+
+Each room has its own small SQLite database: one row with the game, one row per person's seat, one row per batch. The schema
+is in [data-model.md](data-model.md); the reason for JSON in one row is
+[ADR-0002](adr/0002-store-a-game-as-one-json-row-with-a-version.md).
+
+A room may be put to sleep at any moment and is built again by the next message or alarm. So nothing lives in its memory only: the
+state is read from the row, the seat and the version of a socket are attached to the socket.
+
+## 7. How a browser gets updates
+
+One socket per page ([ADR-0009](adr/0009-events-go-to-everybody-over-a-websocket.md)). `connection.ts` is a small machine with
+four states:
+
+| State | What happens | What the page shows |
+| --- | --- | --- |
+| connecting | open the socket, say `hello { token, after }` | the first time «Завантажуємо гру…», else nothing for 2 s |
+| live | batches go to the queue, `act` is allowed | the game |
+| lost | the socket closed or `pong` did not come: again after 0.5, 1, 2, 4, then every 8 s, at once when the browser is `online` or the tab is seen again | after 2 s the bar «З’єднання втрачено, відновлюємо…»; the buttons that act are off |
+| gone | 404 | «Такої гри немає» |
+
+`act` returns nothing. The page disables the buttons until its batch, a `refused` or a new `hello` comes.
+
+## 8. How the screen plays events
+
+The store keeps `shown` (the state on the screen) and a queue of batches not yet played.
+
+1. A batch arrives and goes to the queue. When its `from` is not the version at the end of the queue, the page reconnects.
+2. Playback takes one event, computes `after = evolve(shown, event)` and tells every subscriber `(event, shown, after)`. It waits
+   for the scene and for the reading time of the event, then sets `shown = after`. Standings, labels, windows and the turn mark
+   are drawn from `shown`, so they change as the event is seen.
+3. A person's buttons come from `legalActions(shown, yourSeat)` and work only while the queue is empty.
+4. **An event is applied even if showing it failed.** Each subscriber is called in its own `try`; a scene promise that throws or
+   takes longer than 10 s is dropped with a line in the console. One broken animation froze the whole mock-up for good.
+
+**Subscribers.** Nobody knows the others, and playback knows only the list:
+
+| Subscriber | Does | Waited for |
+| --- | --- | --- |
+| `listen/scene.ts` | the scene calls of the table below | yes |
+| `listen/toasts.ts` | the toast over the board, the live region | only its reading time |
+| `listen/journal.ts` | one line in the journal, the recap | no |
+| `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
+| `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
+| `listen/book.ts` | remembers the facts of this game for the finale | no |
+
+Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
+other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right
+after a reload too.
+
+**Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
+speed of a piece. Every pause goes through its `sleep()`, every movement gets its factor. A person's turn, the own one or a
+friend's, has one pace.
+
+| Control | Effect |
+| --- | --- |
+| «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, applied from the next pause |
+| «Миттєво» | the bots' events are applied without animation; the recap says what happened |
+| «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
+| the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
+| a press on the board, Enter, Space | hurries the turn that is being played, or goes on when playback waits |
+| an open window, the tour | bots wait at the next pause; the tour stops the own piece too. Only in a game with one person |
+| a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
+
+A `snapshot` is shown at once without playback; so is everything that came while the page was hidden, and the play-out after the
+last person's bankruptcy. Reduced motion does not skip: movements end at once, and a result stays long enough to be read.
+
+**What the subscribers do with each event.** Scene calls are the look's; `me` is the own seat.
+
+| Event | Scene | Toast, window, standings | Sound |
+| --- | --- | --- | --- |
+| `rolled` | `roll(dice)` | the sum, over the dice | dice |
+| `moved` | `move(seat, path, speed)` | | steps of the piece |
+| `salaryPaid`, `cardCollected` | | toast | coins; a good card |
+| `purchaseOffered` | `highlight`, `reveal(space)` for me | the place card with two buttons, for me only | open |
+| `cannotAfford`, `purchaseDeclined` | | toast | |
+| `auctionStarted` | `highlight(space)`, `reveal(space)` | the auction window | open |
+| `bidAsked` | | the seat is marked; for me the two buttons wake up | for me: your turn |
+| `bidPlaced`, `bidPassed` | | the state of the seat in the window | tap |
+| `auctionWon` | `raiseFlag`, `worldEvent('buy')` | stamp «Продано!», label, recap | purchase; a whole district |
+| `auctionUnsold` | `highlight(null)` | «Ніхто не взяв» | |
+| `deedBought` | `raiseFlag`, `worldEvent('buy')` | stamp for me, toast, label | purchase; a whole district |
+| `rentPaid` | `pay(seat, to)` | toast in the owner's colour | coins out, coins in, or softer |
+| `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |
+| `cardDrawn` | | the card with its text: a window for me, a toast for others | |
+| `sentToJail` | `tow(seat, speed)` from space 30, else `jump(seat, 10)` | toast | the tow truck |
+| `jailWaited`, `buildStarted` | | toast for others; the build controls for me | |
+| `floorBuilt` | `sync`, `worldEvent('floor')` | toast, label | purchase |
+| `floorSold`, `deedSold` | `sync` | collected into one toast: a window for me, a recap line for others | coins in |
+| `tradeProposed` | | the offer window for `trade.to`; for others a toast | open |
+| `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | purchase; a whole district |
+| `tradeDeclined` | | toast | |
+| `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
+| `turnStarted` | `day()` and, in the last round, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn |
+| `gameFinished` | `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
+
+**The layer over the scene.** Names and prices lie in the plane of their spaces and follow the camera every frame; toasts, the
+bubble, the hint and the tour look for room between them, and an open card moves the camera. This is one imperative module,
+`over/`, that reads `shown` and the camera. It is not built from components and keeps nothing in the store. Its measured cost in
+the mock-up is 0.4 ms a call.
+
+**The scene wrapper** builds the look's inputs from `GameState` in one function: `tiles` from `BOARD`, `owner` and `houses` maps from
+`deeds`, players with their piece and position, and `me`, the seat the camera follows. Its commands, the whole list the mock-up's
+page uses:
+
+| Group | Calls |
+| --- | --- |
+| a turn | `roll`, `move`, `jump`, `hop`, `tow`, `pay`, `raiseFlag`, `sync`, `highlight`, `turn`, `armed`, `showDice`, `setFast` |
+| camera | `setMode`, `usualView`, `zoomBy`, `holdZoom`, `pan`, `camera`, `setPad`, `reveal`, `leave`, `intro`, `skipIntro` |
+| light and world | `day`, `worldEvent`, `rare`, `recast` |
+| finale | `party.start`, `party.fire`, `party.skip`, `party.stop`, `party.pad` |
+| for the layer above | `space`, `tileOf`, `boxes`, `head`, `diceBox`, `dicePoint`, `show` (the picture in a card) |
+| life | `create`, `dispose`, `stats` |
+
+`three` and the scene load by dynamic import when the game screen opens and WebGL is available. Without WebGL, or when the context
+is lost, `scene/index.ts` returns the same interface drawn on the still board, so no subscriber branches.
+
+## 9. Coming back
+
+- **reload or return by the link**: `hello { token, after: null }` gives a `snapshot`: the state is shown without playback, the
+  journal is filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
+- **the line broke for a moment**: `hello { token, after: version }` gives the missed batches; they are played, the older ones at once
+- **no token** (another browser, cleared storage): `yourSeat` is `null`. While gathering the page offers a seat, after the start
+  it is a viewer with a button to the start screen
+- **away**: a stand-in played meanwhile. The page says so and shows in the recap what happened
+- **the room restarted or a new version was published**: sockets close, the same path; the game is in the room's database
+
+## 10. Who may act without accounts
+
+Taking a seat returns a `playerToken` (32 random bytes, base64url) once. The room keeps only its SHA-256. The browser stores it in
+`localStorage` under the game id and sends it in `hello` ([ADR-0004](adr/0004-a-player-token-per-seat-instead-of-accounts.md)).
+
+- the `gameId` is a random UUID in the address: before the start it lets a friend sit down, after it anyone may watch, nobody act
+- the token never appears in an address or a log
+- everything another person can type is one name. It is checked by the server, stored with parameters and shown as text
+
+## 11. The contract and the types
+
+- `openapi.yaml` is the HTTP contract, written before code. A test sends a valid and an invalid request to every route and
+  validates the answers against its schemas, which forbid unknown fields
+- the messages are types in `packages/protocol`, so both sides compile against one source. `parseClientMessage` checks what comes
+  in by hand: known type, exact fields, whole numbers in range, at most 4 KB. The room never casts JSON
+- what a browser receives comes from its own server and is not checked again
+- the proof that both sides agree is AC-23: a full game of each mode through a real socket in both shells, where a client that
+  only folds events ends with the room's state
+- the schemas of `openapi.yaml` stay in the part of JSON Schema that OpenAPI 3.1 and Ajv's default draft both read
+
+## 12. What the mock-up gives
+
+The mock-up is one page that plays a scripted end of a game, not part of this repository. The trade windows are in its `trade/`,
+the phone fixes in its `mobile/`; both were still being joined on 2026-12-31. The source is what lies in its `join/` when slice 1 starts,
+so the list is checked against the folder first.
+
+**Moves as it is**, into `apps/web/src/scene/look/`, `src/talk/` and `src/sound/`:
+
+| File of the mock-up | What it is |
+| --- | --- |
+| `src/table-scene.js`, `src/table-models.js`, `src/table-card.js` | board, camera, dice, moves; the picture in a place's card |
+| `src/table-town.js`, `src/table-fx.js` | the town in the middle; dice and coins, reactions of the scene |
+| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera |
+| `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
+| `pieces/` | the four pieces, their walk, gestures and the tow truck |
+| `world/` | the world "Вся Україна", its light and events |
+| `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. They are not modules yet: `export` and `import` are added, `careful` becomes `cautious` |
+| `soundKit` and `soundDesk` of `src/table-sound.js` | the sounds, made in code without files, and the volumes |
+| `icons/`, `src/table-poster.json` | the scripts that draw the still board and the small pictures, and their result, saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB |
+| `vendor/fonts/` | Unbounded, Golos Text and Oswald only; the other families are not used by the look |
+
+**Moves with changes:**
+
+| Part | What changes |
+| --- | --- |
+| the CSS of `src/table.html` | colours become the two layers of `tokens.css`, the rest goes into the components |
+| `money`, `plural`, accusative forms, group names, `TOKEN_PATH`, rules and toast texts | to `i18n/` and `table/`; every number in a text comes from `packages/rules`, every text is keyed by id |
+| `Pace`, `sleep`, `gate` of `src/table-core.js`, `table-fx-ui.js` | to `game/playback.ts`, typed |
+| placing of labels, toasts, the bubble and its tail, the hint, the tour, room for a card | to `over/` as functions with their numbers |
+| the listening half of `src/table-sound.js`, the facts and the picture of `src/table-finale.js` | to `listen/` and `finale/`; they hear events instead of wrapping functions of the page |
+| `trade/src/table-trade-core.js` | the valuation becomes `packages/rules/src/trade.ts`; the windows and texts of `table-trade.js` become components |
+
+**Is written again:** the page's markup and event handling as Svelte components; its state (global objects) as the store.
+**Is thrown away:** the fake game (`TILES`, `S`, `Game`, `SCRIPT`, `playTurn`), its round 7 of 9 and its start positions; the
+layers that replace each other's functions (`FX`, `Talk`, `Sound` around `view`), subscribers take their place; the dead code
+under them: the throw and the coins of `table-scene.js`, the materials of the first dice, `garland` and `lawn`. The rules engine,
+the room, storage, the auction, building, bankruptcy, cards with movement, the short game, gathering and every test of a rule do
+not exist in the mock-up at all.
+
+**Gaps of the scene**, closed in the slice that needs them; these are the only edits of the look's files:
+
+| Gap | Slice |
+| --- | --- |
+| **a scene is not freed after `dispose()`**: all pieces share one material of the module `pieces/rig.js`, it keeps the renderer alive, five scenes in a row take 1.1 GB. The material is made per troupe and disposed with it | 1 |
+| the camera, the pace and the light of the dice follow seat 0: they take `me` | 1 |
+| a piece of a bankrupt seat cannot leave the board | 1 |
+| after a snapshot pieces must be put on new spaces without a ride: `setFast` and `jump`, to be checked for the pound | 1 |
+| a property that goes back to the bank: owner, floors and the thick bar must disappear on `sync`, never tried | 1 |
+| what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
+| floor 5 on every place at once: labels, neighbours and the far row were measured with 4 | 3 |
+| the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
+
+## 13. Carried over from `monopoly-online`
+
+| File | Fate |
+| --- | --- |
+| `src/shared/*`, `src/app.ts`, `src/index.ts`, `test/helpers/app.ts`, `scripts/migrate.ts`, `migrations/` | not carried: no Fastify, no shared database |
+| `.dependency-cruiser.cjs` | the pattern; the rules are those of section 4 |
+| `tsconfig.json`, `vitest.config.ts`, `.nvmrc`, `.gitignore`, `.worktreeinclude`, `LICENSE` | as they are, split per package where needed |
+| `scripts/worktree-env.sh` | the port only; there is no database file to separate |
+| `package.json`, `pnpm-workspace.yaml` | scripts of section 1 at the root over four packages; exact versions |
+| `.github/workflows/ci.yml`, `.github/pull_request_template.md` | as they are |
+| `.claude/settings.json`, `.claude/hooks/block-main-push.sh`, `.claude/hooks/agent-limits.sh` with their tests | as they are |
+| `.claude/agents/reviewer.md`, `bug-hunter.md`, `.claude/commands/security-review.md` | as they are; the examples of rules in their text are updated to this game |
+| `CLAUDE.md`, `AGENTS.md`, `ARCHITECTURE.md` | `AGENTS.md` written anew, `CLAUDE.md` points to it; this document is the architecture, there is no second one |
+| `src/lobby`, `src/board`, `src/bank`, `src/turns`, their tests | not carried: a room with one state replaces all four contexts |
+| `migration-writer`, `mcp/`, `.mcp.json`, `evals/`, `rules-guide`, `issue-worker` and its workflow, the release workflows, `LOG.md`, `CAPSTONE_LOG.md`, `docs/features/` | not carried; the old repository stays as the record of that work |
+
+## 14. The scene on a phone
+
+The largest risk of the product. Nothing here was measured on a phone yet; the numbers are from an M4 Pro.
+
+| | Desktop, 1440x900 at 2x | 390 wide at 2x |
+| --- | --- | --- |
+| a frame, median and p95 | 7.2 and 8.1 ms | 4.5 and 5.7 ms |
+| triangles drawn a frame | 1.9 million, 1.62 of them the world | 1.3 million; 0.75 with the scene's own `phone` flag |
+| draw calls | 125 to 129 | 55 with the flag |
+| memory of the page's script for one scene | 225 MB | 180 MB with the flag |
+
+Slice 1 ends with a try-out on one real iPhone and one Android phone of the middle class: a full round, `stats()` on the screen,
+ten minutes without a reload of the tab. The budget is PRD section 6: 33 ms at p95. When it does not fit, simplify in this order
+and measure after each step:
+
+1. renew the shadow map only while something moves on the board, not every frame
+2. pixel ratio at most 1.5 instead of 2
+3. fewer things in the world: the far land and the trees first, the board and its buildings last
+4. free the copies of the vertices in memory after they are on the graphics card, except those a press is tested against
+5. the chain of effects after the picture (glow, colour) off on phones
+6. 30 frames a second on purpose
+7. the still board as the default on that phone, with «Показати 3D» in the settings
+
+Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen, so they are shown to the owner first.
+
+## 15. Production shape
+
+- `pnpm run release` publishes the Worker, the object class and the built web files; the address is a free `workers.dev` name
+  until there is a domain
+- static files are compressed and have a long cache for hashed names
+- a new version closes the sockets; browsers come back by themselves within seconds, games stay
+- `/health` asks a room's database; `/metrics` reads the shared counter (slice 11)
+- Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
+- configuration: `CHANCE_SEED` for tests and demos, `SHORT_GAME_GIFT` (rules.md section 8). There are no secrets
+- the spare: `pnpm start:node` behind any proxy with TLS, `PORT` and `DATA_DIR`
+
+## 16. Tests
+
+| Level | Tool | What it proves |
+| --- | --- | --- |
+| rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode |
+| room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
+| shells | Vitest against `wrangler dev` and against `shell/node.ts` | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
+| playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
+| browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
+| look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |
+| by hand | a real iPhone and an Android phone, VoiceOver | touch, frame rate, reading order, sound |
+
+Playwright's WebKit is not Safari: the last check of slice 10 is in Safari itself.
