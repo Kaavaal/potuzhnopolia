@@ -56,7 +56,7 @@ export function createSound({ context, random }) {
    * @returns {<N extends SoundName>(name: N, options?: SoundOptions[N] & { v?: number }) => void}
    */
   const player = (bus) => (name, options) => {
-    if (on && volume[bus]) audio?.[bus].play(name, options);
+    if (on && volume[bus] && audio?.ac.state === 'running') audio[bus].play(name, options);
   };
 
   return {

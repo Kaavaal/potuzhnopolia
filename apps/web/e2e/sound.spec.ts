@@ -91,6 +91,30 @@ test('a hidden page is silent and sounds again when seen', async ({ page }) => {
   await expect.poll(() => states(page)).toEqual(['running']);
 });
 
+test('moving a volume adds no sound, and the sea comes back with its volume', async ({ page }) => {
+  await open(page);
+  await mount(page);
+  await page.mouse.click(5, 5);
+  await expect.poll(() => states(page)).toEqual(['running']);
+  const [moved, silent, back] = await page.evaluate(() => {
+    const started = (act: () => void) => {
+      const before = seen.sources;
+      act();
+      return seen.sources - before;
+    };
+    return [
+      started(() => {
+        for (let v = 1; v <= 100; v++) dev.sound?.set({ fx: v, city: v });
+      }),
+      started(() => dev.sound?.set({ city: 0 })),
+      started(() => dev.sound?.set({ city: 50 })),
+    ];
+  });
+  expect(moved).toBe(0);
+  expect(silent).toBe(0);
+  expect(back).toBeGreaterThan(0);
+});
+
 test('ten mounts and stops leave no audio context, timer or listener behind', async ({ page }) => {
   await open(page);
   const cdp = await page.context().newCDPSession(page);
@@ -107,6 +131,7 @@ test('ten mounts and stops leave no audio context, timer or listener behind', as
   for (let i = 0; i < 10; i++) {
     await mount(page);
     await page.mouse.click(5, 5);
+    await expect.poll(async () => (await states(page)).at(-1)).toBe('running');
     await page.evaluate(() => {
       dev.sound?.play('dice', { ms: 950 });
       dev.sound?.stop();

@@ -52,11 +52,9 @@ export function pageSound(random: () => number = Math.random) {
   // Birds and the sea by day, crickets in the evening. The nearer the camera, the louder.
   function town() {
     clearTimeout(townTimer);
-    if (settings.city) {
-      sound.air(0.35 + 0.65 * near());
-      const cricket = random() < (around.dusk - 0.45) * 2.4;
-      playCity(cricket ? 'cricket' : 'bird', near() * (0.5 + random() * 0.5));
-    } else sound.air(0);
+    sound.air(0.35 + 0.65 * near());
+    const cricket = random() < (around.dusk - 0.45) * 2.4;
+    playCity(cricket ? 'cricket' : 'bird', near() * (0.5 + random() * 0.5));
     townTimer = setTimeout(() => safely(town), 1300 + random() * 3400);
   }
 
@@ -114,12 +112,13 @@ export function pageSound(random: () => number = Math.random) {
     // How many effects are sounding.
     busy: () => sound.count('fx'),
     set(change: Partial<SoundSettings>) {
+      const { on } = settings;
       Object.assign(settings, change);
       safely(() => {
         sound.setVolume('fx', settings.fx);
         sound.setVolume('city', settings.city);
       });
-      wake();
+      if (settings.on !== on) wake();
     },
     around(change: Partial<typeof around>) {
       Object.assign(around, change);
