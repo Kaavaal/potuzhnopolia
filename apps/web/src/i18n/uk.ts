@@ -1,0 +1,277 @@
+// Every text of the page by id (design-spec.md). Sums come in already written by money.ts, numbers of the game from
+// @game/rules: none stands here.
+import type { Piece } from '@game/rules';
+import type { Who } from './names.js';
+
+export function plural(n: number, one: string, few: string, many: string): string {
+  const [tens, hundreds] = [n % 10, n % 100];
+  if (tens === 1 && hundreds !== 11) return one;
+  return tens > 1 && tens < 5 && (hundreds < 11 || hundreds > 14) ? few : many;
+}
+
+const places = (n: number) => `${n} ${plural(n, 'місце', 'місця', 'місць')}`;
+const rounds = (n: number) => `${n} ${plural(n, 'коло', 'кола', 'кіл')}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// «Ви платите» for the own seat, «Бублик платить» for any other.
+const does = (who: Who, you: string, other: string) => `${who.name} ${who.you ? you : other}`;
+
+// By Space.id.
+const spaces: Record<string, string> = {
+  start: 'Старт',
+  kulynychi: 'Кулиничі',
+  'cashback-1': 'Кешбек',
+  avrora: 'Аврора',
+  komunalka: 'Комуналка',
+  ukrposhta: 'Укрпошта',
+  aroma: 'Aroma Kava',
+  'notice-1': 'Сповіщення',
+  lviv: 'Львівські круасани',
+  puzata: 'Пузата Хата',
+  pound: 'Штрафмайданчик',
+  prostor: 'PROSTOR',
+  kyivstar: 'Київстар',
+  podorozhnyk: 'Подорожник',
+  eva: 'EVA',
+  nova: 'Нова пошта',
+  fora: 'Фора',
+  'cashback-2': 'Кешбек',
+  silpo: 'Сільпо',
+  atb: 'АТБ',
+  parking: 'Парковка',
+  budmen: 'Будмен',
+  'notice-2': 'Сповіщення',
+  jysk: 'JYSK',
+  epicentr: 'Епіцентр',
+  uz: 'Укрзалізниця',
+  foxtrot: 'Фокстрот',
+  comfy: 'Comfy',
+  yasno: 'YASNO',
+  rozetka: 'Rozetka',
+  tow: 'Евакуатор',
+  oschad: 'Ощадбанк',
+  mono: 'monobank',
+  'cashback-3': 'Кешбек',
+  privat: 'ПриватБанк',
+  okko: 'ОККО',
+  'notice-3': 'Сповіщення',
+  smartass: 'Smartass',
+  subs: 'Забуті підписки',
+  bukovel: 'Буковель',
+};
+
+// «за Аврору», «на Комуналку»: only these names change.
+const accusative: Record<string, string> = {
+  avrora: 'Аврору',
+  komunalka: 'Комуналку',
+  ukrposhta: 'Укрпошту',
+  puzata: 'Пузату Хату',
+  nova: 'Нову пошту',
+  fora: 'Фору',
+  parking: 'Парковку',
+  uz: 'Укрзалізницю',
+};
+
+// Where the board and a toast have no room for the whole name.
+const short: Record<string, string> = { uz: 'Залізниця', subs: 'Підписки' };
+
+// The line under a fee the person has paid. It is about the person, never about a company.
+const feeLines: Record<string, [string, string]> = {
+  komunalka: ['Ванна з піною, серіал і чайник. Лічильник усе бачив.', 'Крапав кран. Ви казали, що це заспокоює.'],
+  subs: ['Додаток для медитації. Спокій скасовано, списання ні.', 'Курс іспанської. Вивчено одне слово: hola.'],
+};
+
+export const uk = {
+  title: 'Потужнополія',
+  defaultName: 'Магнат',
+
+  spaces,
+  spaceAcc: (id: string) => accusative[id] ?? spaces[id] ?? id,
+  spaceShort: (id: string) => short[id] ?? spaces[id] ?? id,
+  // By Group.id.
+  groups: {
+    daily: 'Щодня',
+    food: 'Кава і їжа',
+    beauty: 'Краса і здоров’я',
+    grocery: 'Продукти',
+    home: 'Дім і ремонт',
+    tech: 'Техніка',
+    banks: 'Банки',
+    leisure: 'Відпочинок',
+    transport: 'Транспорт і доставка',
+    connection: 'Зв’язок і світло',
+  } as Record<string, string>,
+  pieces: { varenyk: 'вареник', melon: 'кавун', mug: 'кава', corn: 'кукурудза' } satisfies Record<Piece, string>,
+  plural,
+  places,
+
+  start: {
+    subtitle: 'Купуйте місця, збирайте райони, перемагайте сусідів.',
+    nameLabel: 'Ваше ім’я',
+    pieceLabel: 'Ваша фішка',
+    long: 'Звичайна гра',
+    longAbout: (limit: number) => `${rounds(limit)}, 20–25 хвилин`,
+    nameless: 'Напишіть, як вас звати',
+    creating: 'Створюємо гру…',
+    failed: 'Не вдалося створити гру. Спробуйте ще раз.',
+    tooMany: 'Забагато нових ігор поспіль. Спробуйте за хвилину.',
+  },
+
+  head: { round: (n: number, limit: number) => `Коло ${n} з ${limit}`, lastRound: 'Останнє коло!' },
+
+  button: {
+    roll: 'Кинути кубики',
+    skip: 'До мого ходу',
+    friendTurn: (name: string) => `Ходить ${name}`,
+    again: 'Зіграти ще раз',
+  },
+
+  hint: {
+    turn: (name: string) => `${name}, ваш хід!`,
+    how: 'кубики, кнопка або пробіл',
+    touch: 'торкніться кубиків або кнопки',
+  },
+
+  standings: {
+    label: 'Гравці за статками',
+    players: 'гравці',
+    worth: 'статки, ₴',
+    cash: 'гроші',
+    turn: 'хід',
+    jail: 'штраф',
+    away: 'грає бот',
+    bankrupt: 'банкрут',
+    places,
+    rank: (n: number) => `${n} місце`,
+    leads: 'веде',
+    turnNow: 'зараз хід',
+    inJail: 'на штрафмайданчику',
+    toLeader: (sum: string) => `до лідера ${sum}`,
+    ahead: (sum: string) => `попереду на ${sum}`,
+    noPlaces: 'Місць ще немає',
+  },
+
+  card: {
+    price: 'Ціна',
+    rent: 'Оренда',
+    rentAfter: 'Оренда після',
+    rentNow: 'Оренда зараз',
+    rentByFloors: 'Оренда з поверхами',
+    rentByPlaces: 'Оренда, коли в одного власника',
+    rentByDice: 'Оренда за кожне очко на кубиках',
+    dice: 'кубики',
+    onePlace: 'одне місце',
+    bothPlaces: 'обидва місця',
+    buy: 'Купити',
+    buyFor: (sum: string) => `за ${sum}`,
+    decline: 'Не сьогодні',
+    cashLeft: (sum: string) => `Залишиться у вас ${sum}`,
+    free: 'вільне',
+    yours: (n: number, all: number) => `ваше, ${n} з ${all}`,
+    firstOfGroup: 'перше ваше',
+    haveOfGroup: (n: number, all: number) => `у вас ${n} з ${all}`,
+    lastOfGroup: 'це останнє',
+    inGroup: 'У районі',
+    freeCount: (n: number) => `вільних ${n}`,
+    close: 'Закрити картку',
+    // Spaces that cannot be owned, by Space.type.
+    about: {
+      start: (sum: string) => `Зарплата +${sum} за кожне коло`,
+      cashback: 'Бонус або дрібна витрата',
+      notice: 'Новина на телефон: гроші або штраф',
+      jail: 'Просто повз проходимо',
+      rest: 'Стоїмо, відпочиваємо',
+      gojail: 'Звідси прямо на штрафмайданчик',
+      tax: (sum: string) => `Сплатити ${sum}`,
+    },
+  },
+
+  sale: {
+    title: 'Банк викупив частину майна',
+    bankruptTitle: (round: number) => `Ви збанкрутували на колі ${round}`,
+    missing: (sum: string) => `Бракувало ${sum}. Продано за пів ціни:`,
+    notEnough: 'Банк викупив усе, але цього не вистачило.',
+    paid: (paid: string, left: string) => `Сплачено ${paid}. Залишилось ${left}.`,
+    ok: 'Зрозуміло',
+    toResult: 'Показати підсумок',
+  },
+
+  recap: {
+    title: 'Поки ходили інші',
+    nothing: 'Для вас нічого не змінилося',
+    close: 'Закрити зведення',
+    total: 'Разом',
+    paidYou: (name: string, place: string) => `${name} платить вам за ${place}`,
+    bought: (name: string, place: string, sum: string) => `${name} купує ${place} за ${sum}`,
+    wholeDistrict: 'район зібрано',
+    sold: (name: string, place: string, sum: string) => `${name} продає банку ${place} за ${sum}`,
+    bankrupt: (name: string) => `${name} вибуває з гри`,
+    yourTurn: (name: string) => `${name}, ваш хід.`,
+  },
+
+  toast: {
+    rolled: (who: Who, a: number, b: number) => `${who.you ? '' : `${who.name}: `}${a} + ${b} = ${a + b}`,
+    salary: (who: Who, sum: string) => (who.you ? `Зарплата +${sum}` : `${who.name}: зарплата +${sum}`),
+    salaryNote: (start: string) => `Пройдено коло: ${start}`,
+    cannotAfford: (place: string) => `Не вистачає на ${place}`,
+    cannotAffordNote: (who: Who) => `${who.you ? '' : `${who.name}. `}Лишається в банку`,
+    declined: (place: string) => `${place} лишається в банку`,
+    bought: (who: Who, place: string, placeAcc: string) =>
+      who.you ? `Тепер ваше: ${place}!` : `${who.name} купує ${placeAcc}`,
+    wholeDistrict: (group: string) => `Район «${group}» зібрано, оренда подвоюється. Потужно!`,
+    rent: (who: Who, sum: string) => `${does(who, 'платите', 'платить')} ${sum}`,
+    rentNote: (owner: Who, place: string) =>
+      `Оренда за ${place}, ${owner.you ? 'отримуєте ви' : `отримує ${owner.name}`}`,
+    tax: (place: string, sum: string) => `${place}: −${sum}`,
+    taxNote: (who: Who, id: string, round: number) => (who.you ? feeLines[id]?.[round % 2] : who.name),
+    sold: (who: Who, sum: string) => `${who.name} продає банку майно на ${sum}`,
+    bankrupt: (who: Who) => `${who.name} вибуває з гри`,
+    conflict: 'Хід уже зроблено, можливо в іншій вкладці',
+  },
+
+  journal: {
+    rolled: (who: Who, a: number, b: number) => `${does(who, 'кидаєте', 'кидає')} кубики: ${a} + ${b}`,
+    moved: (who: Who, place: string) => `${does(who, 'стаєте', 'стає')} на ${place}`,
+    salary: (who: Who, sum: string) => `${does(who, 'отримуєте', 'отримує')} зарплату, +${sum}`,
+    offered: (who: Who, place: string, sum: string) => `${does(who, 'можете', 'може')} купити ${place} за ${sum}`,
+    cannotAfford: (who: Who, place: string) => `${capital(who.to)} не вистачає на ${place}`,
+    declined: (who: Who, place: string) => `${does(who, 'не купуєте', 'не купує')} ${place}, лишається в банку`,
+    bought: (who: Who, place: string, sum: string) => `${does(who, 'купуєте', 'купує')} ${place} за ${sum}`,
+    rent: (who: Who, owner: Who, sum: string, place: string) =>
+      `${does(who, 'платите', 'платить')} ${owner.to} ${sum} за ${place}`,
+    tax: (who: Who, place: string, sum: string) => `${who.name}: ${place}, −${sum}`,
+    sold: (who: Who, place: string, sum: string) => `${does(who, 'продаєте', 'продає')} банку ${place} за ${sum}`,
+    bankrupt: (who: Who) => `${does(who, 'вибуваєте', 'вибуває')} з гри: банкрутство`,
+    turn: (who: Who, round: number) => `Коло ${round}. ${who.you ? 'Ваш хід' : `Ходить ${who.name}`}`,
+    finished: (who: Who) => `Гру завершено. ${does(who, 'перемагаєте', 'перемагає')}`,
+    empty: 'Тут буде все, що сталося',
+  },
+
+  result: {
+    yours: (name: string) => `${name}, місто ваше!`,
+    winner: (name: string) => `Перемагає ${name}`,
+    draw: (names: string[]) => `Нічия! Місто ділять ${names.join(' і ')}`,
+    ahead: (sum: string) => `Попереду на ${sum}. Сусіди плескають стоячи.`,
+    behind: (place: 2 | 3 | 4, sum: string) =>
+      `Ви ${{ 2: 'другі', 3: 'треті', 4: 'четверті' }[place]}, бракувало ${sum}. Гарно зіграли, реванш чекає.`,
+    bankrupt: (round: number) => `Ви збанкрутували на колі ${round}`,
+    roundLimit: (limit: number) => `Минуло ${rounds(limit)}, рахуємо статки`,
+    lastStanding: 'Усі інші збанкрутували',
+    cash: 'гроші',
+    places: 'місця',
+    floors: 'поверхи',
+    bankruptRow: 'банкрут',
+    bankruptRowAt: (round: number) => `банкрут на колі ${round}`,
+    again: 'Ще одна звичайна гра',
+  },
+
+  connection: {
+    loading: 'Завантажуємо гру…',
+    lost: 'З’єднання втрачено, відновлюємо…',
+    reload: 'Оновити',
+    gone: 'Такої гри немає',
+    checkLink: 'Перевірте посилання',
+    home: 'На головну',
+    viewer: 'Ви тут глядач.',
+    ownGame: 'Почати свою гру',
+  },
+};
