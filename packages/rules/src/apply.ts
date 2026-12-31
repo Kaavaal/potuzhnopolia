@@ -1,6 +1,6 @@
-import { JAIL_FINE, ROUND_LIMIT, SALARY, START_CASH } from './board.js';
+import { JAIL_FINE, ROUND_LIMIT, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
-import { land } from './landing.js';
+import { advance, land } from './landing.js';
 import { finish } from './payment.js';
 import { legalActions, priceOf } from './queries.js';
 import {
@@ -74,13 +74,11 @@ export function apply(state: GameState, seat: SeatId, action: Action, chance: Ch
   return { state: run.state, events: run.events };
 }
 
-function roll(run: Run, seat: SeatId, { dice }: Chance) {
+function roll(run: Run, seat: SeatId, { dice, card }: Chance) {
   const sum = dice[0] + dice[1];
-  const from = seatOf(run.state, seat).position;
   run.emit({ type: 'rolled', seat, dice });
-  run.emit({ type: 'moved', seat, from, to: (from + sum) % 40 });
-  if (from + sum >= 40) run.emit({ type: 'salaryPaid', seat, amount: SALARY });
-  land(run, seat, sum);
+  advance(run, seat, (seatOf(run.state, seat).position + sum) % 40);
+  land(run, seat, sum, card);
 }
 
 function endTurn(run: Run) {

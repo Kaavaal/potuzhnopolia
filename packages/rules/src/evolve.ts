@@ -23,6 +23,7 @@ export function evolve(state: GameState, event: GameEvent): GameState {
       return { ...state, phase: 'buy' };
     case 'cannotAfford':
     case 'purchaseDeclined':
+    case 'cardDrawn':
       return state;
     case 'deedBought':
       return {
@@ -37,6 +38,10 @@ export function evolve(state: GameState, event: GameEvent): GameState {
       const { [event.space]: _, ...deeds } = state.deeds;
       return { ...addCash(state, event.seat, event.amount), deeds };
     }
+    case 'cardCollected':
+      return addCash(state, event.seat, event.amount);
+    case 'cardPaid':
+      return addCash(state, event.seat, -event.amount);
     case 'sentToJail':
       return withSeat(state, event.seat, { position: JAIL_SPACE, inJail: true });
     case 'finePaid':
