@@ -108,7 +108,9 @@ apps/web/                       @game/web
   src/sound/                    the sounds made in code, the desk with its volumes
   src/finale/                   the facts of this game, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
-  src/scene/index.ts            typed wrapper, loadScene() by dynamic import, the still board without WebGL
+  src/scene/index.ts            typed wrapper, loadScene() by dynamic import
+  src/scene/lookInput.ts        the look's inputs from the board and the state, the map of space types
+  src/scene/still.ts            the still board without WebGL
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), pictures.mjs
   e2e/                          the scene in Chromium: `pnpm --filter @game/web test:browser`, not in `pnpm check`
   src/i18n/uk.ts                every other text; names of spaces, groups and cards by id
@@ -129,7 +131,7 @@ because two shells and the tests stand behind it.
 - words come from the glossary. Never `player` for a seat, `tile` or `cell` for a space, `property` for a deed, `house` for a
   floor, `token` for a piece. The look's own files keep their words (`tiles`, `houses`, `token`); the wrapper translates
 - space types say what a space is: `transport`, `connection`, `cashback`, `notice`. The look's `ferry`, `util`, `mail` and
-  `bottle` come from an old theme of a port; they are translated by one map in `scene/index.ts` and occur nowhere else. Renamed
+  `bottle` come from an old theme of a port; they are translated by one map in `scene/lookInput.ts` and occur nowhere else. Renamed
   before the first stored game, later it would be an upgrade of every room
 - a bot profile is `cautious`, `steady` or `bold` everywhere, in `talk/` too; the look's `careful` is `cautious`
 - actions are verbs in the imperative (`roll`, `buy`), events are facts in the past (`rolled`, `deedBought`)
@@ -296,18 +298,18 @@ bubble, the hint and the tour look for room between them, and an open card moves
 `over/`, that reads `shown` and the camera. It is not built from components and keeps nothing in the store. Its measured cost in
 the mock-up is 0.4 ms a call.
 
-**The scene wrapper** builds the look's inputs from `GameState` in one function: `tiles` from `BOARD`, `owner` and `houses` maps from
-`deeds`, players with their piece and position, and `me`, the seat the camera follows, `null` for a
-viewer. Its commands, the whole list the mock-up's page uses:
+**The scene wrapper** builds the look's inputs from `BOARD` and `GameState`: `tiles`, `owner` and `houses` maps from `deeds`, players
+with their piece and position, and `me`, the seat the camera follows, `null` for a viewer. Its commands are the whole list the
+mock-up's page uses and `reset`, which shows a snapshot at once:
 
 | Group | Calls |
 | --- | --- |
-| a turn | `roll`, `move`, `jump`, `hop`, `tow`, `pay`, `raiseFlag`, `sync`, `highlight`, `turn`, `armed`, `showDice`, `setFast` |
+| a turn | `roll`, `move`, `jump`, `hop`, `tow`, `pay`, `raiseFlag`, `sync`, `reset`, `highlight`, `turn`, `armed`, `showDice`, `setFast` |
 | camera | `setMode`, `usualView`, `zoomBy`, `holdZoom`, `pan`, `camera`, `setPad`, `reveal`, `leave`, `intro`, `skipIntro` |
 | light and world | `day`, `worldEvent`, `rare`, `recast` |
-| finale | `party.start`, `party.fire`, `party.skip`, `party.stop`, `party.pad` |
+| finale | `party.start`, `party.fire`, `party.skip`, `party.stop`, `party.pad`: on the wrapper from slice 9 |
 | for the layer above | `space`, `tileOf`, `boxes`, `head`, `diceBox`, `dicePoint`, `show` (the picture in a card) |
-| life | `create`, `dispose`, `stats` |
+| life | `loadScene`, `dispose`, `stats` |
 
 `three` and the scene load by dynamic import when the game screen opens and WebGL is available. Without WebGL, or when the context
 is lost, `scene/index.ts` returns the same interface drawn on the still board, so no subscriber branches.
@@ -389,7 +391,7 @@ not exist in the mock-up at all.
 | a scene is freed after `dispose()` only because the troupe disposes the one material that all pieces share (`pieces/rig.js`): without that line five scenes in a row take 1.1 GB. Closed in the mock-up before the move; `apps/web/e2e` holds it (AC-60) | 1 |
 | the camera follows seat 0: the scene takes `me`. The pace and the dice that may be pressed are the caller's (`roll(dice, quick)`, `move(..., speed)`, `armed`), the scene ties neither to a seat | 1 |
 | a piece of a bankrupt seat cannot leave the board: `leaveBoard`, which the wrapper calls from `sync` | 1 |
-| after a snapshot pieces must be put on new spaces without a ride: the wrapper's `reset` does `setFast`, `jump` and `setFast` once more, which turns them as they stand; checked for the pound | 1 |
+| after a snapshot pieces must be put on new spaces without a ride: the wrapper's `reset` does `setFast`, `jump` and `setFast` once more, which turns them as they stand; a ride it cuts short leaves the camera and the light alone; checked for the pound | 1 |
 | a property that goes back to the bank: owner, floors and the thick bar disappear on `sync`; `apps/web/e2e` holds it | 1 |
 | what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4 | 3 |
