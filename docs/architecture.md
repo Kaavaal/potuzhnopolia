@@ -392,6 +392,8 @@ not exist in the mock-up at all.
 | the camera follows seat 0: the scene takes `me`. The pace and the dice that may be pressed are the caller's (`roll(dice, quick)`, `move(..., speed)`, `armed`), the scene ties neither to a seat | 1 |
 | a piece of a bankrupt seat cannot leave the board: `leaveBoard`, which the wrapper calls from `sync` | 1 |
 | after a snapshot pieces must be put on new spaces without a ride: the wrapper's `reset` does `setFast`, `jump` and `setFast` once more, which turns them as they stand; a ride it cuts short leaves the camera and the light alone; checked for the pound | 1 |
+| `tow` and `worldEvent` played in full under `setFast`: now a tow ends at once and a world event is skipped | 1 |
+| a move, jump or tow of the own piece ended a visit (`reveal`) but left the camera there in «Усе поле» and «Здалеку»: it comes back as on `leave` | 1 |
 | a property that goes back to the bank: owner, floors and the thick bar disappear on `sync`; `apps/web/e2e` holds it | 1 |
 | what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4 | 3 |
