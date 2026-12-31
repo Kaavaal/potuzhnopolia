@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, createGame, takeSeat, tokenFor } from '../src/api/client.js';
+import { connect } from '../src/api/connection.js';
+import { FakeRoom } from './helpers/room.js';
 
 function browser(status: number, body: unknown) {
   const stored = new Map<string, string>();
@@ -44,5 +46,34 @@ describe('client', () => {
     expect(refused).toBeInstanceOf(ApiError);
     expect([refused.code, refused.status]).toEqual(['too_many_requests', 429]);
     expect(stored.size).toBe(0);
+  });
+
+  describe('when the browser blocks the storage', () => {
+    const blocked = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    };
+
+    it('says hello without a token, as a viewer', () => {
+      vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+      const room = new FakeRoom();
+      const connection = connect({
+        url: 'ws://host/api/games/one/socket',
+        hello: () => ({ token: tokenFor('one'), after: null }),
+        message: () => {},
+        state: () => {},
+        open: room.open,
+      });
+      room.socket.open();
+      expect(room.socket.sent.map((text) => JSON.parse(text))).toEqual([
+        { type: 'hello', token: null, after: null, rules: 1 },
+      ]);
+      connection.close();
+    });
+
+    it('fails to create a game, for its seat could not be kept', async () => {
+      browser(201, { gameId: 'one', seat: 0, playerToken: 'secret' });
+      vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+      await expect(createGame({ mode: 'long', name: 'Оля', piece: 'mug', friends: false })).rejects.toThrow();
+    });
   });
 });

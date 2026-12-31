@@ -11,7 +11,13 @@ export class ApiError extends Error {
 }
 
 const tokenKey = (gameId: string) => `token:${gameId}`;
-export const tokenFor = (gameId: string): string | null => localStorage.getItem(tokenKey(gameId));
+export function tokenFor(gameId: string): string | null {
+  try {
+    return localStorage.getItem(tokenKey(gameId));
+  } catch {
+    return null;
+  }
+}
 
 async function takeAt(path: string, body: object): Promise<SeatTaken> {
   const response = await fetch(path, {
