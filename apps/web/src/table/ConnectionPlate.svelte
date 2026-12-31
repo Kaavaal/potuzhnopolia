@@ -2,6 +2,7 @@
 <script lang="ts">
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import { go } from './go.js';
 
 let { view }: { view: GameView } = $props();
 </script>
@@ -10,7 +11,7 @@ let { view }: { view: GameView } = $props();
   <div class="middle plate" role="alert">
     <h2>{uk.connection.gone}</h2>
     <p>{uk.connection.checkLink}</p>
-    <button class="primary" type="button" onclick={() => location.assign('/')}>{uk.connection.home}</button>
+    <button class="primary" type="button" onclick={() => go('/')}>{uk.connection.home}</button>
   </div>
 {:else if view.connection === 'outdated'}
   <div class="middle plate" role="alert">

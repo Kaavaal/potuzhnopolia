@@ -103,7 +103,9 @@ apps/web/                       @game/web
   index.html
   public/fonts/                 Unbounded, Golos Text, Oswald with their licences
   public/img/                   the still board, the pictures of the 40 spaces and of the pieces, made from the models
-  src/main.ts                   picks the screen by location.pathname: "/" or "/g/{gameId}"
+  src/main.ts                   picks the screen by location.pathname, "/" or "/g/{gameId}", and takes down the one before it
+  src/openGame.svelte.ts        one open game: the session, the table, the scene, the layer and the sound put together, and
+                                everything taken down when the game is left
   src/api/client.ts             createGame, takeSeat; the player token in localStorage
   src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, send
   src/game/store.svelte.ts      shown state, version, the queue of events, table (presence, deadline)
@@ -114,7 +116,8 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
                                 Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules,
-                                Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are pure functions
+                                Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are pure functions;
+                                go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
@@ -358,7 +361,13 @@ mock-up's page uses and `reset`, which shows a snapshot at once:
 | life | `loadScene`, `dispose`, `stats` |
 
 `three` and the scene load by dynamic import when the game screen opens and WebGL is available. Without WebGL, or when the context
-is lost, `scene/index.ts` returns the same interface drawn on the still board, so no subscriber branches.
+is lost, `scene/index.ts` returns the same interface drawn on the still board, so no subscriber branches. Until the scene has come
+the still picture lies in its place; then it moves under what the camera sees while the scene fades in over it, so nothing jumps.
+
+**Opening and leaving.** `openGame` is the only place that knows the session, the table, the scene, the layer and the sound; each
+of them gets the others as functions. It alone arms the dice (`scene.armed`) and gives the scene its room (`setPad`). The address
+changes by `history.pushState`, so «Нова гра» and «Back» do not load the page anew: `leave()` closes the socket, stops the
+effects, the sounds and the layer, unmounts the table and disposes the scene, each in its own try.
 
 ## 9. Coming back
 

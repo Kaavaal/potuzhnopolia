@@ -94,12 +94,10 @@ async function playToResult(page: Page, press: (target: Locator) => Promise<unkn
 
 test('a game from the start screen to the result by mouse', async ({ page }) => {
   test.setTimeout(240_000);
-  // The files of the fonts asked for by each page that was loaded: the start screen, then the game.
-  const fonts: string[][] = [];
+  const fonts: string[] = [];
   const errors: string[] = [];
   page.on('request', (request) => {
-    if (request.isNavigationRequest()) fonts.push([]);
-    else if (request.url().includes('/fonts/')) fonts.at(-1)?.push(new URL(request.url()).pathname);
+    if (request.url().includes('/fonts/')) fonts.push(new URL(request.url()).pathname);
   });
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   let created = 0;
@@ -116,6 +114,8 @@ test('a game from the start screen to the result by mouse', async ({ page }) => 
     if (!bought && /^Купити/.test(await target.innerText())) {
       bought = true;
       const before = acts.length;
+      // The card may have come a moment ago.
+      await page.clock.runFor(700);
       await target.dblclick();
       await page.clock.runFor(700);
       // A double click buys once and does not throw the dice of the next turn.
@@ -140,12 +140,9 @@ test('a game from the start screen to the result by mouse', async ({ page }) => 
   await page.clock.runFor(700);
   expect(created).toBe(1);
   expect(errors).toEqual([]);
-  // One copy of each font: no page asks for a file twice.
-  expect(fonts).toHaveLength(2);
-  for (const files of fonts) {
-    expect(files.length).toBeGreaterThan(0);
-    expect(files).toEqual([...new Set(files)]);
-  }
+  // One copy of each font: from the start screen to the result no file is asked for twice.
+  expect(fonts.length).toBeGreaterThan(0);
+  expect(fonts).toEqual([...new Set(fonts)]);
 });
 
 test('a game from the start screen to the result by keyboard alone', async ({ page }) => {
@@ -174,7 +171,7 @@ test('a game from the start screen to the result by keyboard alone', async ({ pa
   await playToResult(page, (target) => byKeyboard(page, target));
 });
 
-test('Space and Enter do not skip the turns of the bots', async ({ page }) => {
+test('Space hurries one turn of a bot, the main button all of them', async ({ page }) => {
   await serve(page);
   await page.clock.install();
   await page.goto(`/g/${GAME}`);
@@ -182,9 +179,10 @@ test('Space and Enter do not skip the turns of the bots', async ({ page }) => {
   await expect(main).toHaveText('До мого ходу');
   await expect(main).toBeEnabled();
   await page.clock.runFor(700);
+  await expect(page.locator('li[data-seat="0"]')).toContainText('хід');
   await page.keyboard.press('Space');
-  await page.keyboard.press('Enter');
   await page.clock.runFor(700);
+  await expect(page.locator('li[data-seat="1"]')).toContainText('хід');
   await expect(main).toHaveText('До мого ходу');
   await main.click();
   await page.clock.runFor(700);
@@ -365,8 +363,8 @@ for (const width of [1440, 390]) {
     await page.goto('/?recorded');
     await expect(page.locator('.players')).toBeVisible();
     const widths = await page.evaluate(() => {
-      const { table } = window as unknown as { table: { row(seat: number): Element | null } };
-      return [0, 1, 2, 3].map((seat) => table.row(seat)?.getBoundingClientRect().width ?? 0);
+      const { opened } = window as unknown as { opened: { table: { row(seat: number): Element | null } } };
+      return [0, 1, 2, 3].map((seat) => opened.table.row(seat)?.getBoundingClientRect().width ?? 0);
     });
     expect(Math.min(...widths)).toBeGreaterThan(0);
   });
@@ -637,9 +635,11 @@ for (const [width, height] of [
     await page.locator('.roll').click();
     await expect(page.locator('.roll')).toHaveText('Кинути кубики');
     await page.evaluate((shown) => {
-      const { game, table } = window as unknown as { game: { shown: unknown }; table: { select(space: number): void } };
-      game.shown = shown;
-      table.select(1);
+      const { opened } = window as unknown as {
+        opened: { view: { shown: unknown }; table: { select(space: number): void } };
+      };
+      opened.view.shown = shown;
+      opened.table.select(1);
     }, state);
     await expect(page.getByRole('button', { name: 'Перечекати хід' })).toBeVisible();
     await expect(page.locator('.card')).toBeVisible();
@@ -766,28 +766,20 @@ test('a long name is not cut when its font comes late or the window changes', as
   }
 });
 
-// The browser may bring a page back as it was left, with the game it was creating already created.
-test('a page that comes back can create a game again', async ({ page }) => {
+test('«Back» leaves the game for the start screen, where the next one can be created', async ({ page }) => {
   await serve(page);
-  const back = () =>
-    page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) as unknown);
   await page.goto('/');
-  // The answer that leaves the page where it is.
-  await page.route('**/g/*', (route) => route.fulfill({ status: 204 }));
   await page.waitForTimeout(500);
-  const start = page.locator('.go');
-  await Promise.all([page.waitForResponse('**/g/*'), start.click()]);
-  await expect(start).toBeDisabled();
-  await back();
-  await expect(start).toBeEnabled();
-
-  await page.unroute('**/g/*');
-  await showing(page, recording.end);
-  await page.route('**/g/*', (route) => route.fulfill({ status: 204 }));
+  await page.locator('.go').click();
+  await expect(page.locator('.players')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('.table')).toHaveCount(0);
+  await page.goForward();
+  await expect(page.locator('.players')).toBeVisible();
+  await page.goBack();
   await page.waitForTimeout(500);
-  const again = page.locator('dialog .primary');
-  await Promise.all([page.waitForResponse('**/g/*'), again.click()]);
-  await expect(again).toBeDisabled();
-  await back();
-  await expect(again).toBeEnabled();
+  await page.locator('.go').click();
+  await expect(page).toHaveURL(`/g/${GAME}`);
+  await expect(page.locator('.players')).toBeVisible();
 });

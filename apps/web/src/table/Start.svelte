@@ -57,11 +57,7 @@ let width = $state(0);
 let height = $state(0);
 </script>
 
-<svelte:window
-  bind:innerWidth={width}
-  bind:innerHeight={height}
-  onpageshow={(event) => event.persisted && (busy = false)}
-/>
+<svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
 <div class="still behind" aria-hidden="true"><div class="still-board"></div></div>
 <main style:--zoom={zoomOf(width, height)}>

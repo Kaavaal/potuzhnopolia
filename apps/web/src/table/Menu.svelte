@@ -1,6 +1,7 @@
 <!-- What is not a move of the game. M opens it, arrows walk in it, Esc closes it (design-spec.md section 3). -->
 <script lang="ts">
 import { uk } from '../i18n/uk.js';
+import { go } from './go.js';
 import { settling } from './press.js';
 
 let { onjournal }: { onjournal: () => void } = $props();
@@ -96,7 +97,7 @@ function journal() {
         role="menuitem"
         tabindex="-1"
         class={{ sure }}
-        onclick={() => (sure ? location.assign('/') : (sure = true))}
+        onclick={() => (sure ? go('/') : (sure = true))}
         {@attach settling(sure)}
       >
         <span class="ic">
