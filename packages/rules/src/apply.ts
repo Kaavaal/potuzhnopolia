@@ -1,9 +1,9 @@
 import { passBid, placeBid, startAuction } from './auction.js';
-import { JAIL_FINE, ROUND_LIMIT, START_CASH } from './board.js';
+import { JAIL_FINE, START_CASH } from './board.js';
 import { type Run, seatOf, startRun } from './evolve.js';
 import { advance, land } from './landing.js';
-import { finish } from './payment.js';
 import { legalActions, priceOf } from './queries.js';
+import { afterLanding, endTurn } from './turn.js';
 import {
   type Action,
   type Chance,
@@ -47,53 +47,66 @@ export function createGame({ mode, deal, seats }: GameSetup): GameState {
   };
 }
 
+// One handler for each action. It emits, then says how the action ends: after-landing, the end of the turn, or nothing
+// when the same seat goes on.
+type Handler<A extends Action = Action> = (run: Run, seat: SeatId, action: A, chance: Chance) => void;
+const notYet: Handler = () => {
+  throw new IllegalAction('the action is not built yet');
+};
+const HANDLERS: { [T in Action['type']]: Handler<Extract<Action, { type: T }>> } = {
+  roll(run, seat, _action, { dice, card }) {
+    const sum = dice[0] + dice[1];
+    run.emit({ type: 'rolled', seat, dice });
+    advance(run, seat, (seatOf(run.state, seat).position + sum) % 40);
+    land(run, seat, sum, card);
+    // An offer waits for `buy` or `decline`.
+    if (run.state.phase !== 'buy') afterLanding(run);
+  },
+  payFine(run, seat) {
+    // The phase stays `roll`: the same seat throws next.
+    run.emit({ type: 'finePaid', seat, amount: JAIL_FINE });
+  },
+  wait(run, seat) {
+    // No after-landing: a seat that waits does not build.
+    run.emit({ type: 'jailWaited', seat });
+    endTurn(run);
+  },
+  buy(run, seat) {
+    const space = seatOf(run.state, seat).position;
+    run.emit({ type: 'deedBought', seat, space, price: priceOf(space) });
+    afterLanding(run);
+  },
+  decline(run, seat) {
+    const space = seatOf(run.state, seat).position;
+    run.emit({ type: 'purchaseDeclined', seat, space });
+    startAuction(run, space);
+    afterLanding(run);
+  },
+  bid(run, seat) {
+    placeBid(run, seat);
+    afterLanding(run);
+  },
+  pass(run, seat) {
+    passBid(run, seat);
+    afterLanding(run);
+  },
+  // floors, slice 3
+  build: notYet,
+  endTurn: notYet,
+  // trade, slice 8
+  proposeTrade: notYet,
+  acceptTrade: notYet,
+  declineTrade: notYet,
+};
+
+// `build` names its street; every other action is its type.
+const same = (a: Action, b: Action) => a.type === b.type && (a.type !== 'build' || a.space === (b as typeof a).space);
+
 export function apply(state: GameState, seat: SeatId, action: Action, chance: Chance): Step {
-  if (!legalActions(state, seat).some((legal) => legal.type === action.type)) {
+  if (!legalActions(state, seat).some((legal) => same(legal, action))) {
     throw new IllegalAction('the action is not legal now');
   }
   const run = startRun(state);
-  const space = seatOf(state, seat).position;
-  if (action.type === 'payFine') {
-    // The phase stays `roll`: the same seat throws next.
-    run.emit({ type: 'finePaid', seat, amount: JAIL_FINE });
-    return { state: run.state, events: run.events };
-  }
-  if (action.type === 'roll') {
-    roll(run, seat, chance);
-    // The call waits for `buy` or `decline`.
-    if (run.state.phase === 'buy') return { state: run.state, events: run.events };
-  } else if (action.type === 'buy') {
-    run.emit({ type: 'deedBought', seat, space, price: priceOf(space) });
-  } else if (action.type === 'bid') {
-    placeBid(run, seat);
-  } else if (action.type === 'pass') {
-    passBid(run, seat);
-  } else if (action.type === 'wait') {
-    run.emit({ type: 'jailWaited', seat });
-  } else {
-    run.emit({ type: 'purchaseDeclined', seat, space });
-    startAuction(run, space);
-  }
-  // The call waits for the seat that is asked to bid or pass.
-  if (run.state.auction) return { state: run.state, events: run.events };
-  // After-landing; the `build` phase joins it in slice 3.
-  if (run.state.status === 'active') endTurn(run);
+  (HANDLERS[action.type] as Handler)(run, seat, action, chance);
   return { state: run.state, events: run.events };
-}
-
-function roll(run: Run, seat: SeatId, { dice, card }: Chance) {
-  const sum = dice[0] + dice[1];
-  run.emit({ type: 'rolled', seat, dice });
-  advance(run, seat, (seatOf(run.state, seat).position + sum) % 40);
-  land(run, seat, sum, card);
-}
-
-function endTurn(run: Run) {
-  const { turn, round, mode, seats } = run.state;
-  const after = [...seats.slice(turn + 1), ...seats.slice(0, turn)];
-  const next = after.find((seat) => !seat.bankrupt);
-  if (!next) return;
-  const nextRound = next.id > turn ? round : round + 1;
-  if (nextRound > ROUND_LIMIT[mode]) finish(run, 'round_limit');
-  else run.emit({ type: 'turnStarted', seat: next.id, round: nextRound });
 }
