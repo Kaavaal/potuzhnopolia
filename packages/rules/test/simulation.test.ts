@@ -19,6 +19,7 @@ import {
   type SeatSetup,
   type Step,
 } from '../src/index.js';
+import { seeded } from './seeded.js';
 import { BOTS } from './table.js';
 
 // Thousands of hryvnias, by space.
@@ -71,16 +72,6 @@ const CARD_IDS: CardId[] = [
 ];
 const CARD_SPACES = [2, 7, 17, 22, 33, 36];
 
-// mulberry32
-function seeded(seed: number) {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 function chances(random: () => number) {
   const die = () => (1 + Math.floor(random() * 6)) as Die;
   const card = () => CARD_IDS[Math.floor(random() * 8)] as CardId;
