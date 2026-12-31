@@ -36,6 +36,7 @@ const forbidden: [string, string, string][] = [
   ['apps/web/src/sound/x1.js', "import '../i18n/fake.js';", 'scene-standalone'],
   ['apps/web/src/scene/index.ts', "import '@game/rules';", 'scene-standalone'],
   ['apps/web/src/scene/x1.ts', "import '../i18n/fake.js';", 'scene-standalone'],
+  ['apps/web/src/scene/x2.ts', "import '@game/rules';", 'scene-standalone'],
   ['apps/web/src/game/x1.ts', "import '../listen/fake.js';", 'playback-knows-no-listener'],
   ['apps/web/src/game/x2.svelte.ts', "import '../table/Fake.svelte';", 'playback-knows-no-listener'],
   ['apps/web/src/cycleA.ts', "import './cycleB.js';", 'no-circular'],

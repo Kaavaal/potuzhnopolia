@@ -176,7 +176,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | a package is imported only through its `index.ts` | `exports` in its `package.json` |
 | `room/` imports nothing of Cloudflare, Node, `ws` or `shell/` | dependency-cruiser `room-knows-no-shell` |
 | `three` is imported only under `apps/web/src/scene/` | dependency-cruiser `three-only-in-scene` |
-| `scene/look`, `talk/` and `sound/` import nothing from the rest of the web app nor Svelte; `scene/index.ts` only types of `@game/rules` | dependency-cruiser `scene-standalone` |
+| `scene/look`, `talk/` and `sound/` import nothing from the rest of the web app nor Svelte; every other file of `scene/` only types of `@game/rules` | dependency-cruiser `scene-standalone` |
 | `game/` imports neither `listen/` nor `table/`: playback does not know who listens | dependency-cruiser `playback-knows-no-listener` |
 | no cycles | dependency-cruiser `no-circular` |
 | no `{@html`, `innerHTML`, `outerHTML` or `insertAdjacentHTML` outside `scene/look` | a test that searches the sources |
