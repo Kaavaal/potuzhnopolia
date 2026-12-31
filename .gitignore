@@ -1,0 +1,13 @@
+node_modules
+.pnpm-store
+*.db
+coverage
+.claude/*.local.md
+.worktrees/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/worktrees/
+.claude/settings.local.json
