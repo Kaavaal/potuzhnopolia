@@ -79,8 +79,8 @@ describe('a roll', () => {
     expect(state.seats[0]?.cash).toBe(15_000_000 - fee);
   });
 
-  // Slice 1: card spaces and the tow truck do nothing; neither do a rest, the pound passed by and an own place.
-  it.each([2, 7, 10, 20, 30, 17, 3])('does nothing more on space %i', (space) => {
+  // A rest, the pound passed by and an own place.
+  it.each([10, 20, 3])('does nothing more on space %i', (space) => {
     const state = game({ seats: { 0: { position: space - 2 } }, owns: { 3: 0 } });
     expect(roll(state, 1, 1).events.map((event) => event.type)).toEqual(['rolled', 'moved', 'turnStarted']);
   });

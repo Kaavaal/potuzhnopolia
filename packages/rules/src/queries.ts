@@ -1,4 +1,4 @@
-import { BOARD, GROUPS } from './board.js';
+import { BOARD, GROUPS, JAIL_FINE } from './board.js';
 import { seatOf } from './evolve.js';
 import type { Action, GameState, SeatId, Space, Standing } from './types.js';
 
@@ -20,7 +20,11 @@ export const actor = (state: GameState): SeatId => state.trade?.to ?? state.auct
 
 export function legalActions(state: GameState, seat: SeatId): Action[] {
   if (state.status !== 'active' || seat !== actor(state)) return [];
-  if (state.phase === 'roll') return [{ type: 'roll' }];
+  if (state.phase === 'roll') {
+    const { inJail, cash } = seatOf(state, seat);
+    if (!inJail) return [{ type: 'roll' }];
+    return cash >= JAIL_FINE ? [{ type: 'payFine' }, { type: 'wait' }] : [{ type: 'wait' }];
+  }
   if (state.phase === 'buy') return [{ type: 'buy' }, { type: 'decline' }];
   if (state.phase === 'auction') {
     const bid: Action[] = seatOf(state, seat).cash >= nextBid(state) ? [{ type: 'bid' }] : [];
