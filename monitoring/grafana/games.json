@@ -25,6 +25,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 1440,
       "targets": [
         {
           "refId": "A",
@@ -80,6 +81,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 1440,
       "targets": [
         {
           "refId": "A",
@@ -150,6 +152,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "maxDataPoints": 1440,
       "targets": [
         {
           "refId": "A",
