@@ -244,6 +244,29 @@ describe('silence', () => {
     expect(heard.map(([name]) => name)).toEqual(['step', 'winBot', 'clap']);
   });
 
+  it('keeps nothing of a hurried turn for the turn after it', () => {
+    const { heard, pace, subscriber } = page();
+    const last = ROUND_LIMIT[START.mode];
+    const deal = { from: OTHER, to: ME, give: { deeds: [3], cash: 0 }, take: { deeds: [], cash: 100_000 } };
+    const both = { ...START, deeds: { 1: { owner: ME, floors: 0 }, 3: { owner: OTHER, floors: 0 } } };
+    const hurried: [GameEvent, GameState][] = [
+      [{ type: 'tradeAccepted', trade: deal }, both],
+      [{ type: 'deedBought', seat: ME, space: 3, price: 1 }, owned(ME)],
+      [{ type: 'moved', seat: ME, from: 0, to: 5 }, START],
+      [
+        { type: 'turnStarted', seat: OTHER, round: last },
+        { ...START, round: last - 1 },
+      ],
+    ];
+    pace.hurry();
+    subscriber.hurry();
+    for (const [event, shown] of hurried) subscriber.hear(event, shown, evolve(shown, event));
+    subscriber.step(ME);
+    pace.hurried = false;
+    vi.runAllTimers();
+    expect(heard).toEqual([]);
+  });
+
   it('says nothing for a snapshot, and leaves no timer when stopped', () => {
     const { heard, subscriber } = page();
     const move = { type: 'moved', seat: ME, from: 0, to: 5 } as const;

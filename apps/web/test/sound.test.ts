@@ -196,6 +196,24 @@ describe('sound', () => {
     expect(sound.live).toBe(1);
   });
 
+  it('saves nothing up while the browser holds the audio back', () => {
+    const { sound, audio } = page();
+    const { resume } = audio.ac;
+    audio.ac.resume = async () => {};
+    sound.resume();
+    for (const state of ['suspended', 'interrupted']) {
+      audio.ac.state = state;
+      sound.play('tap');
+      sound.playCity('bird');
+      expect(sound.live).toBe(0);
+    }
+    audio.ac.resume = resume;
+    sound.resume();
+    sound.play('tap');
+    sound.playCity('bird');
+    expect(sound.live).toBe(2);
+  });
+
   it('starts the air on resume at the level set before it', () => {
     const { sound, audio } = page();
     sound.air(0.3);

@@ -139,9 +139,7 @@ export function sound(
   let steps = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
-  function play({ name, own, options, city, end }: Cue) {
-    // Nothing is heard of a turn that is played in a hurry.
-    if (pace.hurried && !end) return;
+  function play({ name, own, options, city }: Cue) {
     if (city) return out.pass(name, options?.v);
     const { quick } = showing();
     const now = performance.now();
@@ -177,6 +175,8 @@ export function sound(
     name: 'sound',
     hear(event, shown, after) {
       for (const cue of soundsOf(event, shown, after, store.yourSeat)) {
+        // Nothing is heard of a turn that is played in a hurry.
+        if (pace.hurried && !cue.end) continue;
         const { walks, quick } = showing();
         if (cue.steps !== undefined) {
           if (!walks) for (let k = 0; k < cue.steps; k++) later(cue, k * 75, stride);
@@ -188,6 +188,7 @@ export function sound(
     },
     // For the scene's `onStep`: the piece has come to the next space, in the time of its own walk.
     step(seat: number) {
+      if (pace.hurried) return;
       const piece = store.board?.seats[seat]?.piece;
       if (piece) stride({ name: 'step', own: seat === store.yourSeat, options: { kind: piece } });
     },
