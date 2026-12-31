@@ -78,10 +78,15 @@ export function createPlayback(
   // The epoch of the store that `run` is playing, and the one the subscribers have drawn.
   let playing: number | null = null;
   let drawn = store.epoch;
+  // «До мого ходу»: the queue is played to its end without pauses.
+  let skipping = false;
 
   // Nothing is paced while a newer batch waits, the tab is hidden, or no person is left in the game.
   const inHurry = (shown: GameState) =>
-    store.queue.length > 1 || hidden() || !shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt);
+    skipping ||
+    store.queue.length > 1 ||
+    hidden() ||
+    !shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt);
 
   function hurry() {
     pace.hurry();
@@ -126,6 +131,7 @@ export function createPlayback(
       store.queue = store.queue.slice(1);
     }
     playing = null;
+    skipping = false;
   }
 
   return {
@@ -135,6 +141,7 @@ export function createPlayback(
       if (!shown) return;
       if (drawn !== epoch) {
         drawn = epoch;
+        skipping = false;
         hurry();
         for (const subscriber of subscribers) {
           try {
@@ -148,6 +155,11 @@ export function createPlayback(
       if (store.queue.length === 0 || store.version === null) return;
       if (playing !== epoch) void run(epoch);
       else if (inHurry(shown)) hurry();
+    },
+    skip() {
+      if (store.queue.length === 0) return;
+      skipping = true;
+      hurry();
     },
   };
 }
