@@ -80,14 +80,17 @@ apps/server/                    @game/server
   src/room/store.ts             reads and writes the tables of data-model.md through `Sql`
   src/room/schema.ts            the schema steps, applied when a room wakes up
   src/room/seating.ts           who sits where, names and pieces of the bots
-  src/room/chance.ts            ChanceSource: crypto, or seeded by CHANCE_SEED
+  src/room/chance.ts            ChanceSource: crypto, or derived from CHANCE_SEED
   src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
   src/http.ts                   the routes of openapi.yaml, the same for both shells
   src/shell/cloudflare.ts       the Worker and the Durable Object class around Room
   src/shell/node.ts             http, ws, node:sqlite and timers around Room
+  src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
+  ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
   src/stats/                    the shared counter and /metrics (slice 11)
   test/helpers/room.ts          makeTestRoom(): a Room with a database in memory, fake sockets, a fake clock
-  test/room/, test/shells.test.ts, test/contract.test.ts
+  test/room/, test/http.test.ts
+  test/shells/                  one list for both shells; it validates every HTTP answer against openapi.yaml
 
 apps/web/                       @game/web
   index.html
@@ -182,7 +185,9 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 5. in one transaction: the new state, `version + events.length`, the status columns, the batch, the new deadline
 6. send `events` to every socket, then `table` if presence or the deadline changed
 
-There is no `await` between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
+Every method of a room does its awaits first and then runs from the first read to the last write and send without one; after
+an `await` it reads the state again. The only one is the hash of the token in `create` and `hello`. So there is no `await`
+between step 1 and step 5, and a room handles one message at a time, so **two actions at once** cannot mix:
 the second arrives with an old `version` and gets `conflict`. The same path covers a double click, a second tab and two people.
 
 A missed deadline is the same call: the alarm runs step 3 with `botAction` for the seat and marks it away. The alarm may fire
@@ -192,9 +197,11 @@ Which seats are passed as `away` follows protocol.md section 5: the away seats w
 When every person is bankrupt the actor is always a bot, and the call ends with `gameFinished`. A start runs step 4 as well: when
 a bot sits in seat 0, which only tests do, the first batch follows the first state at once.
 
-`chance` is a `ChanceSource`, a function that returns the next `Chance` (dice, card, nerve); the same source draws the gift and the
-names of the bots. By default it uses `crypto`. With `CHANCE_SEED` set it is a seeded sequence, so a test or a browser run plays
-the same game every time; `makeTestRoom()` can also take a scripted one.
+`chance` is a `ChanceSource`: `next()` returns the next `Chance` (dice, card, nerve), `random()` a number in [0, 1) for the gift
+and the names of the bots. A room asks for a new source in every call, naming the version it starts at. By default it uses
+`crypto`. With `CHANCE_SEED` set a decision is derived from the seed, that version and its place in the batch, never from
+anything a room keeps in memory: an object sleeps after about 10 s without events. So a test or a browser run plays the same
+game every time; `makeTestRoom()` can also take a scripted one.
 
 HTTP errors have one shape, `{ error: { code, message } }`: `invalid` 400, `not_found` 404, `name_taken`, `piece_taken`, `full`
 and `started` 409, `upgrade_required` 426, `too_many_requests` 429, `internal` 500, `unavailable` 503.
@@ -206,7 +213,9 @@ is in [data-model.md](data-model.md); the reason for JSON in one row is
 [ADR-0002](adr/0002-store-a-game-as-one-json-row-with-a-version.md).
 
 A room may be put to sleep at any moment and is built again by the next message or alarm. So nothing lives in its memory only: the
-state is read from the row, the seat and the version of a socket are attached to the socket.
+state is read from the row, the seat of a socket and the rules version of its page are attached to the socket. Each time it is
+built a room sets its alarm again from `deadline_at`: that covers a restart of the Node spare and an alarm the platform gave up
+retrying.
 
 ## 7. How a browser gets updates
 
@@ -321,14 +330,15 @@ is lost, `scene/index.ts` returns the same interface drawn on the still board, s
 
 ## 9. Coming back
 
-- **reload or return by the link**: `hello { token, after: null }` gives a `snapshot`: the state is shown without playback, the
+- **reload or return by the link**: `hello { token, after: null, rules }` gives a `snapshot`: the state is shown without playback, the
   journal is filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
-- **the line broke for a moment**: `hello { token, after: version }` gives the missed batches; they are played, the older ones at once
+- **the line broke for a moment**: `hello { token, after: version, rules }` gives the missed batches; they are played, the older ones at once
 - **no token** (another browser, cleared storage): `yourSeat` is `null`. While gathering the page offers a seat, after the start
   it is a viewer with a button to the start screen
 - **away**: a stand-in played meanwhile. The page says so and shows in the recap what happened
-- **the room restarted or a new version was published**: sockets close, the same path; the game is in the room's database.
-  A page with other rules than the room's is `outdated` (section 7)
+- **the room restarted**: sockets close, the same path; the game is in the room's database
+- **a new version was published**: a sleeping socket stays open and its room wakes up on the new code. A page built with other
+  rules is `outdated` (section 7)
 
 ## 10. Who may act without accounts
 
@@ -451,7 +461,8 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 - `pnpm run release` publishes the Worker, the object class and the built web files; the address is a free `workers.dev` name
   until there is a domain
 - static files are compressed and have a long cache for hashed names
-- a new version closes the sockets; browsers come back by themselves within seconds, games stay
+- a new version does not necessarily close sockets; games stay, and a page with other rules than the room's is told to reload
+  ([protocol.md](protocol.md) section 3)
 - `/health` asks a room's database; `/metrics` reads the shared counter (slice 11)
 - Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
 - configuration: `CHANCE_SEED` for tests and demos, `SHORT_GAME_GIFT` (rules.md section 8). There are no secrets
@@ -463,7 +474,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 | --- | --- | --- |
 | rules | Vitest in `packages/rules` | every row of the action, event and effect tables; the auction and trade examples; invariants over 1000 games of each mode |
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
-| shells | Vitest against `wrangler dev` and against `shell/node.ts` | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
+| shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
 | browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
 | look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |

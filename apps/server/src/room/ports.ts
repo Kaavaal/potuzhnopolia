@@ -1,0 +1,36 @@
+// What a shell gives a room (docs/architecture.md section 5). All of it is synchronous: an action is one call.
+import type { SeatId } from '@game/rules';
+
+export type Value = string | number | null;
+
+export interface Sql {
+  // One statement; a write returns no rows.
+  run<Row = Record<string, Value>>(query: string, ...values: Value[]): Row[];
+  // All the writes of `work` or none of them.
+  transaction<T>(work: () => T): T;
+}
+
+export interface Clock {
+  now(): number; // ms since 1970
+}
+
+export interface Alarm {
+  set(at: number | null): void; // null: no alarm
+}
+
+// What is kept with a socket while the room sleeps.
+export interface Attachment {
+  seat: SeatId | null;
+  rules: number; // RULES_VERSION of the page, as its `hello` said
+}
+
+export interface Socket {
+  send(text: string): void; // never throws
+  close(code: number): void;
+  attachment(): Attachment | null; // null: it never said `hello`
+  attach(value: Attachment): void;
+}
+
+export interface Sockets {
+  open(): Socket[];
+}
