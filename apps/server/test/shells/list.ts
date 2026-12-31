@@ -20,6 +20,7 @@ export const SEED = 'shells';
 
 export interface Running {
   url: string;
+  pid: number;
   kill(): Promise<void>;
 }
 // Starts a server that keeps its games in `data`.
@@ -30,7 +31,7 @@ export async function started(
   args: string[],
   env: Record<string, string>,
   ready: RegExp,
-): Promise<{ line: RegExpMatchArray; kill: () => Promise<void> }> {
+): Promise<{ line: RegExpMatchArray; pid: number; kill: () => Promise<void> }> {
   const child: ChildProcess = spawn(process.execPath, args, {
     cwd: server,
     env: { ...process.env, ...env },
@@ -54,7 +55,7 @@ export async function started(
     child.stderr?.on('data', read);
     child.on('exit', () => reject(new Error(`the server stopped:\n${output}`)));
   });
-  return { line, kill };
+  return { line, pid: child.pid as number, kill };
 }
 
 type Contract = {
@@ -200,6 +201,20 @@ export function shellSuite(name: string, start: Start) {
       await vi.waitFor(() => expect(client.received).toHaveLength(2));
       expect(client.received).toEqual(Array(2).fill({ type: 'refused', code: 'invalid', message: expect.any(String) }));
       client.socket.close();
+    });
+
+    it('says who is at the table, and no longer counts a socket that closed', async () => {
+      const { gameId, playerToken } = await newGame();
+      const viewer = await hello(gameId, null, null);
+      const online = () => {
+        const table = viewer.received.findLast((message) => message.type === 'table');
+        return table?.type === 'table' && table.seats.map((seat) => seat.online);
+      };
+      const mine = await hello(gameId, playerToken, null);
+      await vi.waitFor(() => expect(online()).toEqual([true, true, true, true]));
+      mine.socket.close();
+      await vi.waitFor(() => expect(online()).toEqual([false, true, true, true]));
+      viewer.socket.close();
     });
 
     it('plays a long game to its end, killed and started again in the middle (AC-22, AC-23)', async () => {

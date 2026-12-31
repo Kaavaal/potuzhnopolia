@@ -1,6 +1,7 @@
 import { actor, type Die, evolve, type GameState, legalActions } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { type Chances, chances } from '../../src/room/chance.js';
+import { hashToken } from '../../src/room/incoming.js';
 import { batches, view } from '../helpers/client.js';
 import { GAME_ID, makeTestRoom, type TestSocket } from '../helpers/room.js';
 
@@ -183,8 +184,7 @@ async function seatAt(t: ReturnType<typeof makeTestRoom>, seats: readonly (1 | 2
   const pieces = ['varenyk', 'melon'] as const;
   const people = await Promise.all(
     seats.map(async (seat, i) => {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tokens[i]));
-      const tokenHash = Buffer.from(digest).toString('hex');
+      const tokenHash = await hashToken(tokens[i] as string);
       return { seat, name: `Особа ${i}`, piece: pieces[i] ?? ('mug' as const), tokenHash };
     }),
   );

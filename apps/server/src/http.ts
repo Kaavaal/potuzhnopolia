@@ -1,17 +1,10 @@
 // The routes of openapi.yaml, the same for both shells. What a browser sends is checked here against its schemas.
-import {
-  cleanName,
-  type ErrorCode,
-  MAX_MESSAGE,
-  MODES,
-  type NewGame,
-  type Person,
-  PIECES,
-  type SeatTaken,
-} from '@game/protocol';
+import { cleanName, type ErrorCode, MAX_MESSAGE, MODES, type NewGame, type Person, PIECES } from '@game/protocol';
+import type { SeatId } from '@game/rules';
+import { hashToken, newToken } from './room/incoming.js';
 
 export interface RoomApi {
-  create(gameId: string, game: NewGame): Promise<Omit<SeatTaken, 'gameId'> | null>;
+  create(gameId: string, game: NewGame, tokenHash: string): SeatId | null | Promise<SeatId | null>;
   takeSeat(): 'not_found' | 'started' | Promise<'not_found' | 'started'>;
   health(): void | Promise<void>;
 }
@@ -74,8 +67,12 @@ async function route(request: Request, rooms: Rooms): Promise<Response> {
     const game = newGame(await bodyOf(request));
     if (!game) return invalid();
     const gameId = crypto.randomUUID();
-    const taken = await rooms(gameId, true).create(gameId, game);
-    return taken ? json(201, { gameId, ...taken }) : failure(400, 'invalid', 'this is not built yet');
+    const playerToken = newToken();
+    // Hashed before the room is asked for: a shell may close it again while this call waits.
+    const tokenHash = await hashToken(playerToken);
+    const seat = await rooms(gameId, true).create(gameId, game, tokenHash);
+    if (seat === null) return failure(400, 'invalid', 'this is not built yet');
+    return json(201, { gameId, seat, playerToken });
   }
 
   const [, gameId, part] = GAME.exec(pathname) ?? [];
