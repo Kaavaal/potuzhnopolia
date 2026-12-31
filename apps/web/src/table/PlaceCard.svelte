@@ -69,9 +69,15 @@ const stepsTitle = $derived(
 
 // One long word, as «Укрзалізниця», gets smaller instead of being cut.
 const fit = (_name: string) => (title: HTMLElement) => {
-  title.style.fontSize = '';
-  const over = title.clientWidth / title.scrollWidth;
-  if (over < 1) title.style.fontSize = `${Math.floor(Number.parseFloat(getComputedStyle(title).fontSize) * over)}px`;
+  const measure = () => {
+    title.style.fontSize = '';
+    const over = title.clientWidth / title.scrollWidth;
+    if (over < 1) title.style.fontSize = `${Math.floor(Number.parseFloat(getComputedStyle(title).fontSize) * over)}px`;
+  };
+  measure();
+  void document.fonts.ready.then(measure);
+  addEventListener('resize', measure);
+  return () => removeEventListener('resize', measure);
 };
 
 let card = $state<HTMLElement>();

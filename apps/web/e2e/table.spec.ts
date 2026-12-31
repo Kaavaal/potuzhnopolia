@@ -1,6 +1,6 @@
 // The table in a real Chromium, from the start screen: the HTTP call and the socket are answered by the fake room of
 // the unit tests with the recorded game, so the page runs as built, with no server.
-import type { GameState } from '@game/rules';
+import type { GameEvent, GameState } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { FakeRoom, recording } from '../test/helpers/room.js';
@@ -48,9 +48,9 @@ const answers = (page: Page) =>
 
 async function byKeyboard(page: Page, target: Locator) {
   const focused = () => target.evaluate((element) => element === document.activeElement);
-  // The main button answers Space while nothing has the focus.
+  // The person's move answers Space while nothing has the focus; «До мого ходу» does not.
   const onBody = await page.evaluate(() => document.activeElement === document.body);
-  if (onBody && (await target.evaluate((element) => element.classList.contains('roll')))) {
+  if (onBody && (await target.evaluate((element) => element.matches('.roll.move')))) {
     return page.keyboard.press('Space');
   }
   for (let presses = 0; presses < 20 && !(await focused()); presses++) await page.keyboard.press('Tab');
@@ -99,6 +99,8 @@ test('a game from the start screen to the result by mouse', async ({ page }) => 
     else if (request.url().includes('/fonts/')) fonts.at(-1)?.push(new URL(request.url()).pathname);
   });
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  let created = 0;
+  page.on('request', (request) => request.method() === 'POST' && created++);
   const { acts } = await serve(page);
   await page.clock.install();
   await page.goto('/');
@@ -128,6 +130,12 @@ test('a game from the start screen to the result by mouse', async ({ page }) => 
   await page.keyboard.press('Escape');
   await page.clock.runFor(700);
   await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
+  // Only by a press on it: a stray Space or Enter does not leave the finished game.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(700);
+  expect(created).toBe(1);
   expect(errors).toEqual([]);
   // One copy of each font: no page asks for a file twice.
   expect(fonts).toHaveLength(2);
@@ -163,6 +171,23 @@ test('a game from the start screen to the result by keyboard alone', async ({ pa
   await playToResult(page, (target) => byKeyboard(page, target));
 });
 
+test('Space and Enter do not skip the turns of the bots', async ({ page }) => {
+  await serve(page);
+  await page.clock.install();
+  await page.goto(`/g/${GAME}`);
+  const main = page.locator('.roll');
+  await expect(main).toHaveText('До мого ходу');
+  await expect(main).toBeEnabled();
+  await page.clock.runFor(700);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(700);
+  await expect(main).toHaveText('До мого ходу');
+  await main.click();
+  await page.clock.runFor(700);
+  await expect(main).toHaveText('Кинути кубики');
+});
+
 // The moment of the mock-up, round 7, with the longest names the protocol takes and large sums.
 function crowded(): GameState {
   const names = ['Щ'.repeat(12), '🍉'.repeat(12), 'Жанна-Софія', 'WWWWWWWWWWWW'];
@@ -178,11 +203,11 @@ function crowded(): GameState {
   return { ...recording.start, round: 7, turn: 0, phase: 'buy', deeds: { ...MOCKUP.deeds }, seats };
 }
 
-async function showing(page: Page, state: GameState) {
+async function showing(page: Page, state: GameState, recent: GameEvent[] = []) {
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
     ws.onMessage((message) => {
       if (!String(message).includes('"type":"hello"')) return;
-      ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent: [] }));
+      ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent }));
     });
   });
   await page.goto(`/g/${GAME}`);
@@ -276,3 +301,107 @@ for (const width of [1440, 390]) {
     expect(Math.min(...widths)).toBeGreaterThan(0);
   });
 }
+
+// Windows larger than 1600x900: everything is as many times larger, and still in the window.
+for (const [width, height, zoom] of [
+  [1920, 1080, 1.2],
+  [2560, 1440, 1.35],
+] as const) {
+  test(`the page grows evenly at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    expect((await page.locator('.start').boundingBox())?.width).toBeCloseTo(680 * zoom, 0);
+
+    const events = recording.batches.flatMap((batch) => batch.events).slice(0, 60);
+    await showing(page, { ...crowded(), phase: 'roll' }, events);
+    for (const row of await page.locator('.seat').all()) {
+      await row.hover();
+      const at = await row.boundingBox();
+      const tip = await page.locator('.tip').boundingBox();
+      if (!at || !tip) throw new Error('no tip');
+      expect(tip.x).toBeCloseTo(at.x + at.width + 10 * zoom, 0);
+      expect(tip.y).toBeCloseTo(at.y, 0);
+    }
+
+    await page.keyboard.press('m');
+    await page.getByRole('menuitem', { name: /Журнал/ }).click();
+    const journal = page.getByRole('dialog', { name: 'Журнал' });
+    expect((await journal.boundingBox())?.width).toBeCloseTo(500 * zoom, 0);
+    expect(await faults(page, ['dialog'])).toEqual([]);
+    const oldest = journal.locator('li').last();
+    await expect(oldest).not.toBeInViewport();
+    await journal.hover();
+    await page.mouse.wheel(0, 20_000);
+    await expect(oldest).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('both answers of the pound are off until the room replies', async ({ page }) => {
+  const state = crowded();
+  const seats = state.seats.map((seat, i) => ({ ...seat, inJail: i === 0 }));
+  await showing(page, { ...state, phase: 'roll', seats });
+  const wait = page.getByRole('button', { name: 'Перечекати хід' });
+  const pay = page.getByRole('button', { name: /^Сплатити/ });
+  await expect(wait).toBeEnabled();
+  await expect(pay).toBeEnabled();
+  await page.waitForTimeout(500);
+  await wait.click();
+  await expect(pay).toBeDisabled();
+  await expect(wait).toBeDisabled();
+});
+
+test('a long name is not cut when its font comes late or the window changes', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/fonts/unbounded*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const state = crowded();
+  const { 25: _railway, ...deeds } = state.deeds;
+  const seats = state.seats.map((seat, i) => (i === 0 ? { ...seat, position: 25 } : seat));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const shown = showing(page, { ...state, deeds, seats });
+  const title = page.getByRole('heading', { name: 'Укрзалізниця' });
+  await expect(title).toBeVisible();
+  release();
+  await shown;
+  const cut = () => title.evaluate((element) => element.scrollWidth - element.clientWidth);
+  await expect.poll(cut).toBe(0);
+  for (const [width, height] of [
+    [844, 390],
+    [1440, 900],
+    [360, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(cut).toBe(0);
+  }
+});
+
+// The browser may bring a page back as it was left, with the game it was creating already created.
+test('a page that comes back can create a game again', async ({ page }) => {
+  await serve(page);
+  const back = () =>
+    page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) as unknown);
+  await page.goto('/');
+  // The answer that leaves the page where it is.
+  await page.route('**/g/*', (route) => route.fulfill({ status: 204 }));
+  await page.waitForTimeout(500);
+  const start = page.locator('.go');
+  await Promise.all([page.waitForResponse('**/g/*'), start.click()]);
+  await expect(start).toBeDisabled();
+  await back();
+  await expect(start).toBeEnabled();
+
+  await page.unroute('**/g/*');
+  await showing(page, recording.end);
+  await page.route('**/g/*', (route) => route.fulfill({ status: 204 }));
+  await page.waitForTimeout(500);
+  const again = page.locator('dialog .primary');
+  await Promise.all([page.waitForResponse('**/g/*'), again.click()]);
+  await expect(again).toBeDisabled();
+  await back();
+  await expect(again).toBeEnabled();
+});

@@ -1,6 +1,6 @@
 // The pure parts of the table: the main button with every label, the marks and rows of the standings, the facts of a
 // place card and the rows of the result.
-import { BOARD, type GameState, netWorth, rentFor, type SeatId } from '@game/rules';
+import type { GameState, SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { bare, money } from '../src/i18n/money.js';
 import { cardFacts } from '../src/table/card.js';
@@ -165,19 +165,20 @@ describe('a place card', () => {
   it('says the rent after the purchase, doubled when it closes the district', () => {
     const first = cardFacts(state(), 1, ME);
     expect(first).toMatchObject({ held: 1, free: 2, cashLeft: 15_000_000 - 600_000, owner: ME });
-    expect(first.rent).toBe(BOARD[1]?.rent?.[0]);
+    expect(first.rent).toBe(20_000);
     const last = cardFacts(held({ 3: { owner: ME, floors: 0 } }), 1, ME);
-    expect(last).toMatchObject({ held: 2, rent: 2 * (BOARD[1]?.rent?.[0] as number) });
+    expect(last).toMatchObject({ held: 2, rent: 40_000 });
   });
 
   it('says the list rent of a free place and the rent paid now of an owned one', () => {
     expect(cardFacts(state(), 1, null)).toMatchObject({ owner: null, held: 0, cashLeft: null, rent: 20_000 });
-    for (const floors of [1, 2, 3, 4, 5]) {
-      const owned = held({ 1: { owner: 0, floors }, 3: { owner: 0, floors } });
-      const card = cardFacts(owned, 1, null);
-      expect(card.rent).toBe(rentFor(owned, 1, 1));
-      expect(card.steps.filter((step) => step.now).map((step) => step.count)).toEqual([floors]);
-      expect(card.steps).toHaveLength(5);
+    // The row of space 1 in rules.md section 9.
+    const rents = [100_000, 280_000, 640_000, 800_000, 1_000_000];
+    for (const [i, rent] of rents.entries()) {
+      const floors = i + 1;
+      const card = cardFacts(held({ 1: { owner: 0, floors }, 3: { owner: 0, floors } }), 1, null);
+      expect(card.rent).toBe(rent);
+      expect(card.steps).toEqual(rents.map((sum, n) => ({ count: n + 1, rent: sum, now: n === i })));
     }
     expect(cardFacts(held({ 1: { owner: 0, floors: 0 } }), 1, null).steps.some((step) => step.now)).toBe(false);
   });
@@ -196,13 +197,25 @@ describe('a place card', () => {
 
 describe('the result', () => {
   it('splits net worth into cash, places and floors and keeps the order', () => {
-    const rows = resultRows(recording.end);
-    expect(rows.map((row) => row.seat)).toEqual(recording.end.result?.standings.map((row) => row.seat));
-    for (const row of rows) {
-      expect(row.cash + row.places + row.floors).toBe(netWorth(recording.end, row.seat));
-      expect(row.floors).toBeGreaterThanOrEqual(0);
-    }
-    expect(rows.some((row) => row.floors > 0)).toBe(true);
+    const ended = state((draft) => {
+      draft.status = 'finished';
+      for (const [id, cash] of [1_000_000, 2_000_000, 3_000_000, 4_000_000].entries())
+        seat(draft, id as SeatId).cash = cash;
+      draft.deeds = {
+        1: { owner: 0, floors: 2 },
+        3: { owner: 0, floors: 1 },
+        5: { owner: 0, floors: 0 },
+        39: { owner: 1, floors: 5 },
+        12: { owner: 3, floors: 0 },
+      };
+    });
+    // Prices and floor costs of rules.md section 9: 600 + 800 + 2 000 and 3 x 500; 4 200 and 5 x 2 000; 1 500.
+    expect(resultRows(ended)).toMatchObject([
+      { seat: 1, place: 1, netWorth: 16_200_000, cash: 2_000_000, places: 4_200_000, floors: 10_000_000 },
+      { seat: 0, place: 2, netWorth: 5_900_000, cash: 1_000_000, places: 3_400_000, floors: 1_500_000 },
+      { seat: 3, place: 3, netWorth: 5_500_000, cash: 4_000_000, places: 1_500_000, floors: 0 },
+      { seat: 2, place: 4, netWorth: 3_000_000, cash: 3_000_000, places: 0, floors: 0 },
+    ]);
   });
 
   it('shows equal places only when both net worth and cash are equal', () => {

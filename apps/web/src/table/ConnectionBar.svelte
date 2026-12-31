@@ -63,6 +63,7 @@ $effect(() => {
     display: grid;
     gap: 12px;
     width: min(360px, calc(100vw - 32px));
+    zoom: var(--zoom);
     padding: 20px;
     text-align: center;
     font-size: 16px;
@@ -82,6 +83,7 @@ $effect(() => {
     display: grid;
     gap: 8px;
     width: min(420px, calc(100vw - 16px));
+    zoom: var(--zoom);
   }
   .bar {
     display: flex;

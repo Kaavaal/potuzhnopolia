@@ -5,6 +5,7 @@ import { type Piece, ROUND_LIMIT } from '@game/rules';
 import { uk } from '../i18n/uk.js';
 import '../scene/still.css';
 import { newGame } from './newGame.js';
+import { zoomOf } from './zoom.js';
 
 const NAME_MAX = 12;
 const REMEMBERED = 'me';
@@ -51,10 +52,19 @@ async function start(event: SubmitEvent) {
   error = await newGame({ name: clean, piece });
   busy = error === null;
 }
+
+let width = $state(0);
+let height = $state(0);
 </script>
 
+<svelte:window
+  bind:innerWidth={width}
+  bind:innerHeight={height}
+  onpageshow={(event) => event.persisted && (busy = false)}
+/>
+
 <div class="still behind" aria-hidden="true"><div class="still-board"></div></div>
-<main>
+<main style:--zoom={zoomOf(width, height)}>
   <form class="start" onsubmit={start}>
     <h1>{uk.title}</h1>
     <p class="subtitle">{uk.start.subtitle}</p>
@@ -116,6 +126,7 @@ async function start(event: SubmitEvent) {
   .start {
     margin: auto;
     width: min(680px, 100%);
+    zoom: var(--zoom);
     padding: 26px 28px 28px;
     border: 3px solid var(--color-border);
     border-radius: 24px;

@@ -49,7 +49,8 @@ function press(event: MouseEvent) {
     padding: 0;
     width: min(500px, calc(100vw - 24px));
     max-width: none;
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh / var(--zoom) - 24px);
+    zoom: var(--zoom);
     overflow: auto;
     overscroll-behavior: contain;
     border: 3px solid var(--color-border);
