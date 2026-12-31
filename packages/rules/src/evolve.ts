@@ -1,5 +1,5 @@
 import { JAIL_SPACE } from './board.js';
-import type { Auction, GameEvent, GameState, Seat, SeatId, Step } from './types.js';
+import type { Auction, GameEvent, GameState, Seat, SeatId, Step, Trade } from './types.js';
 
 export const seatOf = (state: GameState, id: SeatId) => state.seats[id] as Seat;
 // Only while the phase is `auction`.
@@ -12,7 +12,21 @@ const withSeat = (state: GameState, id: SeatId, patch: Partial<Seat>): GameState
 const addCash = (state: GameState, id: SeatId, amount: number) =>
   withSeat(state, id, { cash: seatOf(state, id).cash + amount });
 
-// The only place that changes state (rules.md section 3). A slice adds the events it starts to emit.
+const withFloors = (state: GameState, space: number, by: number): GameState => {
+  const deed = state.deeds[space];
+  return deed ? { ...state, deeds: { ...state.deeds, [space]: { ...deed, floors: deed.floors + by } } } : state;
+};
+
+// Every deed of `give` goes to `to`, of `take` to `from`; the cash of both sides changes hands.
+function traded(state: GameState, { from, to, give, take }: Trade): GameState {
+  const deeds = { ...state.deeds };
+  for (const space of give.deeds) deeds[space] = { owner: to, floors: 0 };
+  for (const space of take.deeds) deeds[space] = { owner: from, floors: 0 };
+  const paid = addCash(addCash(state, from, take.cash - give.cash), to, give.cash - take.cash);
+  return { ...paid, deeds, trade: null };
+}
+
+// The only place that changes state (rules.md section 3): one case for every row of its table.
 export function evolve(state: GameState, event: GameEvent): GameState {
   switch (event.type) {
     case 'rolled':
@@ -87,8 +101,21 @@ export function evolve(state: GameState, event: GameEvent): GameState {
         })),
       };
     }
+    case 'buildStarted':
+      return { ...state, phase: 'build' };
+    case 'floorBuilt':
+      return withFloors(addCash(state, event.seat, -event.cost), event.space, 1);
+    case 'floorSold':
+      return withFloors(addCash(state, event.seat, event.amount), event.space, -1);
+    case 'tradeProposed':
+      return { ...withSeat(state, event.trade.from, { lastOffer: state.round }), trade: event.trade };
+    case 'tradeAccepted':
+      return traded(state, event.trade);
+    case 'tradeDeclined':
+      return { ...state, trade: null };
     default:
-      throw new Error(`not built yet: ${event.type}`);
+      // A new event without a case does not compile; one from a newer room is refused aloud.
+      throw new Error(`unknown event: ${(event satisfies never as GameEvent).type}`);
   }
 }
 
