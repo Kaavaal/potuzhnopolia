@@ -15,6 +15,12 @@ export const deedsOf = (state: GameState, seat: SeatId) =>
     .sort((a, b) => a - b);
 
 export const priceOf = (space: number) => spaceAt(space).price ?? 0;
+export const floorCostOf = (space: number) => spaceAt(space).floorCost ?? 0;
+export const floorsAt = (state: GameState, space: number) => state.deeds[space]?.floors ?? 0;
+
+// A street of a district the seat owns whole: what the doubled rent and the floors need.
+export const holdsDistrict = (state: GameState, seat: SeatId, space: number): boolean =>
+  spaceAt(space).type === 'street' && groupOf(space).every((other) => state.deeds[other]?.owner === seat);
 
 export const actor = (state: GameState): SeatId => state.trade?.to ?? state.auction?.seat ?? state.turn;
 
@@ -51,14 +57,20 @@ export function rentFor(state: GameState, space: number, diceSum: number): numbe
   const { type, rent = [] } = spaceAt(space);
   const group = groupOf(space);
   const held = group.filter((i) => state.deeds[i]?.owner === owner).length;
-  if (type === 'street') return (rent[0] ?? 0) * (held === group.length ? 2 : 1);
+  if (type === 'street') {
+    const floors = floorsAt(state, space);
+    // The doubled rent is for a street without floors only.
+    return floors > 0 ? (rent[floors] ?? 0) : (rent[0] ?? 0) * (holdsDistrict(state, owner, space) ? 2 : 1);
+  }
   const value = rent[held - 1] ?? 0;
   return type === 'connection' ? value * diceSum : value;
 }
 
-// Floors join the sum with slice 3, which is the first to build one.
 export const netWorth = (state: GameState, seat: SeatId) =>
-  deedsOf(state, seat).reduce((sum, space) => sum + priceOf(space), seatOf(state, seat).cash);
+  deedsOf(state, seat).reduce(
+    (sum, space) => sum + priceOf(space) + floorsAt(state, space) * floorCostOf(space),
+    seatOf(state, seat).cash,
+  );
 
 export function standings(state: GameState): Standing[] {
   const playing = state.seats

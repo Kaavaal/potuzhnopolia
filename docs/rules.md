@@ -16,6 +16,7 @@ evolve(state: GameState, event: GameEvent): GameState          // the only place
 botAction(state: GameState, chance: Chance): Action            // for actor(state): a bot, or a person who is away
 runBots(state: GameState, nextChance: () => Chance, away: SeatId[]): Step   // until a person who is not away must decide, or the end
 rentFor(state: GameState, space: number, diceSum: number): number
+holdsDistrict(state: GameState, seat: SeatId, space: number): boolean   // a street of a district the seat owns whole
 nextBid(state: GameState): number                              // the only sum that can be bid now
 canOffer(state: GameState, seat: SeatId): boolean              // may this seat propose a trade now
 canTrade(state: GameState, space: number): boolean             // may this place change hands in a trade
