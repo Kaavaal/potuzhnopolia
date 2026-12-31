@@ -1,0 +1,41 @@
+import { expect, type Page, test } from '@playwright/test';
+import type { dev as Dev } from '../dev/scene.js';
+
+declare const dev: typeof Dev;
+
+async function open(page: Page, query = '') {
+  await page.goto(`/dev/scene.html${query}`);
+  await page.waitForSelector('body[data-ready]');
+}
+
+const kind = (page: Page) => page.evaluate(() => dev.scene?.kind);
+
+test('mounts the 3D scene with the fixed state', async ({ page }) => {
+  await open(page);
+  expect(await kind(page)).toBe('3d');
+  await expect(page.locator('#stage canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => [0, 1, 2, 3].map((seat) => dev.scene?.tileOf(seat)))).toEqual([11, 22, 34, 1]);
+});
+
+test('without WebGL the same commands drive the still board', async ({ page }) => {
+  await open(page, '?still');
+  expect(await kind(page)).toBe('still');
+  const piece = page.locator('.still-piece').first();
+  const before = await piece.getAttribute('style');
+  await page.evaluate(() => dev.scene?.move(0, [12, 13], 1));
+  expect(await piece.getAttribute('style')).not.toBe(before);
+  expect(await page.evaluate(() => dev.scene?.tileOf(0))).toBe(13);
+  await expect(page.locator('.still-die i.on')).toHaveCount(7);
+});
+
+test('a lost context hands the same handle over to the still board', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    await dev.scene?.move(0, [12, 13]);
+    document.querySelector('canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  await expect.poll(() => kind(page)).toBe('still');
+  await expect(page.locator('#stage canvas')).toHaveCount(0);
+  await expect(page.locator('.still-piece')).toHaveCount(4);
+  expect(await page.evaluate(() => dev.scene?.tileOf(0))).toBe(13);
+});

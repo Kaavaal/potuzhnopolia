@@ -1,0 +1,84 @@
+/* The board without WebGL, as the mock-up draws it: a picture of the table, the pieces and the dice over it.
+   The stage is the box it lies in; --left, --right, --top, --bottom are the room the page keeps for itself. */
+.still {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  background: #a9b985;
+}
+.still-board {
+  position: absolute;
+  left: calc(var(--left, 0px) + (100% - var(--left, 0px) - var(--right, 0px)) / 2);
+  top: calc(var(--top, 0px) + (100% - var(--top, 0px) - var(--bottom, 0px)) / 2);
+  translate: -50% -50%;
+  width: min(100cqw - var(--left, 0px) - var(--right, 0px), (100cqh - var(--top, 0px) - var(--bottom, 0px)) * 1.06);
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+.still-board::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -45% -40%;
+  background: url(/img/board.webp) 0 0 / 100% 100%;
+  mask: linear-gradient(90deg, #0000, #000 4%, #000 96%, #0000), linear-gradient(#0000, #000 4%, #000 96%, #0000);
+  mask-composite: intersect;
+}
+.still-piece {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px #14262d;
+  color: #fff;
+  transition:
+    left 0.3s,
+    top 0.3s;
+}
+.still-piece svg {
+  width: 72%;
+  height: 72%;
+}
+.still-die {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: 8%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  padding: 0.9%;
+  background: #fffdf6;
+  border: 2px solid #14262d;
+  border-radius: 22%;
+  box-shadow: 0 4px 0 #14262d;
+  left: 45.4%;
+  top: 46.7%;
+}
+.still-die ~ .still-die {
+  left: 54.6%;
+  top: 48.7%;
+}
+.still-die i {
+  place-self: center;
+  width: 66%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.still-die i.on {
+  background: #14262d;
+}
+@media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
+  .still-piece {
+    width: 16px;
+    height: 16px;
+    margin: -8px;
+    border-width: 1px;
+  }
+}
