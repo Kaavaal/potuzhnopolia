@@ -1,6 +1,6 @@
 // Playback with a fake clock, fake subscribers and a room that follows protocol.md.
 import type { ClientMessage, ServerMessage } from '@game/protocol';
-import { evolve, type GameEvent, type GameState } from '@game/rules';
+import { evolve, type GameEvent, type GameState, standings } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlayback, Pace } from '../src/game/playback.js';
 import { createSession } from '../src/game/session.js';
@@ -281,6 +281,8 @@ describe('playback', () => {
     }
     expect(heard).toEqual(recording.batches.flatMap((batch) => batch.events));
     expect(store.shown).toEqual(recording.end);
+    // AC-26: the result keeps the order of the standings block, which is drawn from `standings(shown)`.
+    expect(store.shown?.result?.standings).toEqual(standings(recording.end));
   });
 });
 
