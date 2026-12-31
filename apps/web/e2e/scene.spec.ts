@@ -39,3 +39,23 @@ test('a lost context hands the same handle over to the still board', async ({ pa
   await expect(page.locator('.still-piece')).toHaveCount(4);
   expect(await page.evaluate(() => dev.scene?.tileOf(0))).toBe(13);
 });
+
+// AC-60. One scene that stays behind holds about 220 MB, so a few megabytes of warm-up are no leak.
+test('a scene that is left gives its memory back', async ({ page }) => {
+  await open(page, '?empty');
+  const cdp = await page.context().newCDPSession(page);
+  const heaps: number[] = [];
+  for (let mount = 1; mount <= 5; mount++) {
+    await page.evaluate(async () => {
+      const scene = await dev.mount();
+      await new Promise((drawn) => setTimeout(drawn, 500));
+      scene.dispose();
+    });
+    for (let pass = 0; pass < 3; pass++) await cdp.send('HeapProfiler.collectGarbage');
+    const heap = await cdp.send('Runtime.getHeapUsage');
+    heaps.push((heap.usedSize + heap.backingStorageSize) / 2 ** 20);
+  }
+  const [, second = 0, third = 0, , fifth = 0] = heaps;
+  expect(third - second, heaps.join(' ')).toBeLessThan(2);
+  expect(fifth - third, heaps.join(' ')).toBeLessThan(4);
+});
