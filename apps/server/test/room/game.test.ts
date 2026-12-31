@@ -1,34 +1,12 @@
-import { actor, type Die, evolve, type GameState, legalActions, type SeatId } from '@game/rules';
+import { actor, evolve, type GameState, legalActions, type SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
-import { type Chances, chances } from '../../src/room/chance.js';
 import { batches, view } from '../helpers/client.js';
-import { GAME_ID, makeTestRoom, peopleAt, type TestSocket } from '../helpers/room.js';
+import { GAME_ID, makeTestRoom, peopleAt, rigged, type TestSocket } from '../helpers/room.js';
 
 const refusals = (socket: TestSocket) =>
   socket.received.flatMap((message) => (message.type === 'refused' ? [message.code] : []));
 const person = (state: GameState) => state.seats[actor(state)]?.kind === 'human';
 const roll = { type: 'roll' } as const;
-
-// Seeded chance, but the next decision after `rig` rolls these dice.
-function rigged(thrown: [Die, Die]) {
-  let dice: [Die, Die] | null = null;
-  const source: Chances = (version) => {
-    const seeded = chances('test')(version);
-    return {
-      random: seeded.random,
-      next() {
-        const next = seeded.next();
-        const rolled = dice ? { ...next, dice } : next;
-        dice = null;
-        return rolled;
-      },
-    };
-  };
-  const rig = () => {
-    dice = thrown;
-  };
-  return { source, rig };
-}
 
 describe.each([
   ['one room', false],

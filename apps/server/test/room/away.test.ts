@@ -2,7 +2,7 @@
 import { actor, evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { batches, choose, view } from '../helpers/client.js';
-import { GAME_ID, makeTestRoom, peopleAt, type TestSocket } from '../helpers/room.js';
+import { GAME_ID, makeTestRoom, peopleAt, rigged, type TestSocket } from '../helpers/room.js';
 
 const DAY = 86_400_000;
 const roll = { type: 'roll' } as const;
@@ -37,7 +37,8 @@ describe.each([
 ])('%s', (_, rebuild) => {
   // People in these seats, bots in the rest. Seat 0 begins.
   async function seated(seats: readonly SeatId[] = [0, 2]) {
-    const t = makeTestRoom({ rebuild });
+    const { source, rig } = rigged([1, 2]);
+    const t = makeTestRoom({ rebuild, source });
     t.room.begin(GAME_ID, 'long', await peopleAt(seats, tokens));
     const first = t.state();
     const deadline = () => t.db.prepare('SELECT deadline_at FROM room').get()?.deadline_at;
@@ -57,7 +58,24 @@ describe.each([
       expect(cashOf(t.state())).toBe(cashOf(first) + fromBank(events));
       for (const seat of t.state().seats) expect(seat.cash >= 0 && Number.isInteger(seat.cash)).toBe(true);
     };
-    return { t, deadline, act, addsUp };
+    const edit = (change: (state: GameState) => void) => {
+      const state = t.state();
+      change(state);
+      t.db.prepare('UPDATE room SET state = ?').run(JSON.stringify(state));
+    };
+    // Seat 2 rolls and cannot pay the rent of the bot in seat 1.
+    const ruin = async (socket: TestSocket) => {
+      edit((state) => {
+        Object.assign(state, { turn: 2, phase: 'roll', trade: null, auction: null });
+        Object.assign(state.seats[2] as object, { cash: 0, position: 0, inJail: false });
+        state.deeds = { 3: { owner: 1, floors: 0 } };
+      });
+      rig();
+      await t.say(socket, { type: 'act', version: t.stored().version, action: roll });
+      const events = batches(socket.received).at(-1)?.events;
+      expect(events).toContainEqual({ type: 'wentBankrupt', seat: 2, creditor: 1, place: 4 });
+    };
+    return { t, deadline, act, addsUp, edit, ruin };
   }
 
   it('gives 45 s, 8 more for a bot before it, and says so to everybody (AC-52)', async () => {
@@ -247,6 +265,84 @@ describe.each([
     expect(awayIn(again)).toEqual([2]);
     expect(actor(t.state())).toBe(0);
     expect(deadline()).toBeNull();
+  });
+
+  it('waits for the last person still in the game while a bankrupt one watches (AC-53)', async () => {
+    const { t, deadline, act, edit } = await seated();
+    edit((state) => Object.assign(state.seats[2] as object, { bankrupt: true, place: 4 }));
+    const one = await t.hello(tokens[0]);
+    let watcher = await t.hello(tokens[1]);
+    const waiting = () => {
+      expect([deadline(), table(watcher).deadline]).toEqual([null, null]);
+      t.pass(DAY);
+      expect([t.stored().version, awayIn(watcher)]).toEqual([0, []]);
+      expect(table(watcher).seats[2]).toEqual({ online: true, away: false });
+    };
+    waiting();
+    t.drop(one);
+    waiting();
+    t.drop(watcher);
+    watcher = await t.hello(tokens[1]);
+    waiting();
+    const again = await t.hello(tokens[0]);
+    await act(again);
+    expect(batches(watcher.received)).toEqual(batches(again.received));
+    expect(batches(watcher.received)).toHaveLength(1);
+  });
+
+  it('drops a deadline when the only other person is bankrupt by the time it rings (AC-53)', async () => {
+    const { t, deadline, edit } = await seated();
+    await t.hello(tokens[0]);
+    const watcher = await t.hello(tokens[1]);
+    expect(deadline()).toBe(t.clock.time + 45_000);
+    edit((state) => Object.assign(state.seats[2] as object, { bankrupt: true, place: 4 }));
+    t.pass(45_000);
+    expect([t.stored().version, deadline(), awayIn(watcher)]).toEqual([0, null, []]);
+  });
+
+  it('stops for the one who is away when the other goes bankrupt (AC-52, AC-53)', async () => {
+    const { t, deadline, act, ruin } = await seated();
+    const one = await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    t.pass(45_000);
+    expect(awayIn(two)).toEqual([0]);
+    await ruin(two);
+    const { version } = t.stored();
+    expect([t.stored().status, actor(t.state()), deadline()]).toEqual(['active', 0, null]);
+    expect(table(two).seats[2]).toEqual({ online: true, away: false });
+    // The watcher reloads the page: still nobody plays for seat 0.
+    t.drop(two);
+    const watcher = await t.hello(tokens[1]);
+    t.pass(DAY);
+    expect([t.stored().version, awayIn(watcher)]).toEqual([version, [0]]);
+    await t.say(one, { type: 'back' });
+    expect([t.stored().version, awayIn(watcher), deadline()]).toEqual([version, [], null]);
+    await act(await t.hello(tokens[0]));
+    expect(batches(watcher.received)).toHaveLength(1);
+  });
+
+  it('stops when everybody still in the game is away, and goes on with the first of them (AC-53)', async () => {
+    const { t, deadline, act, ruin } = await seated([0, 2, 3]);
+    await t.hello(tokens[0]);
+    const two = await t.hello(tokens[1]);
+    await t.hello(tokens[2]);
+    t.pass(45_000);
+    while (actor(t.state()) === 2) await act(two);
+    expect(actor(t.state())).toBe(3);
+    t.pass(70_000);
+    expect(awayIn(two)).toEqual([0, 3]);
+    await ruin(two);
+    const { version } = t.stored();
+    t.pass(DAY);
+    expect(t.stored()).toMatchObject({ version, status: 'active' });
+    expect([actor(t.state()), deadline(), awayIn(two)]).toEqual([3, null, [0, 3]]);
+    const three = await t.hello(tokens[2]);
+    expect([t.stored().version, awayIn(two), deadline()]).toEqual([version, [0], null]);
+    // Seat 0 is played for again: seat 3 is there to see it.
+    const waited = t.clock.time;
+    const { round } = t.state();
+    await t.play([three], (state) => state.round > round + 1);
+    expect([t.stored().status, t.clock.time]).toEqual(['active', waited]);
   });
 
   it('plays for the one who is away as soon as another comes back', async () => {

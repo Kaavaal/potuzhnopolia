@@ -19,11 +19,13 @@ export interface Presence {
   away: readonly SeatId[];
 }
 
-// People at the table who answer in time. A bankrupt one who watches is among them.
-const present = ({ online, away }: Presence) => [...online].filter((seat) => !away.includes(seat));
+// People still in the game who answer in time. A bankrupt one only watches.
+const present = (state: GameState, { online, away }: Presence) =>
+  [...online].filter((seat) => !away.includes(seat) && !state.seats[seat]?.bankrupt);
 
-// The seats that are not waited for: nobody plays on while no person is there to see it.
-export const standIns = (presence: Presence): SeatId[] => (present(presence).length > 0 ? [...presence.away] : []);
+// The seats that are not waited for: nobody plays on while no person still in the game is present.
+export const standIns = (state: GameState, presence: Presence): SeatId[] =>
+  present(state, presence).length > 0 ? [...presence.away] : [];
 
 // The turns of bots a page has to show from this batch.
 export const botTurns = (state: GameState, events: readonly GameEvent[]) =>
@@ -39,7 +41,7 @@ export function deadline(
 ): number | null {
   const seat = actor(state);
   if (state.status !== 'active' || state.seats[seat]?.kind !== 'human' || presence.away.includes(seat)) return null;
-  if (!present(presence).some((other) => other !== seat)) return null;
+  if (!present(state, presence).some((other) => other !== seat)) return null;
   const own = state.auction ? seconds.bid : seconds.decision;
   return running ?? now + (own + Math.min(turns, WATCHED_TURNS) * seconds.watch) * 1000;
 }
