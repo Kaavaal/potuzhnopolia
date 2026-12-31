@@ -39,7 +39,7 @@ Counter-metric: the median time from `started_at` to `finished_at` of finished g
 long game and between 8 and 15 for a short one. A high completion rate reached by games that last 3 minutes would mean the
 rules are broken. The person chooses the speed of the bots, so a lower median is first checked against that.
 
-How to count by hand: [data-model.md](data-model.md), "Queries".
+How to count by hand: [data-model.md](data-model.md), "The counter".
 
 ## What decides whether this works
 

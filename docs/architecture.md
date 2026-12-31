@@ -76,18 +76,19 @@ packages/protocol/              @game/protocol
   src/name.ts                   cleanName(text): string | null; sameName(a, b), without regard to case
 
 apps/server/                    @game/server
-  wrangler.jsonc                the object class, static files with a fallback to index.html
+  wrangler.jsonc                the object classes, the rate limit, static files with a fallback to index.html
   src/room/room.ts              Room: hello, start, act, back, alarm. All the logic of a game on the server
   src/room/store.ts             reads and writes the tables of data-model.md through `Sql`
   src/room/schema.ts            the schema steps, applied when a room wakes up
   src/room/seating.ts           who sits where, names and pieces of the bots
   src/room/deadline.ts          until when the room waits, and for whom the stand-in decides: pure functions
   src/room/chance.ts            ChanceSource: crypto, or derived from CHANCE_SEED
-  src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give
+  src/room/ports.ts             Sql, Clock, Alarm, Sockets: what a shell must give; Report: what the counter is told
   src/room/incoming.ts          what is waited for before a room is called: the hash of a player token
   src/http.ts                   the routes of openapi.yaml, the same for both shells
   src/limit.ts                  how many games and seats an address may ask for, on the spare
-  src/shell/cloudflare.ts       the Worker and the Durable Object class around Room; the region wish, passed at get()
+  src/shell/cloudflare.ts       the Worker and the Durable Object classes around Room and Counter; the region wish,
+                                passed at get()
   src/shell/node.ts             http, ws, node:sqlite and timers around Room
   src/shell/sqlite.ts           the Sql of a room over node:sqlite, for the spare and the tests
   ts-hooks.js                   lets Node run the sources: an import that ends in .js finds the .ts file
@@ -484,7 +485,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 
 ## 15. Production shape
 
-- `pnpm run release` publishes the Worker, the object class and the built web files; the address is a free `workers.dev` name
+- `pnpm run release` publishes the Worker, the object classes and the built web files; the address is a free `workers.dev` name
   until there is a domain
 - static files are compressed and have a long cache for hashed names
 - a new version does not necessarily close sockets; games stay, and a page with other rules than the room's is told to reload
