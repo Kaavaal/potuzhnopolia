@@ -105,7 +105,7 @@ async function create3d(options: SceneOptions, model: Model, lost: () => void): 
 
 export async function loadScene(options: SceneOptions): Promise<Scene> {
   const model: Model = {
-    seats: options.state.seats.map((s) => ({ ...s })),
+    seats: options.state.seats.map((s) => ({ ...s, bankrupt: false })), // the first sync() takes them off
     dice: options.state.dice,
     pad: { left: 0, right: 0, top: 0, bottom: 0 },
   };
@@ -142,6 +142,12 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
       return kind;
     },
     sync(state: SceneState) {
+      state.seats.forEach((s, seat) => {
+        const mine = model.seats[seat];
+        if (!s.bankrupt || !mine || mine.bankrupt) return;
+        mine.bankrupt = true;
+        look.leaveBoard(seat);
+      });
       look.sync(lookOwners(state));
     },
     reset(state: SceneState) {

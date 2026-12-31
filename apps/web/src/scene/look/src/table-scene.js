@@ -162,7 +162,7 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
   const slotOf = (i) => (corner(i) ? tilePos(i).add(V3(0, 0, place4(i).lane)) : spot(i, zone(i).lane));
   // three or four tokens on one space get smaller, so that all stay by their space
   const sizeOf = (id) => { const i = tokens[id].userData.tile, n = tokens.filter((t) => t.userData.tile === i).length; return tokens[id].userData.piece.size * (corner(i) ? 0.8 : [1, 1, 0.86, 0.56, 0.5][n]); };
-  const settle = () => tokens.forEach((t, id) => { const q = t.userData.piece; if (q.carried) return; t.position.copy(slot(id, t.userData.tile)); t.scale.setScalar(sizeOf(id)); t.userData.step = t.userData.tile; if (!q.run) q.yawTo = q.resting(heading(t.userData.tile)); if (reduced()) { q.yaw = q.yawTo; q.update(0); } });
+  const settle = () => tokens.forEach((t, id) => { const q = t.userData.piece; if (q.carried || !t.visible) return; t.position.copy(slot(id, t.userData.tile)); t.scale.setScalar(sizeOf(id)); t.userData.step = t.userData.tile; if (!q.run) q.yawTo = q.resting(heading(t.userData.tile)); if (reduced()) { q.yaw = q.yawTo; q.update(0); } });
   settle(); troupe.finish();
 
   // ---- owners, houses, full groups: all instanced
@@ -364,6 +364,8 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
       await anim(ms, (k) => { if (id !== flight) return; const e = k < 0.12 ? (k * k) / 0.24 : k > 0.88 ? 0.88 - (1 - k) ** 2 / 0.24 : k - 0.06, u = (e / 0.88) * n, i = Math.min(n - 1, Math.floor(u)), t = u - i, at = (j) => (j >= n ? { ...goal() } : pts[Math.max(0, j)]), [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; for (const q in b) { const m1 = (c[q] - a[q]) / 2, m2 = (d[q] - b[q]) / 2; cam[q] = (2 * t ** 3 - 3 * t * t + 1) * b[q] + (t ** 3 - 2 * t * t + t) * m1 + (3 * t * t - 2 * t ** 3) * c[q] + (t ** 3 - t * t) * m2; } if (k === 1) Object.assign(cam, goal()); }, false);
     },
     skipIntro() { return flyTo(goal(), 600); },
+    // the piece of a bankrupt seat: gone, and nobody makes room for it or goes round it
+    leaveBoard(id) { const o = tokens[id]; o.userData.piece.finish(); o.visible = false; o.userData.tile = o.userData.step = -1; settle(); dirty(); },
     // the pieces were dealt anew before the first turn
     recast() { players.forEach((p, id) => { if (tokens[id].userData.token === p.token) return; troupe.remove(tokens[id].userData.piece); tokens[id] = piece(p); }); settle(); troupe.finish(); dirty(); },
     // the person may throw by a click on the dice; hop() draws the eye to them
@@ -424,7 +426,7 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
       await Promise.all(Array.from({ length: n }, async (_, k) => { await new Promise((r) => setTimeout(r, k * 70)); if (fast) return; const c = new Mesh(coinGeo, coinMat); c.castShadow = true; scene.add(c); await anim(650, (t) => { c.position.lerpVectors(a, b, ease(t)); c.position.y = 0.6 + Math.sin(Math.PI * t) * (1.6 + (k % 3) * 0.25); c.rotation.set(t * 9 + k, 0, t * 5); }); scene.remove(c); dirty(); }));
     },
     // ---- the person's camera. A quick view forgets their own turn, distance and place; pressing it again too
-    setMode(m) { mode = m; at = tokens[me]?.userData.tile ?? 0; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
+    setMode(m) { mode = m; if (tokens[me].visible) at = tokens[me].userData.tile; visit = null; Object.assign(user, { az: 0, z: null, dx: 0, dz: 0 }); tellZoom(); return flyTo(goal()); },
     // the third button: from the land back to the table, else back to the usual distance of the same view
     usualView() { return api.setMode(mode === 'far' ? 'all' : mode); },
     zoomBy(f) { grip(...middle(), ...middle(), f); slide(9); },

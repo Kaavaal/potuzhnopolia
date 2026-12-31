@@ -90,6 +90,7 @@ export interface Look extends SceneCommands {
   sync(owners: { owner: Record<number, number>; houses: Record<number, number> }): void;
   raiseFlag(space: number, owners: { owner: Record<number, number>; houses: Record<number, number> }): Promise<void>;
   recast(pieces: readonly Piece[]): void;
+  leaveBoard(seat: number): void;
 }
 
 export interface Scene extends SceneCommands {
