@@ -55,7 +55,8 @@ screen at a time.
 back quietly after 9 s; the dice hop.
 
 **Toast.** It stands over the dice, or on the nearest place without words and pieces. An open card counts as taken: the
-message stays readable beside it.
+message stays readable beside it. On a phone narrower than 390 a long toast or the hint may cover another piece for a
+moment, never a name or a price.
 
 **Standings.** Four rows of one height in the order of net worth: place (a crown instead of 1), the sign of the piece, the name
 and net worth, below them «4 місця» and cash; a ★ for every whole district. Marks: «хід» for the seat in turn, «штраф» in the
