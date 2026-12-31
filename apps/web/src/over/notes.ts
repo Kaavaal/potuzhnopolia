@@ -73,15 +73,22 @@ export function createNotes(page: Element, around: () => Around | null) {
     for (const note of [toast, hint]) {
       if (note.hidden) continue;
       const other = boxOf(note === toast ? hint : toast);
-      const taken = [...words, ...pieces, dice, ...plates, ...(other ? [other] : [])];
-      // When buildings are everywhere they may be covered, words and pieces not; then the note gets smaller.
-      for (const [mini, solid] of [
-        [false, true],
-        [false, false],
-        [true, true],
-        [true, false],
+      const taken = [...words, dice, ...plates, ...(other ? [other] : [])];
+      // When buildings are everywhere they may be covered, words and pieces not; then the note gets smaller: among the
+      // words of a phone only a narrow one finds room. A long one on a low phone may still have no such place: then it
+      // covers a piece, and no word.
+      const none: Box[] = [];
+      for (const [most, spared] of [
+        ['', [...pieces, ...buildings]],
+        ['', pieces],
+        ['172px', [...pieces, ...buildings]],
+        ['172px', pieces],
+        ['160px', [...pieces, ...buildings]],
+        ['160px', pieces],
+        ['160px', none],
       ] as const) {
-        note.classList.toggle('mini', mini);
+        note.classList.toggle('mini', most !== '');
+        note.style.maxWidth = most;
         const width = note.offsetWidth * scale;
         const height = note.offsetHeight * scale;
         const spot = spotFor({
@@ -89,11 +96,11 @@ export function createNotes(page: Element, around: () => Around | null) {
           height,
           room,
           dice,
-          taken: solid ? [...taken, ...buildings] : taken,
+          taken: [...taken, ...spared],
           nearDice: note === toast,
           last: spots.get(note),
         });
-        if (!spot && !(mini && !solid)) continue;
+        if (!spot && spared !== none) continue;
         const x = spot?.x ?? (room[0] + room[2] - width) / 2;
         const y = spot?.y ?? (note === toast ? room[1] + 6 : room[3] - height);
         if (spot) spots.set(note, spot);
