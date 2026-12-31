@@ -29,7 +29,7 @@ function findViolations(root: string): string[] {
     readdirSync(join(root, top), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => relative(root, join(entry.parentPath, entry.name)))
-      .filter((file) => !file.includes('node_modules')),
+      .filter((file) => !/node_modules|[\\/](dist|\.wrangler)[\\/]/.test(file)),
   );
   return files.flatMap((file) => {
     const source = readFileSync(join(root, file), 'utf8');

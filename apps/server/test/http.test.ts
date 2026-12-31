@@ -1,0 +1,164 @@
+import { createHash } from 'node:crypto';
+import { RULES_VERSION } from '@game/rules';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { handle, type Rooms, socketGame } from '../src/http.js';
+import { view } from './helpers/client.js';
+import { makeTestRoom, PERSON } from './helpers/room.js';
+
+// The routes over test rooms, one for each name.
+function server() {
+  const made = new Map<string, ReturnType<typeof makeTestRoom>>();
+  const room = (name: string) => {
+    const found = made.get(name) ?? makeTestRoom();
+    made.set(name, found);
+    return found;
+  };
+  const rooms: Rooms = (name) => room(name).room;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const text = typeof body === 'string' ? body : body === undefined ? null : JSON.stringify(body);
+    const response = await handle(new Request(`http://game${path}`, { method, body: text }), rooms);
+    return { status: response.status, body: (await response.text()) || null };
+  };
+  const post = async (path: string, body: unknown) => {
+    const { status, body: text } = await call('POST', path, body);
+    return { status, body: JSON.parse(text as string) };
+  };
+  return { made, room, call, post };
+}
+
+const UNKNOWN = '/api/games/00000000-0000-4000-8000-000000000000';
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('POST /api/games', () => {
+  it.each([
+    ['  Оля \n', 'Оля'],
+    ['Щ'.repeat(12), 'Щ'.repeat(12)],
+    ['<b>x</b>', '<b>x</b>'],
+  ])('cleans the name %j (AC-41)', async (name, clean) => {
+    const { room, post } = server();
+    const { status, body } = await post('/api/games', { ...PERSON, name });
+    expect(status).toBe(201);
+    expect(room(body.gameId).state().seats[0]?.name).toBe(clean);
+  });
+
+  it.each(['', '   ', 'Щ'.repeat(13), ' '.repeat(48).concat('a')])('refuses the name %j (AC-41)', async (name) => {
+    const { made, post } = server();
+    expect((await post('/api/games', { ...PERSON, name })).body.error.code).toBe('invalid');
+    expect(made.size).toBe(0);
+  });
+
+  it('gives the bots another name and piece than the person’s (AC-41)', async () => {
+    for (const name of ['Бублик', 'борщик', 'СИРНИК']) {
+      const { room, post } = server();
+      const { body } = await post('/api/games', { ...PERSON, name, piece: 'melon' });
+      const [mine, ...bots] = room(body.gameId).state().seats;
+      expect(bots.map((bot) => bot.name.toLocaleLowerCase('uk'))).not.toContain(name.toLocaleLowerCase('uk'));
+      expect(bots.map((bot) => bot.piece)).not.toContain(mine?.piece);
+    }
+  });
+
+  it.each([
+    '{',
+    'null',
+    [],
+    { name: 'Оля', piece: 'mug', friends: false },
+    { ...PERSON, mode: 'endless' },
+    { ...PERSON, piece: 'hat' },
+    { ...PERSON, friends: 'no' },
+    { ...PERSON, seat: 2 },
+    { ...PERSON, name: 7 },
+    { ...PERSON, name: 'a'.repeat(5000) },
+  ])('answers 400 to %j (AC-01)', async (body) => {
+    const { made, post } = server();
+    const answer = await post('/api/games', body);
+    expect([answer.status, answer.body.error.code]).toEqual([400, 'invalid']);
+    expect(made.size).toBe(0);
+  });
+
+  it.each([{ friends: true }, { mode: 'short' }])('refuses %j, which is not built yet', async (change) => {
+    const { made, post } = server();
+    const answer = await post('/api/games', { ...PERSON, ...change });
+    expect([answer.status, answer.body.error.code]).toEqual([400, 'invalid']);
+    expect([...made.values()].map((t) => t.room.exists())).toEqual([false]);
+  });
+
+  it('keeps only the hash of the token and logs neither it nor a name', async () => {
+    const logged: unknown[] = [];
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation((...line) => void logged.push(line));
+    }
+    const { room, post } = server();
+    const { body } = await post('/api/games', { ...PERSON, name: 'Таємниця' });
+    expect(body.playerToken).toMatch(/^[\w-]{43}$/);
+    const t = room(body.gameId);
+    const mine = await t.hello(body.playerToken);
+    expect(view(mine.received).seat).toBe(body.seat);
+    await t.say(mine, { type: 'act', version: 0, action: { type: 'roll' } });
+    const seats = t.db.prepare('SELECT * FROM seats').all();
+    expect(seats[0]?.token_hash).toBe(createHash('sha256').update(body.playerToken).digest('hex'));
+    const everything = JSON.stringify([seats, t.stored(), mine.received]);
+    expect(everything).not.toContain(body.playerToken);
+    expect(logged).toEqual([]);
+  });
+
+  it('gives no seat for the token of another game', async () => {
+    const { room, post } = server();
+    const one = (await post('/api/games', PERSON)).body;
+    const two = (await post('/api/games', PERSON)).body;
+    const socket = room(two.gameId).connect();
+    await room(two.gameId).say(socket, { type: 'hello', token: one.playerToken, after: null, rules: RULES_VERSION });
+    expect(socket.received[0]).toMatchObject({ type: 'refused', code: 'unauthorized' });
+    expect(view(socket.received).seat).toBeNull();
+  });
+});
+
+describe('the other routes', () => {
+  const person = { name: 'Оля', piece: 'mug' };
+
+  it('has no seat to give: an unknown game is 404, a game is on already', async () => {
+    const { post } = server();
+    const unknown = await post(`${UNKNOWN}/seats`, person);
+    expect([unknown.status, unknown.body.error.code]).toEqual([404, 'not_found']);
+    const { gameId } = (await post('/api/games', PERSON)).body;
+    const started = await post(`/api/games/${gameId}/seats`, person);
+    expect([started.status, started.body.error.code]).toEqual([409, 'started']);
+    expect((await post(`/api/games/${gameId}/seats`, { name: 'Оля' })).status).toBe(400);
+  });
+
+  it.each([
+    ['GET', '/api/games/not-a-game/socket', 404],
+    // Another case is another address: on some disks the two would open one file.
+    ['GET', '/api/games/AAAAAAAA-0000-4000-8000-000000000000/socket', 404],
+    ['GET', `${UNKNOWN}/socket`, 426],
+    ['POST', `${UNKNOWN}/socket`, 404],
+    ['GET', '/api/games', 404],
+    ['GET', '/api/nothing', 404],
+    ['GET', '/metrics', 200],
+    ['GET', '/health', 200],
+  ])('answers %s %s with %i', async (method, path, status) => {
+    expect((await server().call(method, path)).status).toBe(status);
+  });
+
+  it('knows the address of a socket', () => {
+    expect(socketGame(`${UNKNOWN}/socket`)).toBe(UNKNOWN.split('/').at(-1));
+    expect(socketGame(`${UNKNOWN}/seats`)).toBeNull();
+    expect(socketGame('/api/games/../socket')).toBeNull();
+  });
+
+  it('answers 503 when the database cannot be read and 500 without details (AC-37)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rooms: Rooms = () => {
+      throw new Error('/secret/path: file is not a database');
+    };
+    const ask = async (path: string, init?: RequestInit) => {
+      const response = await handle(new Request(`http://game${path}`, init), rooms);
+      return [response.status, await response.json()];
+    };
+    expect(await ask('/health')).toEqual([503, { error: { code: 'unavailable', message: expect.any(String) } }]);
+    expect(await ask('/api/games', { method: 'POST', body: JSON.stringify(PERSON) })).toEqual([
+      500,
+      { error: { code: 'internal', message: 'something went wrong' } },
+    ]);
+  });
+});

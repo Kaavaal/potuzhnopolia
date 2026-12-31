@@ -76,7 +76,9 @@ beforeAll(() => {
   copy = realpathSync(mkdtempSync(join(tmpdir(), 'arch-')));
   for (const path of ['.dependency-cruiser.cjs', 'tsconfig.base.json', 'package.json', 'apps', 'packages']) {
     // Relative links between the packages must stay relative, so that they point into the copy.
-    cpSync(join(root, path), join(copy, path), { recursive: true, verbatimSymlinks: true });
+    // A build and a running room write and delete files of their own next to the sources.
+    const filter = (file: string) => !/[\\/](dist|\.wrangler)$/.test(file);
+    cpSync(join(root, path), join(copy, path), { recursive: true, verbatimSymlinks: true, filter });
   }
   symlinkSync(join(root, 'node_modules'), join(copy, 'node_modules'));
   for (const [file, source] of [...forbidden, ...targets, ...allowed]) write(file, source);

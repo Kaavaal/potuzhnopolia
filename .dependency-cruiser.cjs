@@ -92,6 +92,8 @@ module.exports = {
 
   options: {
     doNotFollow: { path: 'node_modules' },
+    // What a build and a local room leave behind.
+    exclude: { path: '^apps/[^/]+/(dist|[.]wrangler)/' },
     tsConfig: { fileName: 'tsconfig.base.json' },
     // Count `import type` too, otherwise a type-only import slips past the rules.
     tsPreCompilationDeps: true,

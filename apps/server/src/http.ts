@@ -1,1 +1,116 @@
-export {};
+// The routes of openapi.yaml, the same for both shells. What a browser sends is checked here against its schemas.
+import {
+  cleanName,
+  type ErrorCode,
+  MAX_MESSAGE,
+  MODES,
+  type NewGame,
+  type Person,
+  PIECES,
+  type SeatTaken,
+} from '@game/protocol';
+
+export interface RoomApi {
+  create(gameId: string, game: NewGame): Promise<Omit<SeatTaken, 'gameId'> | null>;
+  takeSeat(): 'not_found' | 'started' | Promise<'not_found' | 'started'>;
+  health(): void | Promise<void>;
+}
+// The room of this name; `make` when it may not exist yet and will be written to.
+export type Rooms = (name: string, make?: boolean) => RoomApi;
+
+// Lower case only: the same id in capitals is another room, and on some disks the same file.
+const GAME = /^\/api\/games\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(seats|socket)$/;
+const HEALTH_ROOM = 'health';
+
+export function socketGame(pathname: string): string | null {
+  const [, gameId, part] = GAME.exec(pathname) ?? [];
+  return part === 'socket' ? (gameId as string) : null;
+}
+
+const json = (status: number, body: unknown) => Response.json(body, { status });
+export const failure = (status: number, code: ErrorCode, message: string) => json(status, { error: { code, message } });
+const invalid = () => failure(400, 'invalid', 'the request does not match the contract');
+const notFound = () => failure(404, 'not_found', 'there is nothing at this address');
+
+async function bodyOf(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (text.length > MAX_MESSAGE) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+// Exactly these fields.
+function hasFields(value: unknown, names: string[]): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.keys(value).length === names.length &&
+    names.every((name) => Object.hasOwn(value, name))
+  );
+}
+
+function person({ name, piece }: Record<string, unknown>): Person | null {
+  if (typeof name !== 'string' || [...name].length > 48) return null;
+  const cleaned = cleanName(name);
+  const known = PIECES.find((each) => each === piece);
+  return cleaned && known ? { name: cleaned, piece: known } : null;
+}
+
+function newGame(body: unknown): NewGame | null {
+  if (!hasFields(body, ['mode', 'name', 'piece', 'friends'])) return null;
+  const who = person(body);
+  const mode = MODES.find((each) => each === body.mode);
+  return who && mode && typeof body.friends === 'boolean' ? { ...who, mode, friends: body.friends } : null;
+}
+
+async function route(request: Request, rooms: Rooms): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  const call = `${request.method} ${pathname}`;
+
+  if (call === 'POST /api/games') {
+    const game = newGame(await bodyOf(request));
+    if (!game) return invalid();
+    const gameId = crypto.randomUUID();
+    const taken = await rooms(gameId, true).create(gameId, game);
+    return taken ? json(201, { gameId, ...taken }) : failure(400, 'invalid', 'this is not built yet');
+  }
+
+  const [, gameId, part] = GAME.exec(pathname) ?? [];
+  if (gameId && part === 'seats' && request.method === 'POST') {
+    const body = await bodyOf(request);
+    if (!hasFields(body, ['name', 'piece']) || !person(body)) return invalid();
+    const refusal = await rooms(gameId).takeSeat();
+    return refusal === 'not_found' ? notFound() : failure(409, refusal, 'the game is on, the link is for watching');
+  }
+  // An upgrade never comes here: a shell takes it itself.
+  if (gameId && part === 'socket' && request.method === 'GET') {
+    return failure(426, 'upgrade_required', 'this address is for a WebSocket');
+  }
+
+  if (call === 'GET /health') {
+    try {
+      await rooms(HEALTH_ROOM, true).health();
+    } catch (error) {
+      console.error(error);
+      return failure(503, 'unavailable', 'the database cannot be read');
+    }
+    return json(200, { ok: true });
+  }
+  // The counter is slice 11: until then there is nothing to report.
+  if (call === 'GET /metrics') {
+    return new Response('', { headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' } });
+  }
+  return notFound();
+}
+
+export async function handle(request: Request, rooms: Rooms): Promise<Response> {
+  try {
+    return await route(request, rooms);
+  } catch (error) {
+    console.error(error);
+    return failure(500, 'internal', 'something went wrong');
+  }
+}
