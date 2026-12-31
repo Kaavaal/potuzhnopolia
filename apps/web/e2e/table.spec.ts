@@ -392,6 +392,50 @@ for (const [width, height] of [
   });
 }
 
+// The last seat holds nine groups, so its tip is tall; on the wide windows the card of a purchase is open too.
+for (const [width, height] of [
+  [1024, 768],
+  [800, 1000],
+  [667, 375],
+  [360, 640],
+] as const) {
+  test(`what is told of a row is seen whole at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const state = crowded();
+    const seats = state.seats.map((seat, i) => ({ ...seat, cash: i === 3 ? 1_000_000 : 900_000_000 }));
+    const deeds = Object.fromEntries(
+      [1, 5, 6, 11, 12, 16, 21, 31, 37].map((i) => [i, { owner: 3 as const, floors: 0 }]),
+    );
+    const phone = width < 600;
+    await showing(page, { ...state, seats, deeds, phase: phone ? 'roll' : 'buy' });
+    await expect(page.locator(phone ? '.roll' : '.card')).toBeVisible();
+    if (phone) await page.locator('.line').click();
+    await page.locator('li[data-seat="3"] .seat').hover();
+    await expect(page.locator('.tip li')).toHaveCount(9);
+    expect(await faults(page, ['.tip'])).toEqual([]);
+    const hidden = await page.locator('.tip').evaluate((tip: HTMLElement) => {
+      tip.style.pointerEvents = 'auto';
+      const box = tip.getBoundingClientRect();
+      const inside = [box.left + 12, box.right - 12].flatMap((x) => [box.top + 12, box.bottom - 12].map((y) => [x, y]));
+      return inside.filter(([x, y]) => !tip.contains(document.elementFromPoint(x as number, y as number)));
+    });
+    expect(hidden).toEqual([]);
+  });
+}
+
+// Safari on iOS gives no focus to a pressed button, so nothing is blurred: the clicks here come without it.
+test('closing the table of a phone takes away what was told of a row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await showing(page, { ...crowded(), phase: 'roll' });
+  const line = page.locator('.line');
+  await line.dispatchEvent('click');
+  await page.locator('.seat').first().dispatchEvent('click');
+  await expect(page.locator('.tip')).toBeVisible();
+  await line.dispatchEvent('click');
+  await expect(page.locator('.drop')).toBeHidden();
+  await expect(page.locator('.tip')).toHaveCount(0);
+});
+
 // Chrome on Android closes a window by the system «Back», with no key pressed.
 test('a window the browser closes is closed for the page too', async ({ page }) => {
   await showing(page, recording.end);
