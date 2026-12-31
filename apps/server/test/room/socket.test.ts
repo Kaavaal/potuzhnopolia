@@ -145,4 +145,26 @@ describe('a socket that slept through a publication', () => {
     expect(socket.received.at(-1)).toMatchObject({ type: 'refused', code: 'outdated' });
     expect(socket.closedWith).toBe(1000);
   });
+
+  it.each([
+    ['its own action', { type: 'act', version: 0, action: { type: 'roll' } }],
+    ['another hello', { type: 'hello', token: null, after: null, rules: RULES_VERSION }],
+    ['a text that is not a message', '{'],
+  ])('changes nothing when %s wakes the room', async (_, message) => {
+    const t = makeTestRoom({ rebuild: true });
+    const { playerToken } = await t.create();
+    const other = await t.hello();
+    const socket = await t.hello(playerToken);
+    const stored = t.stored();
+    const heard = [...other.received];
+    const before = socket.received.length;
+    socket.attach({ seat: 0, rules: RULES_VERSION - 1 });
+    const send = vi.spyOn(socket, 'send');
+    await t.say(socket, message);
+    expect(t.stored()).toEqual(stored);
+    expect(other.received).toEqual(heard);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(socket.received.slice(before)).toEqual([{ type: 'refused', code: 'outdated', message: expect.any(String) }]);
+    expect(socket.closedWith).toBe(1000);
+  });
 });

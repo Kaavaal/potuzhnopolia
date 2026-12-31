@@ -50,7 +50,7 @@ waking the room; the page sends it every 30 s and reconnects when no answer come
 - a page whose `rules` differ from the room's gets `refused` with `outdated` and the socket is closed with code 1000. The page
   reloads, at most once for one `RULES_VERSION` of its own, and after that shows a message with a button. A publication does not
   close a sleeping socket, so the room also does this to a socket whose `hello` said other `rules` when it wakes up on the new
-  version
+  version. Whatever such a socket sends, also the message that woke the room, is ignored
 - a viewer gets everything a seat gets, with `yourSeat: null`. A game holds at most 20 sockets; when a new one comes the room
   first closes one that never said `hello`, else the new one, with code 1013
 

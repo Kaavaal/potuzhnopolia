@@ -92,9 +92,10 @@ export class Room {
 
   // null: the text was not a message of the protocol.
   message(socket: Socket, message: Incoming | null) {
+    const who = socket.attachment();
+    if (who && who.rules !== RULES_VERSION) return;
     if (!message) return refuse(socket, 'invalid', 'not a message of the protocol');
     if (message.type === 'hello') return this.hello(socket, message);
-    const who = socket.attachment();
     // Nothing is said to a socket before its `hello` is answered.
     if (!who) return;
     if (who.seat === null) return refuse(socket, 'unauthorized', 'a viewer only watches');
