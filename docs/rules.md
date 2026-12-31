@@ -330,8 +330,8 @@ the engine needs no clock ([ADR-0005](adr/0005-an-auction-is-a-chain-of-decision
 3. If its cash is below `nextBid`: `bidPassed` with `cash`, back to 1.
 4. `bidAsked` for it, and the call returns.
 
-`nextBid` is `price / 2` while `auction.price` is 0, then `auction.price + step`; outside an auction it is 0. The leader is never asked against its own
-bid: when everybody else has passed, step 1 ends the auction first.
+`nextBid` is `price / 2` while `auction.price` is 0, then `auction.price + step`; outside an auction it is 0. The leader is never
+asked against its own bid: when everybody else has passed, step 1 ends the auction first.
 
 *Example.* Фора, 1 900 000, step 200 000. Бублик (turn) declines. Калач is asked first: 950 000. The person: 1 150 000.
 Гречка passes. Бублик passes. Калач: 1 350 000. The person passes. `auctionWon` by Калач for 1 350 000, then Бублик's turn goes on.
