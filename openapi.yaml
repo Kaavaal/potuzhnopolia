@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Board game API
-  version: 0.2.0
+  version: 0.3.0
   summary: Create a game, sit down at it, connect to it.
   description: |
     The HTTP contract between `apps/web` and `apps/server`. Everything that happens inside a game goes over
@@ -134,8 +134,12 @@ paths:
       operationId: getMetrics
       summary: Prometheus metrics
       description: >-
-        `game_games{mode="long"|"short",friends="yes"|"no",state="started"|"finished"}` and
-        `game_completion_ratio{mode,friends}`. No label carries a game id or a name.
+        `game_games{mode="long"|"short",friends="yes"|"no",state="started"|"finished"}`: all games in which a
+        person has acted, and those of them that are finished; 0 when there are none.
+        `game_completion_ratio{mode,friends}`: the finished share, 0 to 1, of the games started more than an
+        hour ago. `game_length_median_seconds{mode,friends}`: the median time from the start to the end of
+        finished games. The last two have no line for a combination without such games. `friends` is "yes" for
+        two or more people. No label carries a game id or a name.
       responses:
         '200':
           description: Prometheus text exposition format.

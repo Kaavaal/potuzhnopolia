@@ -5,13 +5,19 @@ import { failure, handle, type Rooms, socketGame } from '../http.js';
 import { chances } from '../room/chance.js';
 import type { Seconds } from '../room/deadline.js';
 import { incoming } from '../room/incoming.js';
-import type { Attachment, Socket, Sql, Value } from '../room/ports.js';
+import type { Attachment, Report, Socket, Sql, Value } from '../room/ports.js';
 import { Room } from '../room/room.js';
+import { Counter } from '../stats/counter.js';
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
+  COUNTER: DurableObjectNamespace<CounterObject>;
   CHANCE_SEED?: string;
 }
+
+// A wish, not a promise (ADR-0007).
+const PLACE = { locationHint: 'eeur' } as const;
+const counterOf = (env: Env) => env.COUNTER.get(env.COUNTER.idFromName('counter'), PLACE);
 
 function durableSql(storage: DurableObjectStorage): Sql {
   return {
@@ -34,6 +40,24 @@ function socketOf(ws: WebSocket): Socket {
   };
   known.set(ws, socket);
   return socket;
+}
+
+// One for all games.
+export class CounterObject extends DurableObject<Env> {
+  private readonly counter: Counter;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.counter = new Counter(durableSql(ctx.storage));
+  }
+
+  add(report: Report) {
+    this.counter.add(report);
+  }
+
+  metrics() {
+    return this.counter.metrics(Date.now());
+  }
 }
 
 export class RoomObject extends DurableObject<Env> {
@@ -126,10 +150,9 @@ export class RoomObject extends DurableObject<Env> {
 
 export default {
   fetch(request: Request, env: Env) {
-    // A wish, not a promise (ADR-0007).
-    const roomOf = (name: string) => env.ROOMS.get(env.ROOMS.idFromName(name), { locationHint: 'eeur' });
+    const roomOf = (name: string) => env.ROOMS.get(env.ROOMS.idFromName(name), PLACE);
     const gameId = socketGame(new URL(request.url).pathname);
     if (gameId && request.headers.get('upgrade')?.toLowerCase() === 'websocket') return roomOf(gameId).fetch(request);
-    return handle(request, roomOf as Rooms);
+    return handle(request, { rooms: roomOf as Rooms, metrics: () => counterOf(env).metrics() });
   },
 };
