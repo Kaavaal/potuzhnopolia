@@ -1,5 +1,5 @@
 // The texts for the person who sits in seat 2 of the recorded game, and what the two text subscribers write.
-import { evolve, type GameEvent, type GameState } from '@game/rules';
+import { evolve, type GameEvent, type GameState, standings } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pace } from '../src/game/playback.js';
 import { Store } from '../src/game/store.svelte.js';
@@ -452,6 +452,28 @@ describe('journal', () => {
     store.journal = [];
     journal.snapshot?.(state, list);
     expect(store.journal).toEqual(lines);
+  });
+
+  it.each([
+    ['a bot', 0, [3_000_000, 1_000_000, 3_000_000, 2_000_000], 'Гречка і Оля'],
+    ['the person', 2, [1_000_000, 2_000_000, 3_000_000, 3_000_000], 'Оля і Калач'],
+  ] as const)('tells a draw as a draw when the rules name %s, heard and after a snapshot', (_, winner, cash, names) => {
+    const { end } = recording;
+    const tied: GameState = {
+      ...end,
+      status: 'active',
+      result: null,
+      deeds: {},
+      seats: end.seats.map((seat, i) => ({ ...seat, cash: cash[i] ?? 0 })),
+    };
+    const last: GameEvent = { type: 'gameFinished', reason: 'round_limit', winner, standings: standings(tied) };
+    const after = evolve(tied, last);
+    const { store, journal } = page(tied);
+    journal.hear(last, tied, after);
+    expect(store.journal).toEqual([`Нічия! Місто ділять ${names}`]);
+    store.journal = [];
+    journal.snapshot?.(after, [last]);
+    expect(store.journal).toEqual([`Нічия! Місто ділять ${names}`]);
   });
 
   it('leaves out an event of `recent` that it does not know', () => {

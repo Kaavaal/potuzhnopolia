@@ -1,6 +1,7 @@
 // One line of the journal for every event (of an auction only its result), newest first and with sums in full, and the recap of what the others did
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
 import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
+import { firstSeats } from '../finale/result.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { RecapRow } from '../game/view.js';
@@ -58,8 +59,12 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.bankrupt(by(event.seat));
     case 'turnStarted':
       return uk.journal.turn(by(event.seat), event.round);
-    case 'gameFinished':
-      return uk.journal.finished(by(event.winner));
+    case 'gameFinished': {
+      const first = firstSeats(state);
+      return first.length > 1
+        ? uk.result.draw(first.map((seat) => state.seats[seat]?.name ?? ''))
+        : uk.journal.finished(by(event.winner));
+    }
     // An auction gets one line, its result (design-spec.md section 8).
     case 'auctionStarted':
     case 'bidAsked':

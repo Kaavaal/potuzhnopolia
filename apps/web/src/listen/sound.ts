@@ -9,6 +9,7 @@ import {
   ROUND_LIMIT,
   type SeatId,
 } from '@game/rules';
+import { firstSeats } from '../finale/result.js';
 import type { Pace } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
@@ -112,8 +113,8 @@ const CHOICE: Choice = {
       : []),
   ],
   // A bot's win is the same tune, calmer. Applause and the tune are whole for everybody.
-  gameFinished: ({ winner }, _, __, me) => [
-    { name: winner === me ? 'win' : 'winBot', own: true, end: true },
+  gameFinished: (_, __, after, me) => [
+    { name: firstSeats(after).some((seat) => seat === me) ? 'win' : 'winBot', own: true, end: true },
     { name: 'clap', own: true, end: true, after: 700 },
   ],
 };
