@@ -25,7 +25,10 @@ const others = $derived(
     {#if sale.rows.length}
       <ul>
         {#each sale.rows as row}
-          <li><span>{placeName(row.space)}</span><b>+{money(row.amount)}</b></li>
+          <li>
+            <span>{row.floor ? uk.sale.floor(placeName(row.space), row.floor) : placeName(row.space)}</span>
+            <b>+{money(row.amount)}</b>
+          </li>
         {/each}
       </ul>
     {/if}
@@ -58,5 +61,10 @@ const others = $derived(
   b {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+  /* a sale of many floors scrolls: the way on stays in sight */
+  button {
+    position: sticky;
+    bottom: 12px;
   }
 </style>

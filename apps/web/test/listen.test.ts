@@ -24,8 +24,8 @@ const concernsMe = (event: GameEvent) =>
 
 // Seen in the auction window, not in the journal.
 const BIDDING = ['auctionStarted', 'bidAsked', 'bidPlaced', 'bidPassed'];
-// Played by the engine already, their lines come with slices 3 and 8.
-const LATER = ['buildStarted', 'floorBuilt', 'floorSold', 'tradeProposed', 'tradeAccepted', 'tradeDeclined'];
+// No line: the floors that follow `buildStarted` have theirs. The lines of trade come with slice 8.
+const LATER = ['buildStarted', 'tradeProposed', 'tradeAccepted', 'tradeDeclined'];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -236,7 +236,13 @@ describe('toasts', () => {
     const bought = { type: 'deedBought', seat: ME, space: 3, price: 800_000 } as const;
     const state = evolve(recording.start, { type: 'deedBought', seat: ME, space: 1, price: 600_000 });
     void toasts.hear(bought, state, evolve(state, bought));
-    expect(store.toast?.note).toBe('Район «Щодня» зібрано, оренда подвоюється. Потужно!');
+    expect(store.toast?.note).toBe('Район «Щодня» ваш! Оренда подвоюється, можна добудовувати.');
+    // Of another seat the line is told, not given to the reader.
+    const theirs = evolve(recording.start, { type: 'deedBought', seat: 0, space: 1, price: 600_000 });
+    const second = { ...bought, seat: 0 } as const;
+    expect(toastFor(second, evolve(theirs, second), ME, money)?.note).toBe(
+      'Район «Щодня» зібрано, оренда подвоюється. Потужно!',
+    );
   });
 
   it('says nothing in the play-out', () => {
@@ -290,9 +296,10 @@ describe('toasts', () => {
 
   it('counts a sold floor and a sold place into one window', async () => {
     const { store, toasts } = page();
-    // The engine sells floors from slice 3, so the states are given by hand.
+    // States by hand: a place is sold from under its floor, which the engine never does.
     const state = (cash: number): GameState => ({
       ...recording.start,
+      deeds: { 1: { owner: ME, floors: 1 } },
       seats: recording.start.seats.map((seat) => (seat.id === ME ? { ...seat, cash } : seat)),
     });
     void toasts.hear({ type: 'floorSold', seat: ME, space: 1, amount: 250_000 }, state(100_000), state(350_000));
@@ -301,7 +308,7 @@ describe('toasts', () => {
     void toasts.hear({ type: 'turnStarted', seat: 3, round: 1 }, state(50_000), state(50_000));
     expect(store.sale).toEqual({
       rows: [
-        { space: 1, amount: 250_000 },
+        { space: 1, amount: 250_000, floor: 1 },
         { space: 1, amount: 300_000 },
       ],
       paid: 600_000,

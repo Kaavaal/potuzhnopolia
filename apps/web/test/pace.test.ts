@@ -330,11 +330,10 @@ describe('«Чекати на мене»', () => {
 
   const silentEnds: [string, GameEvent[], string][] = [
     [
-      'the building',
+      'the start of building',
       [
         { type: 'rentPaid', seat: 1, to: 2, space: 8, amount: 300_000 },
         { type: 'buildStarted', seat: 1 },
-        { type: 'floorBuilt', seat: 1, space: 6, cost: 500_000 },
       ],
       'Пампушка платить',
     ],
@@ -360,6 +359,27 @@ describe('«Чекати на мене»', () => {
     await until(() => store.stopped);
     await pass(60_000);
     expect(store.toast?.title).toContain(title);
+    playback.hurryTurn();
+    await pass(0);
+    expect([store.stopped, store.toast]).toEqual([false, null]);
+  });
+
+  it.each([
+    ['played', false],
+    ['hurried by a press', true],
+  ])('keeps the floor a bot has built last on the screen, %s', async (_, pressed) => {
+    const deeds = Object.fromEntries([6, 8, 9].map((space) => [space, { owner: 1 as SeatId, floors: 0 }]));
+    const { store, playback, play, until } = page({ start: { ...START, deeds } });
+    playback.choose(USUAL, true);
+    play(
+      { type: 'buildStarted', seat: 1 },
+      { type: 'floorBuilt', seat: 1, space: 6, cost: 500_000 },
+      { type: 'turnStarted', seat: 2, round: 1 },
+    );
+    if (pressed) playback.hurryTurn();
+    await until(() => store.stopped);
+    await pass(60_000);
+    expect(store.toast?.title).toContain('Aroma Kava: 1 поверх');
     playback.hurryTurn();
     await pass(0);
     expect([store.stopped, store.toast]).toEqual([false, null]);

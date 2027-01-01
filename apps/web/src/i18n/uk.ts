@@ -204,6 +204,18 @@ export const uk = {
     floors: (n: number) => `${n} ${plural(n, 'поверх', 'поверхи', 'поверхів')}`,
   },
 
+  // Building (design-spec.md section 9).
+  build: {
+    title: (n: number) => `Можна добудувати: ${places(n)}`,
+    // The two lines of a button, read as one: «Аврора, поверх 2, 600 тис ₴».
+    about: (floor: number, cost: string) => `поверх ${floor}, ${cost}`,
+    missing: (names: string[]) => `Для поверхів потрібен увесь район: ще ${names.join(' і ')}`,
+    later: 'Добудувати можна після свого кидка',
+    uneven: (place: string) => `Спершу поверх на іншому місці району: ${place}`,
+    cash: (sum: string) => `На поверх бракує ${sum}`,
+    full: (floors: string) => `Тут уже ${floors}, вище не можна`,
+  },
+
   sale: {
     title: 'Банк викупив частину майна',
     bankruptTitle: (round: number) => `Ви збанкрутували на колі ${round}`,
@@ -213,6 +225,7 @@ export const uk = {
     ok: 'Зрозуміло',
     toResult: 'Показати підсумок',
     watch: 'Дивитися далі',
+    floor: (place: string, floor: number) => `${place}, поверх ${floor}`,
   },
 
   recap: {
@@ -224,6 +237,7 @@ export const uk = {
     bought: (name: string, place: string, sum: string) => `${name} купує ${place} за ${sum}`,
     won: (name: string, place: string, sum: string) => `${name} забирає ${place} за ${sum}`,
     wholeDistrict: 'район зібрано',
+    built: (name: string, place: string, floors: string) => `${name} добудовує ${place}: ${floors}`,
     yourTurn: (name: string) => `${name}, ваш хід.`,
   },
 
@@ -253,6 +267,9 @@ export const uk = {
     bought: (who: Who, place: string, placeAcc: string) =>
       who.you ? `Тепер ваше: ${place}!` : `${who.name} купує ${placeAcc}`,
     wholeDistrict: (group: string) => `Район «${group}» зібрано, оренда подвоюється. Потужно!`,
+    // The person's own.
+    yourDistrict: (group: string) => `Район «${group}» ваш! Оренда подвоюється, можна добудовувати.`,
+    built: (place: string, floors: string, rent: string) => `${place}: ${floors}, оренда тепер ${rent}`,
     rent: (who: Who, sum: string) => `${does(who, 'платите', 'платить')} ${sum}`,
     rentNote: (owner: Who, place: string) =>
       `Оренда за ${place}, ${owner.you ? 'отримуєте ви' : `отримує ${owner.name}`}`,
@@ -278,6 +295,10 @@ export const uk = {
       `${does(who, 'платите', 'платить')} ${owner.to} ${sum} за ${place}`,
     tax: (who: Who, place: string, sum: string) => `${who.name}: ${place}, −${sum}`,
     sold: (who: Who, place: string, sum: string) => `${does(who, 'продаєте', 'продає')} банку ${place} за ${sum}`,
+    built: (who: Who, place: string, sum: string) =>
+      `${does(who, 'добудовуєте', 'добудовує')} поверх за ${sum}: ${place}`,
+    floorSold: (who: Who, place: string, sum: string) =>
+      `${does(who, 'продаєте', 'продає')} банку поверх за ${sum}: ${place}`,
     bankrupt: (who: Who) => `${does(who, 'вибуваєте', 'вибуває')} з гри: банкрутство`,
     turn: (who: Who, round: number) => `Коло ${round}. ${who.you ? 'Ваш хід' : `Ходить ${who.name}`}`,
     // The card's own words speak to whoever drew it, so they stand in quotes.

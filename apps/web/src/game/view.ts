@@ -27,7 +27,8 @@ export interface RecapRow {
 
 // The window after a forced sale, or after the person's own bankruptcy (design-spec.md section 10).
 export interface Sale {
-  rows: { space: number; amount: number }[];
+  // `floor`: which floor of the place went; none: the place itself.
+  rows: { space: number; amount: number; floor?: number }[];
   paid: number;
   missing: number;
   left: number;
