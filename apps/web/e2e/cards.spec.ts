@@ -8,6 +8,7 @@ import {
   type Die,
   type GameState,
   type Seat,
+  type SeatId,
   START_CASH,
 } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
@@ -44,9 +45,15 @@ interface Opening {
   dice?: [Die, Die];
   // The 3D board: slow to load, so only where the ride is what is looked at.
   three?: boolean;
+  // The seats that throw in the same batch after each press of the person, as the room plays its bots.
+  after?: SeatId[];
 }
 
-async function open(page: Page, start: GameState, { card = 'grandma', dice = [1, 3], three = false }: Opening = {}) {
+async function open(
+  page: Page,
+  start: GameState,
+  { card = 'grandma', dice = [1, 3], three = false, after = [] }: Opening = {},
+) {
   let state = start;
   let version = 0;
   if (!three) {
@@ -57,7 +64,20 @@ async function open(page: Page, start: GameState, { card = 'grandma', dice = [1,
       } as typeof real;
     });
   }
+  let send = (_: string) => {};
+  // What seats do, one after another: the room applies it and tells the page in one message.
+  const play = (...moves: [SeatId, Action][]) => {
+    const events = moves.flatMap(([seat, action]) => {
+      const done = apply(state, seat, action, { dice, card, nerve: 100 });
+      state = done.state;
+      return done.events;
+    });
+    const from = version;
+    version += events.length;
+    send(JSON.stringify({ type: 'events', from, version, events }));
+  };
   await page.routeWebSocket(/\/socket$/, (ws) => {
+    send = (text) => ws.send(text);
     ws.onMessage((raw) => {
       const text = String(raw);
       if (text === 'ping') return ws.send('pong');
@@ -65,17 +85,14 @@ async function open(page: Page, start: GameState, { card = 'grandma', dice = [1,
       if (message.type === 'hello') {
         ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version, state, recent: [] }));
       } else if (message.type === 'act') {
-        const done = apply(state, 0, message.action, { dice, card, nerve: 100 });
-        state = done.state;
-        const from = version;
-        version += done.events.length;
-        ws.send(JSON.stringify({ type: 'events', from, version, events: done.events }));
+        play([0, message.action], ...after.map((seat): [SeatId, Action] => [seat, { type: 'roll' }]));
       }
     });
   });
   if (!three) await page.clock.install();
   await page.goto(`/g/${GAME}`);
   await expect(page.locator('.players')).toBeVisible();
+  return play;
 }
 
 // A button takes a press half a second after it has come.
@@ -129,6 +146,50 @@ for (const [card, effect, cash] of CARDS) {
     if (card === 'to-post') await expect(page.getByRole('button', { name: /^Купити/ })).toBeVisible();
   });
 }
+
+// The settings of section 3 beside the cards. The bots' throws come from the room, as a press of a person does.
+const chosen = (page: Page, settings: object) =>
+  page.addInitScript((text) => localStorage.setItem('settings', text), JSON.stringify(settings));
+const bot = (page: Page, seat: number) => page.locator(`li[data-seat="${seat}"] button`);
+const has = (page: Page, seat: number, cash: number) =>
+  expect(bot(page, seat)).toHaveAttribute('aria-label', new RegExp(uk.standings.cashIs(inFull(cash))));
+// The seats 1 and 2 stand where the person does, so the same throw brings each to the card space.
+const cardSpace = (turn: SeatId): GameState => ({
+  ...fresh,
+  turn,
+  seats: fresh.seats.map((seat) => (seat.id < 3 ? { ...seat, position: 3 } : seat)),
+});
+
+test('after a card of a bot «Чекати на мене» still stops at «Далі»', async ({ page }) => {
+  await chosen(page, { wait: true });
+  const play = await open(page, cardSpace(1));
+  play([1, { type: 'roll' }], [2, { type: 'roll' }]);
+  await pass(page);
+  await has(page, 1, START_CASH + 1_000_000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.roll')).toHaveText('Далі');
+  // The next bot's throw waits for the press.
+  await pass(page);
+  await has(page, 2, START_CASH);
+  await press(page, 'Далі');
+  await pass(page);
+  await has(page, 2, START_CASH + 1_000_000);
+});
+
+test('the window of the card holds the playback at «Миттєво» too', async ({ page }) => {
+  await chosen(page, { speed: 3 });
+  const play = await open(page, cardSpace(0), { after: [1] });
+  await press(page, uk.button.roll);
+  // Longer than playback waits for anything else. Much longer would end the connection of the fake room.
+  await pass(page);
+  await expect(window_(page)).toBeVisible();
+  await cashIs(page, START_CASH);
+  await has(page, 1, START_CASH);
+  await press(page, uk.sale.ok);
+  await pass(page);
+  await cashIs(page, START_CASH + 1_000_000);
+  await has(page, 1, START_CASH + 1_000_000);
+});
 
 test('a card that takes a forced sale shows first, the sale after it', async ({ page }) => {
   await open(page, game({ cash: 100_000 }, streets), { card: 'cat-vase' });
