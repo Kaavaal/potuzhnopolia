@@ -97,16 +97,17 @@ export class Store implements GameView, BoardView {
         this.gathering = null;
         this.waiting = false;
         return;
-      case 'events':
+      case 'events': {
         if (message.from !== this.version) return 'gap';
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
-        if (message.events.some((event) => decidedBy(event, this.yourSeat))) {
-          if (message.from !== this.#acted && (this.#catching || this.away)) this.missed = true;
-          else this.#decided = true;
-        }
+        const decisions = message.events.filter((event) => decidedBy(event, this.yourSeat)).length;
+        const own = message.from === this.#acted && decisions === 1;
+        if (decisions > 0 && !own && (this.#catching || this.away)) this.missed = true;
+        else if (decisions > 0) this.#decided = true;
         return;
+      }
       case 'gathering':
         this.gathering = message;
         this.yourSeat = message.yourSeat;
