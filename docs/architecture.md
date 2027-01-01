@@ -305,10 +305,10 @@ window and the live region come together.
 | --- | --- |
 | «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, their bids in a person's turn too; at once, also for the pause that runs; a walk that has begun keeps its speed |
 | «Миттєво» | the bots' events are applied without animation, but `auctionWon` and `auctionUnsold` are shown: a person was asked in that auction; the recap says what happened |
-| «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. No effect at «Миттєво»; not offered when several people play |
+| «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
-| an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, and only in a game with one person |
+| an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 
 A `snapshot` is shown at once without playback; so is everything that came while the page was hidden, and the play-out after the

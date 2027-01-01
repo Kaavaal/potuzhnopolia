@@ -129,12 +129,13 @@ export class Pace {
     };
   }
 
-  get held() {
-    return [...this.#holds].some((hold) => hold.all || (this.botsTurn && this.alone));
+  // `bots`: what comes next is the bots'.
+  held(bots: boolean) {
+    return [...this.#holds].some((hold) => hold.all || (bots && this.alone));
   }
 
-  async passed() {
-    while (this.held) await new Promise<void>((go) => this.#waiting.push(go));
+  async passed(bots: boolean) {
+    while (this.held(bots)) await new Promise<void>((go) => this.#waiting.push(go));
   }
 }
 
@@ -172,6 +173,8 @@ export function createPlayback(
   let showing: GameEvent['type'] | null = null;
   // «Чекати на мене»: playback stands after a bot's turn until this is called.
   let go: (() => void) | null = null;
+  // The person has gone on from this stop.
+  let wentOn = false;
 
   // Nothing is paced while a newer batch waits, the tab is hidden, or no person is left in the game.
   const unwatched = (shown: GameState) =>
@@ -227,10 +230,15 @@ export function createPlayback(
         showing = event.type;
         pace.botsTurn = isBot(after, decider(event, after));
         pace.alone = shown.seats.filter((seat) => seat.kind === 'human').length === 1;
-        if (endsTurn(event) && waitsAfterTurn(store, pace) && !unwatched(shown)) stop();
-        // Waited for here and not inside a subscriber, whose promise is given up after 10 s.
-        if (pace.held) {
-          await pace.passed();
+        wentOn = false;
+        // The end of a bot's turn is the bots' too, whoever comes next.
+        const bots = pace.botsTurn || (endsTurn(event) && isBot(shown, shown.turn));
+        // Waited for here and not inside a subscriber, whose promise is given up after 10 s. What was chosen in a window
+        // meanwhile counts, so the stop is decided anew when the window lets the playback go.
+        for (;;) {
+          if (!wentOn && endsTurn(event) && waitsAfterTurn(store, pace) && !unwatched(shown)) stop();
+          if (!pace.held(bots)) break;
+          await pace.passed(bots);
           if (epoch !== store.epoch) return;
         }
         if (event.type === 'turnStarted') pace.rushing = false;
@@ -287,7 +295,10 @@ export function createPlayback(
     // The one turn that is being played, or on to the next one when playback has stopped. In a person's turn only what
     // moves ends: its news are read whole.
     hurryTurn() {
-      if (go) return go();
+      if (go) {
+        wentOn = true;
+        return go();
+      }
       if (store.queue.length === 0) return;
       if (!pace.botsTurn) return finish();
       pace.rushing = true;

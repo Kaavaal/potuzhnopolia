@@ -447,6 +447,71 @@ describe('«Чекати на мене»', () => {
     expect([store.stopped, heard.length, store.shown]).toEqual([false, before, state]);
   });
 
+  describe.each([
+    ['another bot', 1, 2],
+    ['the person', 3, ME],
+  ] as const)('in the settings, before the turn of %s', (_, seat, next) => {
+    const ended = (wait: boolean) => {
+      const all = page({ turn: seat });
+      all.playback.choose(USUAL, wait);
+      all.play(...buys(seat, next));
+      const told = () => all.heard.some(({ type }) => type === 'turnStarted');
+      return { ...all, told };
+    };
+
+    it('stops after the turn on the screen when it is chosen there', async () => {
+      const { store, playback, until, heard, told } = ended(false);
+      await until(() => heard.at(-1)?.type === 'deedBought');
+      const close = store.hold(false);
+      await pass(60_000);
+      playback.choose(USUAL, true);
+      close();
+      await pass(60_000);
+      expect([store.stopped, told()]).toEqual([true, false]);
+      playback.hurryTurn();
+      await until(() => !store.playing);
+      expect([store.stopped, told()]).toEqual([false, true]);
+    });
+
+    it.each([
+      ['«Миттєво»', AT_ONCE, true],
+      ['«Самі далі»', USUAL, false],
+    ])('keeps the stop over a choice of %s that is taken back', async (_, speed, wait) => {
+      const { store, playback, until, told } = ended(true);
+      await until(() => store.stopped);
+      const close = store.hold(false);
+      playback.choose(speed, wait);
+      await pass(1000);
+      playback.choose(USUAL, true);
+      await pass(1000);
+      close();
+      await pass(60_000);
+      expect([store.stopped, told()]).toEqual([true, false]);
+      expect(store.toast?.title).toContain('купує');
+    });
+
+    it('goes on when the window closes on «Самі далі»', async () => {
+      const { store, playback, until, told } = ended(true);
+      await until(() => store.stopped);
+      const close = store.hold(false);
+      playback.choose(USUAL, false);
+      close();
+      await until(() => !store.playing);
+      expect([store.stopped, told()]).toEqual([false, true]);
+    });
+
+    it('does not stop again when the person has gone on', async () => {
+      const { store, playback, until, told } = ended(true);
+      await until(() => store.stopped);
+      const close = store.hold(false);
+      playback.hurryTurn();
+      await pass(1000);
+      close();
+      await until(() => !store.playing);
+      expect([store.stopped, told()]).toEqual([false, true]);
+    });
+  });
+
   it('a window that is read holds the bots at every speed', async () => {
     for (const speed of [CALM, AT_ONCE]) {
       const { store, playback, play, heard, until } = page();

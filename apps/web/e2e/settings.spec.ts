@@ -308,3 +308,42 @@ test('the sound waits for a press, and its button and volumes work at once and a
   await page.clock.runFor(1000);
   expect(await audio(page)).toEqual([]);
 });
+
+test('a volume is heard when it is let go, not while it is moved', async ({ page }) => {
+  await listen(page);
+  // The sounds that each release starts itself: the town sounds by its own clock.
+  await page.addInitScript(() => {
+    const releases: number[] = [];
+    Object.assign(window, { releases });
+    let started = 0;
+    for (const kind of [OscillatorNode, AudioBufferSourceNode]) {
+      const { start } = kind.prototype;
+      kind.prototype.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
+        started++;
+        return start.apply(this, args as []);
+      };
+    }
+    let before = 0;
+    addEventListener('change', () => (before = started), true);
+    addEventListener('change', () => releases.push(started - before));
+  });
+  const releases = () => page.evaluate(() => (window as unknown as { releases: number[] }).releases);
+  await open(page);
+  await openSettings(page);
+  await expect.poll(() => audio(page)).toEqual(['running']);
+  for (const [at, name] of ['Ефекти', 'Місто'].entries()) {
+    const slider = page.getByRole('slider', { name });
+    await slider.scrollIntoViewIfNeeded();
+    const box = await slider.boundingBox();
+    if (!box) throw new Error('no slider');
+    const was = await slider.inputValue();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 3 });
+    await expect(slider).not.toHaveValue(was);
+    expect(await releases()).toHaveLength(at);
+    await page.mouse.up();
+    await expect.poll(releases).toHaveLength(at + 1);
+    expect((await releases())[at]).toBeGreaterThan(0);
+  }
+});
