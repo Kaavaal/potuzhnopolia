@@ -819,3 +819,79 @@ test('«Back» leaves the game for the start screen, where the next one can be c
   await expect(page).toHaveURL(`/g/${GAME}`);
   await expect(page.locator('.players')).toBeVisible();
 });
+
+// The next game is asked for and its answer held back; `answer` lets it come and waits until the page has taken it.
+async function slowly(page: Page) {
+  const next = '11111111-1111-4111-8111-111111111111';
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/games', async (route) => {
+    await held;
+    await route.fulfill({ status: 201, json: { gameId: next, seat: 0, playerToken: 'token' } });
+  });
+  return async () => {
+    release();
+    await expect.poll(() => page.evaluate((id) => localStorage.getItem(`token:${id}`), next)).toBe('token');
+  };
+}
+
+test('a game asked for by a start screen that was left does not open over the next one', async ({ page }) => {
+  await serve(page);
+  await page.goto('/');
+  await page.waitForTimeout(500);
+  await page.locator('.go').click();
+  await expect(page.locator('.players')).toBeVisible();
+  await page.goBack();
+  const answer = await slowly(page);
+  await page.waitForTimeout(500);
+  await page.locator('.go').click();
+  await expect(page.locator('.go')).toBeDisabled();
+  await page.goForward();
+  await expect(page.locator('.players')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.go')).toBeEnabled();
+  await answer();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('.go')).toBeEnabled();
+});
+
+test('a game asked for by a result that was left does not open over the start screen', async ({ page }) => {
+  await showing(page, recording.end);
+  const answer = await slowly(page);
+  await page.waitForTimeout(500);
+  const asked = page.waitForRequest('**/api/games');
+  await page.getByRole('button', { name: 'Ще одна звичайна гра' }).click();
+  await asked;
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Меню' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('menuitem', { name: 'Нова гра' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.list .sure').click();
+  await expect(page.locator('.go')).toBeEnabled();
+  await answer();
+  await expect(page).toHaveURL('/');
+  await expect(page.locator('.go')).toBeEnabled();
+});
+
+for (const [who, seat, whole] of [
+  ['a viewer begins with the whole board', null, true],
+  ['a person begins beside their piece', 0, false],
+] as const) {
+  test(`on a phone ${who}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await showing(page, { ...crowded(), phase: 'roll' }, [], undefined, seat);
+    await expect(page.locator('.stage.ready')).toBeVisible();
+    await expect(page.locator('.over-labels')).toBeVisible();
+    const corners = () =>
+      page.locator('.lab.corner').evaluateAll((all) =>
+        all.every((corner) => {
+          const { left, right, top, bottom } = corner.getBoundingClientRect();
+          return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
+        }),
+      );
+    await expect.poll(corners).toBe(whole);
+  });
+}

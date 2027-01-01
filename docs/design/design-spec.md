@@ -117,7 +117,8 @@ needed to play, so neither is reachable by a screen reader.
 
 - three quick views and any distance between one building and the whole land: wheel, pinch, buttons + and −, keys + − 0; arrows
   and the right button or two fingers move it, the left button or one finger turns it
-- only the person moves it. «За фішкою» goes with the person's own piece, never with a bot's
+- only the person moves it. «За фішкою» goes with the person's own piece, never with a bot's. A viewer has no piece and begins
+  with «Усе поле», on a phone too
 - a chosen space, a purchase and an auction bring their space into sight if it is out of it, and the board makes room for the window
 - on a phone the buttons are not shown, two fingers do it; the button back to the usual view appears when the view was changed
 - the flight over the country opens a game once per tab; any press or key ends it («Пропустити»); none with reduced motion
