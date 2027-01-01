@@ -26,8 +26,9 @@
    is drawn only where it reaches the piece or the row, and with no place at all the line is only said to the
    screen reader.
 10. **Under a modal window** a line is neither shown nor announced: the page behind the window is inert. That is accepted
-    for a window the person has opened. One open point: the winner's own line belongs in the result window
-    (design-spec.md section 12) and comes with the finale, task 9.3.
+    for a window the person has opened, and for the window of a forced sale, which opens by itself and may cut a line
+    short. One open point: the winner's own line belongs in the result window (design-spec.md section 12) and comes
+    with the finale, task 9.3.
 
 ## Events and who speaks
 

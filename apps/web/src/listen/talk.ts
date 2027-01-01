@@ -97,7 +97,7 @@ export function talk(
   store: Pick<Store, 'yourSeat'>,
   pace: Pick<Pace, 'hurried'>,
   bubbles: Bubbles,
-  { now = () => performance.now(), random = Math.random } = {},
+  { random = Math.random } = {},
 ) {
   let quiet = remembered();
   let voices: ReturnType<typeof createTalk> | undefined;
@@ -130,7 +130,7 @@ export function talk(
     const names = Object.fromEntries(bots.map(({ bot, name }) => [bot, { name, voc: vocative(name) }]));
     const pieces: Partial<Record<BotProfile, Piece>> = Object.fromEntries(bots.map(({ bot, piece }) => [bot, piece]));
     const own = store.yourSeat === null ? undefined : state.seats[store.yourSeat]?.piece;
-    const made = createTalk({ money, now, random, names, pieces, ...(own && { own }) });
+    const made = createTalk({ money, now: () => performance.now(), random, names, pieces, ...(own && { own }) });
     made.setQuiet(quiet);
     for (const seat of state.seats) if (seat.cash < WHEN.lowBelow) poor.add(seat.id);
     return made;
