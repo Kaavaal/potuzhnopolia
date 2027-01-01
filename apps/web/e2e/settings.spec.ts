@@ -1,6 +1,6 @@
 // The settings, the speed of the bots and the button of the sound on the recorded game (AC-25, AC-58), over the still
 // board: nothing here needs the 3D one.
-import type { GameState } from '@game/rules';
+import { createGame, drawDeal, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
@@ -236,6 +236,55 @@ test('with «Чекати на мене» the next bot waits for the button, Ent
   // Beside the board's own spaces and dice.
   const dice = await page.locator('.still-die').first().boundingBox();
   await goes(() => page.mouse.click((dice?.x ?? 0) - 40, (dice?.y ?? 0) - 20));
+});
+
+test('with «Чекати на мене» the bots wait for the gift to be read, then stop after each turn', async ({ page }) => {
+  // The bots of seats 0 and 1 throw before the person of seat 2, so their turns come while the gift is open.
+  const state = createGame({
+    mode: 'short',
+    deal: drawDeal(() => 0),
+    seats: recording.start.seats.map(({ kind, bot, name, piece }) => ({ kind, bot, name, piece })) as never,
+  });
+  // Longer than a bot's turn, and shorter than the page waits for a `pong`.
+  const WHILE = 9000;
+  const walks = (seat: SeatId): GameEvent[] => [
+    { type: 'rolled', seat, dice: [4, 6] },
+    { type: 'moved', seat, from: 0, to: 10 },
+    { type: 'turnStarted', seat: (seat + 1) as SeatId, round: 1 },
+  ];
+  const events = [...walks(0), ...walks(1)];
+  await page.routeWebSocket(/\/socket$/, (ws) => {
+    ws.onMessage((message) => {
+      if (String(message) === 'ping') return ws.send('pong');
+      const yourSeat = recording.yourSeat;
+      ws.send(JSON.stringify({ type: 'snapshot', yourSeat, host: yourSeat, version: 0, state, recent: [] }));
+      ws.send(JSON.stringify({ type: 'events', from: 0, version: events.length, events }));
+    });
+  });
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ speed: 2, wait: true })));
+  await page.clock.install();
+  await page.goto('/g/00000000-0000-4000-8000-000000000000');
+  const gift = page.getByRole('dialog', { name: /^Ваш подарунок/ });
+  await expect(gift).toBeVisible();
+  await page.clock.runFor(WHILE);
+  await expect(gift).toBeVisible();
+  await gift.getByRole('button', { name: 'До гри' }).click();
+  await expect(gift).toHaveCount(0);
+  // Not one turn was played behind the window, else playback would stand at its stop already.
+  await expect(main(page)).toBeVisible();
+  await expect(main(page)).not.toHaveText('Далі');
+  for (const _ of [0, 1]) {
+    await expect(async () => {
+      await page.clock.runFor(1000);
+      await expect(main(page)).toHaveText('Далі', { timeout: 1 });
+    }).toPass();
+    await page.clock.runFor(WHILE);
+    await expect(main(page)).toHaveText('Далі');
+    await main(page).click();
+    await expect(main(page)).not.toHaveText('Далі');
+  }
+  await page.clock.runFor(1000);
+  await expect(main(page)).toHaveText('Кинути кубики');
 });
 
 test('«Тиша ботів» takes the bubble away at once', async ({ page }) => {

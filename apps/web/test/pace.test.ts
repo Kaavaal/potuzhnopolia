@@ -223,6 +223,24 @@ describe('an auction', () => {
     { type: 'bidAsked', seat: ME },
   ];
 
+  it.each([
+    ['Спокійно', CALM, 1500],
+    ['Звичайно', USUAL, 900],
+    ['Швидко', QUICK, 500],
+    ['Миттєво', AT_ONCE, 0],
+  ])('at «%s» a bot thinks so long before its answer', async (_, speed, ms) => {
+    const { playback, play, until, heard } = page({ turn: ME });
+    playback.choose(speed, false);
+    play(
+      { type: 'auctionStarted', space: 8, in: [1, 2, 3, ME] },
+      { type: 'bidAsked', seat: 1 },
+      { type: 'bidPlaced', seat: 1, space: 8, amount: 550_000 },
+    );
+    // What comes before the answer takes no time.
+    const took = await until(() => heard.at(-1)?.type === 'bidPlaced');
+    expect(Math.abs(took - ms)).toBeLessThanOrEqual(10);
+  });
+
   it("at «Миттєво» stops at the person's decision and shows what it came to", async () => {
     const { store, playback, play, said, until } = page();
     playback.choose(AT_ONCE, true);
