@@ -60,6 +60,22 @@ function page(turn: SeatId = ME) {
   return { room, session, store: session.store, pace: () => pace, hello, table, events, played };
 }
 
+it('never stops after the turn of a bot, whatever was chosen in a game alone', async () => {
+  const { session, store, events } = page(1);
+  session.choose(1, true);
+  events(
+    { type: 'rolled', seat: 1, dice: [1, 2] },
+    { type: 'turnStarted', seat: 3, round: 1 },
+    { type: 'rolled', seat: 3, dice: [1, 2] },
+    { type: 'turnStarted', seat: FRIEND, round: 2 },
+  );
+  for (let at = 0; at < 60_000 && store.playing; at += 250) {
+    expect(store.stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(250);
+  }
+  expect([store.playing, store.shown?.turn]).toEqual([false, FRIEND]);
+});
+
 describe('the time that is left', () => {
   it('counts whole seconds from when the message came, and stops at zero', async () => {
     const { store, table } = page();
