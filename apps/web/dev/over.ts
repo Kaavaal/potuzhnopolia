@@ -98,6 +98,7 @@ if (query.has('page')) {
     journal: [],
     recap: null,
     sale: null,
+    bids: {},
     closeRecap() {},
     closeSale() {},
   };

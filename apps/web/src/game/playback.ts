@@ -1,5 +1,5 @@
 // Takes events from the queue one at a time, tells the subscribers and keeps the pace (docs/architecture.md section 8).
-import { evolve, type GameState } from '@game/rules';
+import { evolve, type GameEvent, type GameState } from '@game/rules';
 import type { Store } from './store.svelte.js';
 import { type Subscriber, tell } from './subscribers.js';
 
@@ -7,6 +7,13 @@ import { type Subscriber, tell } from './subscribers.js';
 // The person's turn, the own one or a friend's, has one pace of its own. The other steps come with the settings.
 const BOTS = { pause: 1.8, walk: 1.65, letter: 45 };
 const PEOPLE_WALK = 1.15;
+// A bot thinks before its bid or pass: 0.9 s at «Звичайно» (design-spec.md section 8).
+const THINKS = 500;
+
+// The bot whose answer in an auction the event is. A seat without the cash is not asked, so it does not think.
+const answering = (event: GameEvent, { seats }: GameState) =>
+  (event.type === 'bidPlaced' || (event.type === 'bidPassed' && event.reason === 'choice')) &&
+  seats[event.seat]?.kind === 'bot';
 
 export class Pace {
   hurried = false;
@@ -122,16 +129,23 @@ export function createPlayback(
           resync();
           return;
         }
-        pace.botsTurn = after.seats[after.turn]?.kind === 'bot';
+        // A bot bids at its own pace in a person's turn too.
+        const bids = answering(event, after);
+        pace.botsTurn = bids || after.seats[after.turn]?.kind === 'bot';
         pace.alone = shown.seats.filter((seat) => seat.kind === 'human').length === 1;
         // Waited for here and not inside a subscriber, whose promise is given up after 10 s.
         if (pace.held) {
           await pace.passed();
           if (epoch !== store.epoch) return;
         }
-        if (event.type === 'turnStarted') rushing = false;
+        // In a person's turn the bids are hurried, their result is news and is read whole.
+        if (event.type === 'turnStarted' || (!pace.botsTurn && !after.auction)) rushing = false;
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
+        if (bids) {
+          await pace.sleep(THINKS);
+          if (epoch !== store.epoch) return;
+        }
         await tell(subscribers, event, shown, after);
         // A snapshot came meanwhile: this state is older than the one on the screen.
         if (epoch !== store.epoch) return;
