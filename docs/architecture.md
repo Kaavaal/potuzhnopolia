@@ -117,12 +117,12 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window,
                                 PlacesPanel, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
-                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are
-                                pure functions; gift.ts reads the gift off the first state and remembers that it was told;
+                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction, result (.ts)
+                                are pure functions; gift.ts reads the gift off the first state and remembers that it was told;
                                 go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
-  src/listen/                   the subscribers: scene.ts, toasts.ts, journal.ts, talk.ts, sound.ts, book.ts
+  src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the facts of this game, the picture to save
@@ -134,7 +134,8 @@ apps/web/                       @game/web
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
                                 not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, both lengths, a reload,
-                                a room killed and started again, no internet, no sound, ten games left, a lost graphics card
+                                a room killed and started again, an auction won, no internet, no sound, ten games left, a lost graphics
+                                card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -283,6 +284,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
 | `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come), the live region | only its reading time |
+| `listen/auction.ts` | the last answer of each seat for the auction window, the live region | no |
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
@@ -295,7 +297,8 @@ after a reload too.
 
 **Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
 speed of a piece. Every pause goes through its `sleep()`, every movement gets its factor. A person's turn, the own one or a
-friend's, has one pace.
+friend's, has one pace. In an auction a bot answers at the bots' pace in every turn: playback waits before it tells its `bidPlaced` or
+`bidPassed`, so the sound, the window and the live region come together.
 
 | Control | Effect |
 | --- | --- |
@@ -303,7 +306,7 @@ friend's, has one pace.
 | «Миттєво» | the bots' events are applied without animation; the recap says what happened |
 | «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
-| a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole |
+| a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
 | an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 
@@ -322,8 +325,8 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `auctionStarted` | | the auction window | open |
 | `bidAsked` | | the seat is marked; for me the two buttons wake up | for me: your turn |
 | `bidPlaced`, `bidPassed` | | the state of the seat in the window | tap |
-| `auctionWon` | `raiseFlag` | stamp «Продано!», label, recap | purchase; a whole district |
-| `auctionUnsold` | | «Ніхто не взяв» | |
+| `auctionWon` | `raiseFlag` | stamp «Продано!», the result in the auction window, label, recap | purchase; a whole district |
+| `auctionUnsold` | | «Ніхто не взяв» in the auction window | |
 | `deedBought` | `raiseFlag` | stamp for me, toast, label | purchase; a whole district |
 | `rentPaid` | `pay(seat, to)` | toast in the owner's colour | coins out, coins in, or softer |
 | `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |

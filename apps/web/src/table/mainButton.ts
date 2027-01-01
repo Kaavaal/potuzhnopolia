@@ -33,7 +33,7 @@ const LABELS = {
   endTurn: () => uk.button.endTurn,
 };
 
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export function mainButton(
   shown: GameState | null,
@@ -53,7 +53,9 @@ export function mainButton(
     }
   }
   if (shown.trade?.from === yourSeat) return { kind: 'friend', label: uk.button.awaiting, off: true };
-  const seat = shown.auction || shown.trade ? actor(shown) : shown.turn;
+  const decides = shown.auction || shown.trade ? actor(shown) : shown.turn;
+  // The person's own bid or the result after it, while it is being shown: the turn is another's.
+  const seat = shown.auction && decides === yourSeat ? shown.turn : decides;
   // The person's own throw, while it is being shown.
   if (seat === yourSeat) return { kind: 'move', label: uk.button.roll, off: true };
   const other = shown.seats[seat] as GameState['seats'][number];

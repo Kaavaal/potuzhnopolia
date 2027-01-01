@@ -94,6 +94,10 @@ describe('the main button', () => {
       draft.auction = { space: 1, price: 0, leader: null, seat: 1, in: [ME, 1] };
     });
     expect(label(bidding)).toBe('До мого ходу');
+    // The person has won a place in a bot's turn and the result is read.
+    bidding.turn = 0;
+    bidding.auction = { space: 1, price: 300_000, leader: ME, seat: ME, in: [ME] };
+    expect(label(bidding, playing)).toBe('До мого ходу');
   });
 
   it('says whose turn a friend has, with the time they have left', () => {
