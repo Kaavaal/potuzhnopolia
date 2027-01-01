@@ -2,13 +2,15 @@
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build, type Rolldown } from 'vite';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
+vi.stubEnv('NODE_ENV', 'production');
 const { output } = (await build({
   root: fileURLToPath(new URL('..', import.meta.url)),
   logLevel: 'silent',
   build: { write: false },
 })) as Rolldown.RolldownOutput;
+vi.unstubAllEnvs();
 const chunks = new Map(output.flatMap((file) => (file.type === 'chunk' ? [[file.fileName, file] as const] : [])));
 
 // The chunk and everything that comes with it at once.
@@ -29,6 +31,11 @@ test('the page begins without three and the scene', () => {
   expect(modules(late).some(heavy)).toBe(true);
 });
 
+test('the recorded game of the tests is not published', () => {
+  expect(modules(new Set(chunks.keys())).filter((id) => id.includes('/apps/web/test/'))).toEqual([]);
+});
+
+// 258 KB on 2027-01-01.
 test('the scene that comes later is at most 300 KB compressed', () => {
   const bytes = [...late].reduce((sum, name) => sum + gzipSync(chunks.get(name)?.code ?? '').length, 0);
   expect(bytes / 1000).toBeLessThanOrEqual(300);

@@ -149,7 +149,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     if (left) return made.dispose();
     scene = made;
     safely('the board', () => {
-      void made.setMode(matchMedia(PHONE).matches ? 'follow' : 'all');
+      void made.setMode(store.yourSeat !== null && matchMedia(PHONE).matches ? 'follow' : 'all');
       moves.arrived();
     });
   }
