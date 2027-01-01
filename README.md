@@ -23,7 +23,8 @@ pnpm install && pnpm start
 
 Обліковий запис не потрібен, після `pnpm install` мережа теж. Незавершена гра переживає перезапуск, її адреса та сама.
 
-Інші команди (для `pnpm check` потрібен ще `jq`):
+Інші команди (для `pnpm check` потрібен ще `jq`, для `pnpm test:game` один раз
+`pnpm --filter @game/web exec playwright install chromium`):
 
 ```sh
 pnpm start:node  # та сама гра одним процесом Node, ігри лежать у data/

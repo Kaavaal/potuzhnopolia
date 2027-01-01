@@ -133,7 +133,7 @@ apps/web/                       @game/web
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
                                 not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, a reload, a room
-                                killed and started again, no internet, ten games left, a lost graphics card
+                                killed and started again, no internet, no sound, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -302,7 +302,7 @@ friend's, has one pace.
 | «Миттєво» | the bots' events are applied without animation; the recap says what happened |
 | «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
-| a press on the board, Enter, Space | hurries the turn that is being played, or goes on when playback waits |
+| a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole |
 | an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 
@@ -313,7 +313,7 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 
 | Event | Scene | Toast, window, standings | Sound |
 | --- | --- | --- | --- |
-| `rolled` | `roll(dice)` | the sum, over the dice | dice |
+| `rolled` | `roll(dice)` | the sum, over the dice, once they lie | dice |
 | `moved` | `move(seat, path, speed)` | | steps of the piece |
 | `salaryPaid`, `cardCollected` | | toast | coins; a good card |
 | `purchaseOffered` | | the place card with two buttons, for me only | open |
