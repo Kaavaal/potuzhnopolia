@@ -5,6 +5,7 @@ board with 40 spaces round a small living town, standing in a model of Ukraine, 
 components are in [design-system.md](design-system.md), behaviour in [../PRD.md](../PRD.md), numbers in [../rules.md](../rules.md).
 Reference pictures are `join/shots/`; slice 1 copies them to `docs/design/screens/`.
 In its `table/` each picture has the mock-up at the left and the page at the right.
+Its `auction/` has every state of section 8 at four sizes, with the longest names and the largest sums.
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
 text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
