@@ -5,7 +5,7 @@ import { type GameState, type Mode, ROUND_LIMIT } from '@game/rules';
 import { factsOf } from '../finale/facts.js';
 import { winnersLine } from '../finale/line.js';
 import { canShare, draw, fileOf, keep } from '../finale/picture.js';
-import { resultRows } from '../finale/result.js';
+import { firstSeats, resultRows } from '../finale/result.js';
 import type { GameView } from '../game/view.js';
 import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
@@ -42,7 +42,7 @@ let {
 
 const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
 const rows = $derived(resultRows(shown));
-const first = $derived(rows.filter((row) => row.place === 1));
+const first = $derived(firstSeats(shown));
 const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
 // A viewer sees the winner's.
 const large = $derived(mine ?? rows[0]);
@@ -51,7 +51,7 @@ const top = $derived(rows[0]?.netWorth ?? 0);
 const lengths = $derived([shown.mode, ...MODES.filter((mode) => mode !== shown.mode)]);
 
 const title = $derived.by(() => {
-  if (first.length > 1) return uk.result.draw(first.map((row) => seat(row.seat).name));
+  if (first.length > 1) return uk.result.draw(first.map((id) => seat(id).name));
   const winner = rows[0];
   if (!winner) return '';
   const { name } = seat(winner.seat);
@@ -82,7 +82,7 @@ $effect(() => () => clearTimeout(untold));
 async function make(): Promise<Blob | null> {
   if (!large || making) return null;
   const { name, piece } = seat(large.seat);
-  const names = first.map((row) => seat(row.seat).name);
+  const names = first.map((id) => seat(id).name);
   const won = first.length > 1 ? uk.result.picture.shared : uk.result.picture.won;
   clearTimeout(untold);
   told = '';

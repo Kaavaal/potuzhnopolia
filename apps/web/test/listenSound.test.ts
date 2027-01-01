@@ -1,5 +1,5 @@
 // The sound subscriber with a fake kit and a fake clock: what the person in seat 2 of the recorded game hears.
-import { evolve, type GameEvent, type GameState, ROUND_LIMIT, type SeatId, type Trade } from '@game/rules';
+import { evolve, type GameEvent, type GameState, ROUND_LIMIT, type SeatId, standings, type Trade } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pace } from '../src/game/playback.js';
 import { Store } from '../src/game/store.svelte.js';
@@ -49,6 +49,11 @@ const trade = (from: SeatId, to: SeatId): Trade => ({
   give: { deeds: [], cash: 100_000 },
   take: { deeds: [1], cash: 0 },
 });
+// A state in which these seats, and no other, have the most.
+const ahead = (...first: SeatId[]): GameState => ({
+  ...START,
+  seats: START.seats.map((seat) => (first.includes(seat.id) ? { ...seat, cash: seat.cash + 5_000_000 } : seat)),
+});
 const owned = (seat: SeatId): GameState => ({ ...START, deeds: { 1: { owner: seat, floors: 0 } } });
 
 // For every event: what the own seat hears and what it hears of another one.
@@ -97,7 +102,11 @@ describe('the sound of every event', () => {
       [OTHER, theirs, 0.42],
     ] as const) {
       // Deeds and bids need their state; a choice reads it and changes nothing, so the start does for both sides.
-      const shown = { ...owned(THIRD), auction: { space: 1, price: 0, leader: null, seat, in: [seat] } };
+      const shown = {
+        ...ahead(seat),
+        deeds: owned(THIRD).deeds,
+        auction: { space: 1, price: 0, leader: null, seat, in: [seat] },
+      };
       const made = event(seat);
       const heard = hearing(made, shown, shown);
       expect(heard.map(([name]) => name)).toEqual(names);
@@ -157,6 +166,19 @@ describe('the sound of every event', () => {
     const turn = { type: 'turnStarted', seat: OTHER, round: last } as const;
     expect(hearing(turn, { ...START, round: last - 1 }).map(([name]) => name)).toEqual(['bell', 'bell', 'bell']);
     expect(hearing(turn, { ...START, round: last })).toEqual([]);
+  });
+});
+
+describe('a draw', () => {
+  const last = (shown: GameState, winner: SeatId): GameEvent => ({
+    type: 'gameFinished',
+    reason: 'round_limit',
+    winner,
+    standings: standings(shown),
+  });
+  it('is a whole win for the person who shares it, whoever the rules name', () => {
+    expect(hearing(last(ahead(0, ME), 0), ahead(0, ME)).map(([name]) => name)).toEqual(['win', 'clap']);
+    expect(hearing(last(ahead(0, 1), 0), ahead(0, 1)).map(([name]) => name)).toEqual(['winBot', 'clap']);
   });
 });
 
@@ -242,7 +264,11 @@ describe('silence', () => {
     subscriber.hear({ type: 'sentToJail', seat: ME }, START, START);
     expect(heard).toHaveLength(1);
     // The end of the game is heard after a play-out too.
-    subscriber.hear({ type: 'gameFinished', reason: 'last_standing', winner: OTHER, standings: [] }, START, START);
+    subscriber.hear(
+      { type: 'gameFinished', reason: 'last_standing', winner: OTHER, standings: [] },
+      START,
+      ahead(OTHER),
+    );
     subscriber.cheer('win', false);
     vi.runAllTimers();
     expect(heard.map(([name]) => name)).toEqual(['step', 'winBot', 'clap']);

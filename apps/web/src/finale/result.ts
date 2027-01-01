@@ -27,3 +27,7 @@ export function resultRows(state: GameState): ResultRow[] {
       : row,
   );
 }
+
+// More than one in a draw: ask here who has won, not `winner` of the rules.
+export const firstSeats = (state: GameState): SeatId[] =>
+  resultRows(state).flatMap(({ seat, place }) => (place === 1 ? seat : []));
