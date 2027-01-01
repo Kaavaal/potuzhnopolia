@@ -296,9 +296,9 @@ other. Windows (purchase, auction, trade, pound, building) are not subscribers: 
 after a reload too.
 
 **Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
-speed of a piece. Every pause goes through its `sleep()`, every movement gets its factor; a long walk gets a higher one, so that
-it ends within the 10 s of a subscriber. A person's turn, the own one or a friend's, has one pace. In an auction
-a bot answers at the bots' pace in every turn: playback waits before it tells its `bidPlaced` or `bidPassed`, so the sound, the
+speed of a piece. Every pause goes through its `sleep()` or `read()`, every movement gets its factor; a long walk gets a higher
+one, so that it ends within the 10 s of a subscriber. A person's turn, the own one or a friend's, has one pace. In an auction a
+bot answers at the bots' pace in every turn: playback waits before it tells its `bidPlaced` or `bidPassed`, so the sound, the
 window and the live region come together.
 
 | Control | Effect |
@@ -318,7 +318,7 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 
 | Event | Scene | Toast, window, standings | Sound |
 | --- | --- | --- | --- |
-| `rolled` | `roll(dice)` | the sum, over the dice, once they lie | dice |
+| `rolled` | `roll(dice, quick)` | the sum, over the dice, once they lie | dice |
 | `moved` | `move(seat, path, speed)` | | steps of the piece |
 | `salaryPaid`, `cardCollected` | | toast | coins; a good card |
 | `purchaseOffered` | | the place card with two buttons, for me only | open |

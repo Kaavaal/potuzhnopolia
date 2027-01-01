@@ -115,7 +115,7 @@ Everything is shown on one machine with two browsers. From two networks it needs
 | Task | What | Check | Look at |
 | --- | --- | --- | --- |
 | 7.1 Menu and windows | the menu with its items; the one window in the middle: places with filters and a player's places, journal, the real rules | AC-27, AC-28 | find who holds Rozetka on a phone |
-| 7.2 Pace | the settings window with the switch «Тиша ботів»; the 4 speeds, «Чекати на мене», «До мого ходу», hurrying, bots that wait behind an open window; unit tests with a fake clock | AC-25, AC-31 (the switch, on the real page) | one round at each speed, an auction at «Миттєво» |
+| 7.2 Pace | the settings window with the switch «Тиша ботів» and the two volumes, the sound button in the head; the 4 speeds, «Чекати на мене», «До мого ходу», hurrying, bots that wait behind an open window; unit tests with a fake clock | AC-25, AC-31 (the switch, on the real page) | one round at each speed, an auction at «Миттєво» |
 | 7.3 Talk | bubbles, silence, live region; ten names of bots with their forms; the lines about building say поверх, not дім | AC-31, AC-42 whole | a bold bot after it bought a district |
 | 7.4 World and camera | the flight, camera buttons, keys and gestures, names and prices at every zoom, time of day by the round of either length, world events, the town, the scene that rests | AC-29, AC-30, AC-55 | round 1 in the morning, the last round in the evening |
 
@@ -138,7 +138,7 @@ offers of their own.
 
 | Task | What | Check | Look at |
 | --- | --- | --- | --- |
-| 9.1 Sound | the sounds of the mock-up as a subscriber, the button in the head, two volumes in the settings, start with the first press | AC-58 | a round with the eyes closed |
+| 9.1 Sound | the sounds of the mock-up as a subscriber, start with the first press; the button and the volumes come with 7.2 | AC-58 | a round with the eyes closed |
 | 9.2 Tour | five steps over the real controls, once per browser and from the menu «Як грати» | AC-57 | the first start in a clean browser |
 | 9.3 Finale | the podium and the fireworks, the result with the winner's own line and four facts of this game, the picture to save or share | AC-49 | win a short game and keep the picture |
 
