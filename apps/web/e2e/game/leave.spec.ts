@@ -66,14 +66,14 @@ function count() {
 }
 
 async function game(page: Page) {
-  await page.locator('.go').click();
+  await page.locator('.go[value="long"]').click();
   await expect(page.locator('.stage.ready')).toBeVisible();
   // In the middle of a throw, with everything moving.
   await page.waitForTimeout(500);
   await page.locator('.roll').click();
   await page.waitForTimeout(700);
   await page.goBack();
-  await expect(page.locator('.go')).toBeVisible();
+  await expect(page.locator('.go[value="long"]')).toBeVisible();
 }
 
 test('ten games opened and left leave nothing behind', async ({ page }, { project }) => {

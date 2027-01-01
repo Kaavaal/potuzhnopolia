@@ -1,6 +1,6 @@
 // A person who plays a whole game with the mouse, and what the room itself says about it.
 import type { ServerMessage } from '@game/protocol';
-import { type GameState, RULES_VERSION, standings } from '@game/rules';
+import { type GameState, type Mode, RULES_VERSION, standings } from '@game/rules';
 import { expect, type Page } from '@playwright/test';
 import { inFull } from '../../src/i18n/money.js';
 import { uk } from '../../src/i18n/uk.js';
@@ -9,19 +9,19 @@ import { uk } from '../../src/i18n/uk.js';
 const answers = (page: Page) => [
   page.getByRole('button', { name: /^Купити/ }),
   page.getByRole('button', { name: /^(Пас|Ні, дякую)$/ }),
-  page.getByRole('button', { name: /^(Зрозуміло|Показати підсумок)$/ }),
+  page.getByRole('button', { name: /^(До гри|Зрозуміло|Показати підсумок)$/ }),
   page.locator('.roll:enabled'),
 ];
 
 // The clock of the page is the port through which a test makes the pauses short: the page knows nothing of it.
 const PAUSE = 700;
 
-export async function start(page: Page, url: string) {
+export async function start(page: Page, url: string, mode: Mode = 'long') {
   await page.clock.install();
   await page.goto(url);
   await page.getByLabel(uk.start.nameLabel).fill('Оля');
   await page.clock.runFor(PAUSE);
-  await page.locator('.go').click();
+  await page.locator(`.go[value="${mode}"]`).click();
   await expect(page.locator('.players')).toBeVisible();
 }
 
