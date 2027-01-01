@@ -392,4 +392,16 @@ let height = $state(0);
       margin-top: 8px;
     }
   }
+  /* the lowest of them: «Правила» are in sight too */
+  @media (min-width: 600px) and (max-height: 385px) {
+    .start {
+      padding-block: 10px 6px;
+    }
+    .face img {
+      max-width: 50px;
+    }
+    .ask {
+      margin-top: 6px;
+    }
+  }
 </style>

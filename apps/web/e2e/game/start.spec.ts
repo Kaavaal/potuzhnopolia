@@ -16,7 +16,7 @@ for (const [width, height] of [
       await page.goto(server.url);
       await page.evaluate(() => document.fonts.ready);
       const wrong = await page.locator('.start').evaluate((form) => {
-        const parts = ['h1', '.subtitle', '.nick', 'fieldset', '.modes'].map((name) => {
+        const parts = ['h1', '.subtitle', '.nick', 'fieldset', '.modes', '.ask'].map((name) => {
           const box = (form.querySelector(name) as Element).getBoundingClientRect();
           return { name, box };
         });
