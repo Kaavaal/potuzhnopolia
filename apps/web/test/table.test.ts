@@ -2,10 +2,10 @@
 // place card and the rows of the result.
 import type { GameState, SeatId } from '@game/rules';
 import { describe, expect, it } from 'vitest';
+import { resultRows } from '../src/finale/result.js';
 import { bare, money } from '../src/i18n/money.js';
 import { cardFacts } from '../src/table/card.js';
 import { mainButton, type Playback } from '../src/table/mainButton.js';
-import { resultRows } from '../src/table/result.js';
 import { markOf, standingRows } from '../src/table/standings.js';
 import { zoomOf } from '../src/table/zoom.js';
 import { recording } from './helpers/room.js';

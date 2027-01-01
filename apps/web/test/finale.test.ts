@@ -1,5 +1,5 @@
 // What the result tells of a game: the book of its events, the facts and the line of a bot that has won.
-import { BOARD, CARDS, type Card, evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
+import { BOARD, CARDS, type Card, evolve, type GameEvent, type GameState, type SeatId, standings } from '@game/rules';
 import { describe, expect, it } from 'vitest';
 import { factsOf } from '../src/finale/facts.js';
 import { winnersLine } from '../src/finale/line.js';
@@ -164,5 +164,14 @@ describe('the line of the winner', () => {
   it('is not there for a person, nor before the end', () => {
     expect(winnersLine(won(ME))).toBeNull();
     expect(winnersLine(recording.start)).toBeNull();
+  });
+
+  it('is not there in a draw, though the rules name a bot', () => {
+    const ended = (cash: number[]): GameState => {
+      const state = { ...END, deeds: {}, seats: END.seats.map((seat, i) => ({ ...seat, cash: cash[i] ?? 0 })) };
+      return { ...state, result: { reason: 'round_limit', winner: 0, standings: standings(state) } };
+    };
+    expect(winnersLine(ended([3_000_000, 3_000_000, 1_000_000, 2_000_000]))).toBeNull();
+    expect(winnersLine(ended([3_000_000, 2_990_000, 1_000_000, 2_000_000]))).not.toBeNull();
   });
 });

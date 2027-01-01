@@ -1,12 +1,12 @@
 // The finale (design-spec.md section 12): after the last event the podium stands on the square, alone until it is seen
 // or passed by, then beside the result until that is closed. It ends by itself long before playback gives up on it.
-import type { GameEvent, GameState } from '@game/rules';
+import type { GameEvent, GameState, SeatId } from '@game/rules';
+import { resultRows } from '../finale/result.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import type { PartyCue, Scene } from '../scene/index.js';
-import { resultRows } from '../table/result.js';
 
 // How long the still picture of reduced motion is looked at.
 const LOOK = 1300;
@@ -73,7 +73,12 @@ export function finale(store: Store, { scene, reduced, hidden = () => document.h
     name: 'finale',
     hear(event: GameEvent, _shown: GameState, after: GameState) {
       if (event.type !== 'gameFinished') return;
-      store.heard = uk.journal.finished(who(after.seats[event.winner] as GameState['seats'][number], store.yourSeat));
+      const seat = (id: SeatId) => after.seats[id] as GameState['seats'][number];
+      const first = resultRows(after).filter(({ place }) => place === 1);
+      store.heard =
+        first.length > 1
+          ? uk.result.draw(first.map((row) => seat(row.seat).name))
+          : uk.journal.finished(who(seat(event.winner), store.yourSeat));
       const board = scene();
       if (board && !hidden()) return play(board, after);
       cheer('win', false);

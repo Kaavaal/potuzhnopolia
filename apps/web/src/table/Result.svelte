@@ -5,12 +5,12 @@ import { type GameState, type Mode, ROUND_LIMIT } from '@game/rules';
 import { factsOf } from '../finale/facts.js';
 import { winnersLine } from '../finale/line.js';
 import { canShare, draw, fileOf, keep } from '../finale/picture.js';
+import { resultRows } from '../finale/result.js';
 import type { GameView } from '../game/view.js';
 import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import type { Pad } from '../scene/index.js';
 import { settling } from './press.js';
-import { resultRows } from './result.js';
 import Token from './Token.svelte';
 import Window from './Window.svelte';
 

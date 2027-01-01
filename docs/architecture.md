@@ -175,7 +175,7 @@ because two shells and the tests stand behind it.
 apps/web  ->  packages/protocol  <-  apps/server
     \_________  packages/rules  _________/          protocol -> rules (types only)
 inside the server:   shell  ->  http, limit, room, stats;   http  ->  room/incoming;   stats  ->  room/ports;   room  ->  ports, @game/rules, @game/protocol
-inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame  ->  api/client;   i18n is open to all but scene and sound
+inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame  ->  api/client;   finale  ->  scene, talk, listen/board (the names of places);   i18n is open to all but scene and sound
 ```
 
 | Rule | Enforced by |

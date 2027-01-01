@@ -100,6 +100,17 @@ describe('the finale', () => {
     expect(page().store.heard).toContain(AFTER.seats[list[0]?.seat ?? 0]?.name);
   });
 
+  it.each([
+    ['a bot, and the person shares it', 0, [3_000_000, 1_000_000, 3_000_000, 2_000_000], 'Гречка і Оля'],
+    ['the person, and a bot shares it', 2, [1_000_000, 2_000_000, 3_000_000, 3_000_000], 'Оля і Калач'],
+  ] as const)('is told as a draw when the rules name %s', (_, winner, cash, names) => {
+    const tied = { ...BEFORE, deeds: {}, seats: BEFORE.seats.map((seat, i) => ({ ...seat, cash: cash[i] ?? 0 })) };
+    const last: GameEvent = { type: 'gameFinished', reason: 'round_limit', winner, standings: standings(tied) };
+    const { store, subscriber } = page({ hidden: true });
+    subscriber.hear(last, tied, evolve(tied, last));
+    expect(store.heard).toBe(`Нічия! Місто ділять ${names}`);
+  });
+
   it.each([0, 1500, 3500])('is passed by after %s ms: everybody stands, the fireworks come once', async (ms) => {
     const { store, subscriber, board, cheers, pass, held } = page();
     await pass(ms);
