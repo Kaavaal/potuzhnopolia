@@ -196,6 +196,12 @@ async function misfits(page: Page, phone: boolean) {
         found.push(`cut ${name}`);
       if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push(`out ${name}`);
       if (part.tagName !== 'BUTTON') continue;
+      // Centred words that are too wide run over both borders before the button itself counts as cut.
+      const words = document.createRange();
+      words.selectNodeContents(part);
+      const text = words.getBoundingClientRect();
+      const border = Number.parseFloat(getComputedStyle(part).borderLeftWidth);
+      if (text.left < box.left + border + 1 || text.right > box.right - border - 1) found.push(`on the border ${name}`);
       const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       if (!part.contains(at)) found.push(`covered ${name}`);
       if (phone && (box.width < 44 || box.height < 44)) found.push(`small ${name}`);
