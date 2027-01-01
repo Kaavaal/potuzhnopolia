@@ -139,6 +139,7 @@ apps/web/                       @game/web
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
+  src/i18n/cards.ts             what a drawn card does, in a few words
   src/tokens.css                palette and roles from the look
   src/fonts.css                 the @font-face rules of public/fonts, imported once by the page and by dev/
 
