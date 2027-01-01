@@ -12,7 +12,8 @@ The contract of the socket. The types and the check of incoming messages live in
 | sit down | `POST /api/games/{gameId}/seats` with `name`, `piece` | 201: `gameId`, `seat`, `playerToken`. Only while gathering |
 | connect | `GET /api/games/{gameId}/socket`, a WebSocket | the first message is `hello` (section 2). 404 when there is no such game |
 
-The page stores `playerToken` in `localStorage` under the game id. A page without a token connects in the same way and is a viewer.
+The page stores `playerToken` in `localStorage` under the game id. Where the browser blocks it, the
+page keeps it in memory until it is loaded anew. A page without a token connects in the same way and is a viewer.
 
 **Name.** The server takes the string, brings it to NFC, turns every run of control characters, lone surrogates and white space into one space,
 trims, and wants 1 to 12 code points. A name another seat of the game has (compared without case) is refused with `name_taken`, a

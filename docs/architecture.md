@@ -107,7 +107,7 @@ apps/web/                       @game/web
   src/main.ts                   picks the screen by location.pathname, "/" or "/g/{gameId}", and takes down the one before it
   src/openGame.svelte.ts        one open game: the session, the table, the scene, the layer and the sound put together, and
                                 everything taken down when the game is left
-  src/api/client.ts             createGame, takeSeat; the player token in localStorage
+  src/api/client.ts             createGame, takeSeat; the player token in localStorage, and in the memory of the page
   src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, send
   src/game/store.svelte.ts      shown state, version, the queue of events, table (presence), until when the room waits
   src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
