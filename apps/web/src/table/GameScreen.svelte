@@ -1,13 +1,16 @@
 <!-- The game: what stands beside the board and the windows over it (design-spec.md section 3). The board itself, the
      words on it, the toasts and the hint are not here: openGame.svelte.ts puts them in and asks this one what it needs. -->
 <script lang="ts">
-import { ROUND_LIMIT, type SeatId } from '@game/rules';
+import { type Mode, ROUND_LIMIT, type SeatId } from '@game/rules';
+import { untrack } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import { type Pad, PHONE } from '../scene/index.js';
 import '../scene/still.css';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
+import Gift from './Gift.svelte';
+import { giftOf, giftTold, markGiftTold } from './gift.js';
 import { go } from './go.js';
 import Journal from './Journal.svelte';
 import MainButton from './MainButton.svelte';
@@ -26,8 +29,10 @@ import { zoomOf } from './zoom.js';
 let {
   view,
   picture,
+  gameId,
 }: {
   view: GameView;
+  gameId: string;
   // Draws a building into the canvas of its card, and stops when the returned function is called. Not there before the
   // scene is.
   picture: ((canvas: HTMLCanvasElement, space: number, floors: number) => () => void) | undefined;
@@ -76,22 +81,32 @@ $effect(() => {
   if (view.sale && view.sale.bankrupt !== null) bankruptRound = view.sale.bankrupt;
 });
 
-let creating = $state(false);
+// The length that is being asked for.
+let creating = $state<Mode | null>(null);
 let failed = $state<string | null>(null);
-async function again() {
+// Without a length it repeats the one just played.
+async function again(mode = shown?.mode) {
   const me = view.yourSeat === null ? undefined : shown?.seats[view.yourSeat];
-  if (!me) return go('/');
+  if (!me || !mode) return go('/');
   if (creating) return;
-  creating = true;
-  failed = await newGame(me);
-  creating = failed === null;
+  creating = mode;
+  failed = await newGame(me, mode);
+  creating = failed === null ? mode : null;
   // With the window closed the failure has to be seen somewhere.
   if (failed) dismissed = false;
 }
 
+// The gift of a short game, once.
+const gift = $derived(shown ? giftOf(shown, view.yourSeat) : null);
+let told = $state(untrack(() => giftTold(gameId)));
+$effect(() => {
+  if (gift && !told) markGiftTold(gameId);
+});
+
 // The windows that ask, the first open one is shown and the main button is not there. `holds`: the playback waits
 // for the person. A later slice adds its line here.
 const windows = $derived([
+  { open: gift !== null && !told, show: present, holds: true },
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
   { open: refusable, show: refusal },
@@ -185,6 +200,9 @@ export const room = () => ({ pad, cover, zoom });
   onkeyup={key}
 />
 
+{#snippet present()}
+  {#if gift && shown}<Gift {shown} {gift} onclose={() => (told = true)} />{/if}
+{/snippet}
 {#snippet sale()}
   {#if view.sale && shown}<SaleWindow {view} {shown} sale={view.sale} />{/if}
 {/snippet}
@@ -275,7 +293,8 @@ export const room = () => ({ pad, cover, zoom });
       </div>
     </div>
 
-    {#if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
+    {#if asking?.show === present}{@render present()}
+    {:else if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
     {#if journalOpen}<Journal {view} onclose={() => (journalOpen = false)} />{/if}
   {/if}
   <ConnectionPlate {view} />
