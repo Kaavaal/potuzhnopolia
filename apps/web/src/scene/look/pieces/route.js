@@ -28,5 +28,5 @@ export function towRoute(from, to, start = 30) {
     [X - 0.62, Z - 0.75], [X + 0.05, Z + 0.3], [X + 0.1, Z + 1.2], [X + 0.3, Z + 1.85]];
   return [V(from.x, from.z), ...way.map((p) => V(...p)), V(to.x, to.z)];
 }
-/** Long ways go faster, without a limit: a card can send a piece almost a whole lap, and playback waits only 10 s for it. */
-export const paceOf = (n) => Math.max(1, 0.86 + n * 0.05);
+/** Long ways go a little faster, so that twelve spaces do not make anybody wait. */
+export const paceOf = (n) => Math.min(1.45, Math.max(1, 0.86 + n * 0.05));
