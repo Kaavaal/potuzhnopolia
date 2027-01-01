@@ -115,8 +115,8 @@ apps/web/                       @game/web
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
-  src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window,
-                                PlacesPanel, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
+  src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
+                                Places, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
                                 Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction, result (.ts)
                                 are pure functions; gift.ts reads the gift off the first state and remembers that it was told;
                                 go.ts moves to another address without a load

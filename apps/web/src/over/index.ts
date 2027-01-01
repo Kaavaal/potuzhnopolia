@@ -23,7 +23,7 @@ export interface OverOptions {
   row?(seat: SeatId): Element | null;
   // The card open over the board: the sign of the turn gives way to it, the stamp falls on it.
   card?(): Element | null;
-  // Other plates over the board that a note must not cover: the recap.
+  // Other plates over the board that a note must not cover: the recap, the open menu.
   plates?(): Element[];
 }
 
@@ -79,6 +79,10 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
   };
   addEventListener('pointerdown', touch, true);
   addEventListener('keydown', touch, true);
+  // A press or a key may have opened the menu: a note gives way at once, not at the next look.
+  const pressed = () => void requestAnimationFrame(notes.look);
+  addEventListener('click', pressed, true);
+  addEventListener('keydown', pressed, true);
   const timer = setInterval(() => {
     if (document.hidden) return;
     notes.look();
@@ -183,6 +187,8 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
       clearInterval(timer);
       removeEventListener('pointerdown', touch, true);
       removeEventListener('keydown', touch, true);
+      removeEventListener('click', pressed, true);
+      removeEventListener('keydown', pressed, true);
       values.dispose();
       bubble.dispose();
       notes.dispose();

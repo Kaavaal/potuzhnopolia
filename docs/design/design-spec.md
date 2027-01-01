@@ -53,7 +53,7 @@ after the button has changed a press does nothing, so a double click buys nothin
 **While a window asks the person its two buttons are in that window and the main button is not there.** One yellow button on the
 screen at a time.
 
-**Hint.** «{Name}, ваш хід!» stands over the dice, or in a free spot when they are out of sight. It goes with the throw and comes
+**Hint.** «{Name}, ваш хід!» stands over the dice, or in a free spot when they are out of sight, never on the open menu. It goes with the throw and comes
 back quietly after 9 s; the dice hop.
 
 **Toast.** It stands over the dice, or on the nearest place without words and pieces. An open card counts as taken: the
@@ -80,9 +80,11 @@ closes by the cross, Esc and a press beside it, and the focus goes back. In a ga
 Звичайно, Самі далі, talk on, both volumes 50%. With friends «Чекати на мене» is grey: «Разом із друзями гра не чекає».
 
 **Places.** Pictures of the 28 buildings in 10 groups, all without scrolling from 868x1070 up. Under a picture: the name and one
-number, «ціна 2,7 млн ₴» while free, «оренда 250 тис ₴» when owned. The owner is the colour of the tile and the sign of the piece;
-the person's own have a thick frame. Floors are a mark on the picture. A group says «у вас 1 з 3» or «усі у гравця {Name}».
-Filters: «Усі 28», «Вільні 11», «Мої 5» and, from the standings, one player. An empty filter says «Поки нічого немає».
+number, «ціна 2,7 млн» while free, «оренда 250 тис» when owned, without the sign ₴, which has no room in a tile (section 2). The
+owner is the colour of the tile and the sign of the piece; the person's own have a thick frame. Floors are a mark on the picture. A
+group says «у вас 1 з 3», «★ усі ваші», «★ усі у Бублика» or «★ усі у гравця {Name}». Filters: «Усі 28», «Вільні 11», «Мої 5» and,
+from the standings, one player, whose share the groups then say; a viewer has no «Мої». Beside them «у вас 12,4 млн ₴». An empty
+filter says «Поки нічого немає». A press opens the card of the place; closed, the card leads back to the same filter and place.
 
 **Place card.** 500 wide at 1440. The name at the left, the building in its small street at the right; the group, one light line,
 who holds the district; «Ціна» and «Оренда» in two columns; «Оренда з поверхами, ₴» as five even columns with a little house that
@@ -280,7 +282,8 @@ sent anywhere by the page itself.
 In the last five rounds of a short game nothing is different from a long one: the round line says «Коло 16 з 20», the last one
 «Останнє коло!».
 
-**The rules window** has one text for both lengths; the round number is the one of the game:
+**The rules window** has one text for both lengths; the round number is the one of the game, on the start screen that of the usual
+game:
 
 1. «Після {limit} кіл перемагають найбільші статки: гроші, ціни місць і поверхи разом. Якщо лишився один гравець, він перемагає
    одразу.»

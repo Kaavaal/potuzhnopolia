@@ -7,8 +7,16 @@ let {
   labelledby,
   onclose,
   wide = false,
+  size,
   children,
-}: { labelledby: string; onclose?: () => void; wide?: boolean; children: Snippet } = $props();
+}: {
+  labelledby: string;
+  onclose?: () => void;
+  wide?: boolean;
+  // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen.
+  size?: 'panel' | 'places';
+  children: Snippet;
+} = $props();
 
 const open = (dialog: HTMLDialogElement) => {
   const from = document.activeElement;
@@ -46,7 +54,7 @@ function press(event: MouseEvent) {
 }
 </script>
 
-<dialog aria-labelledby={labelledby} class={{ wide }} onkeydown={keydown} onclick={press} {@attach open}>
+<dialog aria-labelledby={labelledby} class={[size, { wide, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
   {@render children()}
 </dialog>
 
@@ -72,6 +80,34 @@ function press(event: MouseEvent) {
   }
   dialog.wide {
     width: min(600px, var(--room));
+  }
+  dialog.menu[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    container-type: inline-size;
+  }
+  dialog.places {
+    width: min(
+      1360px,
+      calc(100vw / var(--zoom) - 48px - env(safe-area-inset-left) - env(safe-area-inset-right))
+    );
+  }
+  /* a phone, upright and on its side */
+  @media (max-width: 599.98px),
+    (max-width: 760px) and (min-height: 500.02px),
+    (min-width: 600px) and (max-height: 500px) {
+    dialog.menu {
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      max-height: none;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
   }
   dialog::backdrop {
     background: color-mix(in srgb, var(--color-border) 55%, transparent);

@@ -2,7 +2,7 @@
      words on it, the toasts and the hint are not here: openGame.svelte.ts puts them in and asks this one what it needs. -->
 <script lang="ts">
 import { type Mode, ROUND_LIMIT, type SeatId } from '@game/rules';
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import { type Pad, PHONE } from '../scene/index.js';
@@ -15,14 +15,17 @@ import { giftOf, giftTold, markGiftTold } from './gift.js';
 import { go } from './go.js';
 import Journal from './Journal.svelte';
 import MainButton from './MainButton.svelte';
-import Menu from './Menu.svelte';
+import Menu, { type MenuItem } from './Menu.svelte';
 import { mainButton } from './mainButton.js';
 import { newGame } from './newGame.js';
 import PlaceCard from './PlaceCard.svelte';
+import Places from './Places.svelte';
+import type { PlacesFilter } from './placesList.js';
 import { settling } from './press.js';
 import Recap from './Recap.svelte';
 import Refuse from './Refuse.svelte';
 import Result from './Result.svelte';
+import Rules from './Rules.svelte';
 import SaleWindow from './SaleWindow.svelte';
 import Standings from './Standings.svelte';
 import { zoomOf } from './zoom.js';
@@ -46,9 +49,40 @@ const last = $derived(shown ? shown.round >= ROUND_LIMIT[shown.mode] : false);
 let selected = $state<number | null>(null);
 export function select(space: number | null) {
   selected = space;
+  listed = null;
 }
 
-let journalOpen = $state(false);
+// The window of the menu, and what the places open with.
+let opened = $state<MenuItem | null>(null);
+type From = { filter: PlacesFilter; seat: SeatId | null; space?: number };
+let from = $state.raw<From>({ filter: 'all', seat: null });
+// Where in the places the open card was pressed: it closes back there.
+let listed: From | null = null;
+// What had the focus before the places, for when they close the second time.
+let opener: Element | null = null;
+function openPlaces(next: From) {
+  from = next;
+  opened = 'places';
+}
+const close = () => {
+  opened = null;
+};
+async function pick(space: number, at: From) {
+  opened = null;
+  select(space);
+  listed = { ...at, space };
+  await tick();
+  opener = document.activeElement;
+  // A purchase keeps its card, the space is only marked.
+  root.querySelector<HTMLElement>('.card > .close')?.focus({ preventScroll: true });
+}
+function closeCard() {
+  const back = listed;
+  select(null);
+  if (!back) return;
+  if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+  openPlaces(back);
+}
 
 // The purchase: asked by the choices, and after «Купити» it stays while the purchase is shown.
 let pressed = $state<number | null>(null);
@@ -164,7 +198,7 @@ export function row(seat: SeatId): Element | null {
   return listed?.getBoundingClientRect().width ? listed : root.querySelector(`.order [data-seat="${seat}"]`);
 }
 export const card = (): Element | null => root.querySelector('.card');
-export const plates = (): Element[] => [...root.querySelectorAll('.recap')];
+export const plates = (): Element[] => [...root.querySelectorAll('.recap, .list, .open > .drop')];
 
 let width = $state(0);
 let height = $state(0);
@@ -262,8 +296,10 @@ export const room = () => ({ pad, cover, zoom });
           {last ? uk.head.lastRound : uk.head.round(shown.round, ROUND_LIMIT[shown.mode])}
         </p>
       </header>
-      <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} /></div>
-      <div class="menu-area"><Menu onjournal={() => (journalOpen = true)} /></div>
+      <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} onplaces={(seat) => openPlaces({ filter: seat, seat })} /></div>
+      <div class="menu-area"><Menu
+          onopen={(item) => (item === 'places' ? openPlaces({ filter: 'all', seat: null }) : (opened = item))}
+        /></div>
     </div>
   {/if}
 
@@ -298,7 +334,7 @@ export const room = () => ({ pad, cover, zoom });
         {:else if asking?.show === bidding}
           {@render bidding()}
         {:else if selected !== null}
-          <PlaceCard {view} {shown} {picture} space={selected} onclose={() => (selected = null)} />
+          <PlaceCard {view} {shown} {picture} space={selected} onclose={closeCard} />
         {:else if !asking && view.recap}
           <Recap {view} {shown} />
         {/if}
@@ -307,7 +343,13 @@ export const room = () => ({ pad, cover, zoom });
 
     {#if asking?.show === present}{@render present()}
     {:else if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
-    {#if journalOpen}<Journal {view} onclose={() => (journalOpen = false)} />{/if}
+    {#if opened === 'places'}
+      <Places {view} {shown} {from} marked={asked} onpick={pick} onclose={close} />
+    {:else if opened === 'journal'}
+      <Journal {view} onclose={close} />
+    {:else if opened === 'rules'}
+      <Rules {view} mode={shown.mode} onclose={close} />
+    {/if}
   {/if}
   <ConnectionPlate {view} />
 </div>

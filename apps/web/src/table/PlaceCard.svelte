@@ -98,7 +98,11 @@ const fit = (_name: string) => (title: HTMLElement) => {
 let card = $state<HTMLElement>();
 
 function key(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !asks && !event.defaultPrevented) return onclose?.();
+  if (event.key === 'Escape' && !asks && !event.defaultPrevented) {
+    // Else the same key also closes the window that opens instead of the card.
+    event.preventDefault();
+    return onclose?.();
+  }
   if (event.key !== 'Tab' || !asks || document.querySelector('dialog[open]')) return;
   // With nothing to answer now the rest of the page is free.
   if (!card?.querySelector('.act button:enabled')) return;
