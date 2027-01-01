@@ -39,6 +39,8 @@ export class Store implements GameView, BoardView {
   sale = $state.raw<Sale | null>(null);
   bids = $state.raw<Bids>({});
   drawn = $state.raw<Drawn | null>(null);
+  finale = $state.raw(false);
+  book = $state.raw<GameEvent[] | null>(null);
 
   // The version at the end of the queue, what this browser has; null asks the next hello for a snapshot.
   version: number | null = null;
@@ -120,6 +122,10 @@ export class Store implements GameView, BoardView {
 
   back() {
     this.send({ type: 'back' });
+  }
+
+  closeFinale() {
+    this.finale = false;
   }
 
   closeRecap() {

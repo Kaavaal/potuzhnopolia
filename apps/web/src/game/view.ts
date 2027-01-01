@@ -1,7 +1,7 @@
 // What a component may read and call: nothing else of game/, api/ or listen/ is for table/. over/ and the scene take
 // BoardView. To build against the recorded game without a room: `pnpm --filter @game/web dev`, then `/?recorded`.
 import type { ServerMessage } from '@game/protocol';
-import type { Action, CardId, GameState, SeatId } from '@game/rules';
+import type { Action, CardId, GameEvent, GameState, SeatId } from '@game/rules';
 import type { ConnectionState } from '../api/connection.js';
 
 export type { ConnectionState };
@@ -96,6 +96,11 @@ export interface GameView {
   readonly sale: Sale | null;
   readonly bids: Bids;
   readonly drawn: Drawn | null;
+  // The podium stands on the board: first alone, while `playing`, then beside the result until `closeFinale`.
+  readonly finale: boolean;
+  // Every event of the game once it is over; null when this page has missed a part of it.
+  readonly book: readonly GameEvent[] | null;
+  closeFinale(): void;
   closeRecap(): void;
   closeSale(): void;
   closeDrawn(): void;
