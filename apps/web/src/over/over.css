@@ -382,3 +382,8 @@
     transition: none;
   }
 }
+
+/* the podium has the square for itself */
+body.finale :is(.over-labels, .over-note, .over-say, .over-values) {
+  visibility: hidden;
+}

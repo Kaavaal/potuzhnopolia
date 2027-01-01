@@ -3,6 +3,9 @@ import type { Pad, Party } from './types.js';
 
 // The black and the dark blue seat get light sparks: they are seen in the evening sky.
 export const SPARKS = ['#ff5b3a', '#5f93ff', '#ff62c6', '#ffe9b0'];
+// The evening over the square on the picture to keep, from the sky down, and the soft light behind the piece.
+export const EVENING = ['#4a5596', '#8d86b6', '#f0b48c'];
+export const GLOW = ['rgb(255 236 170 / 85%)', 'rgb(255 236 170 / 0%)'] as const;
 // Where the fireworks open, in per cent of the room that is left.
 const SKY = [
   [14, 16],

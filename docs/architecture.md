@@ -122,14 +122,15 @@ apps/web/                       @game/web
                                 off the first state and remembers that it was told; go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
-  src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts
+  src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
+                                finale.ts
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
-  src/finale/                   the facts of this game, the picture to save
+  src/finale/                   the facts of this game, the line of a bot that has won, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import
   src/scene/lookInput.ts        the look's inputs from the board and the state, the map of space types
-  src/scene/still.ts            the still board without WebGL
+  src/scene/still.ts            the still board without WebGL; podium.ts is its finale
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound, the table and its windows in Chromium:
@@ -289,8 +290,9 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
-| `listen/book.ts` | remembers the facts of this game for the finale | no |
+| `listen/book.ts` | remembers the events of this game for the facts of the result; none when the page has missed a part | no |
 | `over/` | the coins and sums of a payment, the stamp «Продано!»; the rest of it is drawn from `shown` and the toast | no |
+| `listen/finale.ts` | the podium after the last event, which then stays beside the result; tells the sounds when the winner stands | until everybody stands, or a press |
 
 Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
 other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right
@@ -343,7 +345,7 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `tradeDeclined` | | toast | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
 | `turnStarted` | `turn(seat)`; in a new round `day()` and, in the last one, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
-| `gameFinished` | `turn(-1)`; from slice 9 `party.start(order, ranks)` | the finale, then the result window | the win, fireworks |
+| `gameFinished` | `turn(-1)`, `party.start(order, places)` | the finale, then the result window | the win when the winner stands, fireworks |
 
 The space of the open card, of a purchase and of an auction is marked and brought into sight (`highlight`, `reveal`,
 `leave`) from the state on the screen, as the windows are, so it is right after a reload too. Before the scene has loaded
@@ -365,7 +367,7 @@ mock-up's page uses and `reset`, which shows a snapshot at once:
 | a turn | `roll`, `move`, `jump`, `hop`, `tow`, `pay`, `raiseFlag`, `sync`, `reset`, `highlight`, `turn`, `armed`, `showDice`, `setFast` |
 | camera | `setMode`, `usualView`, `zoomBy`, `holdZoom`, `pan`, `camera`, `setPad`, `reveal`, `leave`, `intro`, `skipIntro` |
 | light and world | `day`, `worldEvent`, `rare`, `recast` |
-| finale | `party.start`, `party.fire`, `party.skip`, `party.stop`, `party.pad`: on the wrapper from slice 9 |
+| finale | `party.start`, `party.fire`, `party.skip`, `party.stop`, `party.pad`. After a lost context the still board stands the same podium |
 | for the layer above | `space`, `tileOf`, `boxes`, `head`, `diceBox`, `dicePoint`, `show` (the picture in a card) |
 | life | `loadScene`, `dispose`, `stats` |
 
@@ -422,7 +424,7 @@ so the list is checked against the folder first.
 | --- | --- |
 | `src/table-scene.js`, `src/table-models.js`, `src/table-card.js` | board, camera, dice, moves; the picture in a place's card |
 | `src/table-town.js`, `src/table-fx.js` | the town in the middle; dice and coins, reactions of the scene |
-| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera. Moved with the scene, which imports it; it is first started in slice 9 |
+| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera. Moved with the scene. Changed on the way: a bankrupt piece comes back for it, and the camera does not stop half way when the window changes |
 | `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
 | `pieces/` | the four pieces, their walk, gestures and the tow truck |
 | `world/` | the world "Вся Україна", its light and events |

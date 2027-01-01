@@ -80,7 +80,8 @@ const CHOICE: Choice = {
   tradeAccepted: none,
   tradeDeclined: none,
   turnStarted: none,
-  gameFinished: ({ winner }) => [winner, { event: 'win' }],
+  // The winner's line stands in the result (finale/line.ts).
+  gameFinished: none,
 };
 
 const QUIET = 'quietBots';
@@ -177,6 +178,7 @@ export function talk(
     name: 'talk',
     hear(event: GameEvent, shown: GameState, after: GameState) {
       clearTimeout(thinking);
+      if (event.type === 'gameFinished') return drop();
       voices ??= meet(shown);
       if (event.type === 'turnStarted') thought = false;
       const me = store.yourSeat;

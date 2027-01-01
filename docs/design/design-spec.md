@@ -276,21 +276,26 @@ straight ahead into the pound.
 
 **The finale.** After the last event the camera rises over the board and comes down to the square: evening, a podium for three,
 the fourth claps beside it, fireworks in the colours of the players. Any press or key goes on, «Пропустити» says so. With reduced
-motion the picture stands still; without WebGL the podium is flat. Not longer than about 10 s.
+motion the picture stands still for a moment; without WebGL the podium is flat. Not longer than about 10 s. A player who went
+bankrupt comes back for it. In a hidden tab and in a game opened after its end there is no finale, the result is shown at once.
+The podium stays beside the result until that is closed; then the camera goes back to where it was.
 
 **The result**, one window for both lengths, beside the podium on a wide window and below it on a phone:
 
 - title: «{Name}, місто ваше!», «Перемагає {Name}» or, with equal places, «Нічия! Місто ділять …»; under it the winner's own line
-  when a bot has won
+  when a bot has won, the same after a reload
 - one line for the person: «Попереду на {sum}. Сусіди плескають стоячи.» or «Ви другі, бракувало {sum}. Гарно зіграли, реванш
   чекає.»; after a bankruptcy «Ви збанкрутували на колі {round}», or «Ви збанкрутували» when the page did not see the round
-  (opened or reloaded after it)
+  (opened or reloaded after it). A draw: «Рівно до гривні. Таке ще треба зуміти.»; equal net worth and less cash: «Статки рівні,
+  вирішили гроші.»
 - why it ended: «Минуло 40 кіл, рахуємо статки», «Минуло 20 кіл, рахуємо статки», «Усі інші збанкрутували»
 - the person's piece, name, place and net worth, large; a viewer sees the winner's
 - four rows: place, piece, name, net worth, «гроші + місця + поверхи» with the three sums; a bankrupt row says «банкрут»: the
   state does not keep the round of a bankruptcy
 - up to four facts of this very game: «Найбагатше місце», «Найбільша оренда», «Найневдаліша мить», «Найкращий улов»; when one is
-  missing, «Ваш шлях»
+  missing, «Ваш шлях». They are the person's moments, for a viewer the winner's. A page that has missed a part of the game tells
+  only «Найбагатше місце», which the last state proves: the largest of a part may be wrong. The events a page gets with the
+  state (the last 40) count as seen
 - buttons: the length just played is yellow, «Ще одна швидка гра» or «Ще одна звичайна гра»; the other length is quiet, «Звичайна
   гра, 40 кіл» or «Швидка гра, 20 кіл»; «Зберегти картку»; «Поділитися» where the browser can share a file. With friends a new
   game opens a new gathering table
@@ -300,8 +305,9 @@ When net worth and cash are both equal the rules still name a winner, the lower 
 equal places.
 
 **The card** is a picture of 1080x1350 made in the browser: the title of the game, the square in the evening, the person's piece
-on its step, place, name, net worth, the facts. It has names instead of «ви», because other people will look at it. Nothing is
-sent anywhere by the page itself.
+on its step, place, name, net worth, the facts; for a viewer it is the winner's. Under the name: «місто викуплено», «перемога
+навпіл» or «перемагає {name}». It has names instead of «ви», because other people will look at it. Nothing is sent anywhere by
+the page itself. The button says «Готуємо картку…», «Збережено» or «Не вийшло».
 
 In the last five rounds of a short game nothing is different from a long one: the round line says «Коло 16 з 20», the last one
 «Останнє коло!».

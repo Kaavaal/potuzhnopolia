@@ -101,7 +101,6 @@ describe('what the bots say of', () => {
     ['the pound', { type: 'sentToJail', seat: 3 }, 3, 'tow'],
     ['a floor', { type: 'floorBuilt', seat: 1, space: 1, cost: 500_000 }, 1, 'build'],
     ['a bankruptcy', { type: 'wentBankrupt', seat: 2, creditor: null, place: 4 }, 2, 'bankrupt'],
-    ['a win', { type: 'gameFinished', reason: 'round_limit', winner: 3, standings: [] }, 3, 'win'],
   ])('%s', (_, event, seat, spoken) => {
     const { hear, pass, said } = page();
     hear(event, START);
@@ -323,6 +322,17 @@ describe('over a whole game of the engine', () => {
       expect(one.until).toBeLessThanOrEqual(said[i + 1]?.at ?? Number.POSITIVE_INFINITY);
     });
   });
+});
+
+it('the end of the game takes the bubble away: the winner speaks in the result', () => {
+  const at = page();
+  at.hear(bought(1), START);
+  at.pass(100);
+  expect(at.on()).not.toBeNull();
+  at.hear({ type: 'gameFinished', reason: 'round_limit', winner: 3, standings: [] }, START);
+  expect(at.on()).toBeNull();
+  at.pass(60_000);
+  expect(at.said).toHaveLength(1);
 });
 
 describe('a talk that throws', () => {
