@@ -163,9 +163,12 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     paid = null;
   }
 
+  // With «Чекати на мене» the last message of a bot's turn is there until the person goes on, in a hurried turn too.
+  const stays = () => pace.botsTurn && pace.stops;
+
   function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
     // The play-out is not announced, the recap says what happened.
-    if (pace.hurried) return;
+    if (pace.hurried && !(pace.rushing && stays())) return;
     const toast: Toast = { ...said, at: AT[type] ?? 'board' };
     if (!refusal) {
       store.toast = toast;
@@ -176,7 +179,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     // The sum stays over the dice while the piece walks.
     if (type === 'rolled') return pace.sleep(pace.quick ? QUICK_SUM : ms);
     return pace.read(ms, `${said.title} ${said.note ?? ''}`).then(() => {
-      if (store.toast === toast) store.toast = null;
+      if (store.toast === toast && !stays()) store.toast = null;
     });
   }
 
@@ -195,7 +198,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   return {
     name: 'toasts',
     hear(event, shown, after) {
-      if (event.type !== 'moved' && !refusal) store.toast = null;
+      if (!refusal && !(event.type === 'moved' && store.toast?.at === 'dice')) store.toast = null;
       settle(event, shown);
       switch (event.type) {
         case 'deedSold':

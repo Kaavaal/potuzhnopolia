@@ -283,7 +283,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
-| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come), the live region | only its reading time |
+| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a bot's message, when the next event is shown), the live region | only its reading time |
 | `listen/auction.ts` | the last answer of each seat for the auction window, the live region | no |
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
@@ -296,15 +296,16 @@ other. Windows (purchase, auction, trade, pound, building) are not subscribers: 
 after a reload too.
 
 **Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
-speed of a piece. Every pause goes through its `sleep()`, every movement gets its factor. A person's turn, the own one or a
-friend's, has one pace. In an auction a bot answers at the bots' pace in every turn: playback waits before it tells its `bidPlaced` or
-`bidPassed`, so the sound, the window and the live region come together.
+speed of a piece. Every pause goes through its `sleep()`, every movement gets its factor; a long walk gets a higher one, so that
+it ends within the 10 s of a subscriber. A person's turn, the own one or a friend's, has one pace. In an auction
+a bot answers at the bots' pace in every turn: playback waits before it tells its `bidPlaced` or `bidPassed`, so the sound, the
+window and the live region come together.
 
 | Control | Effect |
 | --- | --- |
 | «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, their bids in a person's turn too; at once, also for the pause that runs; a walk that has begun keeps its speed |
 | «Миттєво» | the bots' events are applied without animation, but `auctionWon` and `auctionUnsold` are shown: a person was asked in that auction; the recap says what happened |
-| «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
+| «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
 | an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, and only in a game with one person |
