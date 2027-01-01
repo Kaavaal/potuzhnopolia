@@ -306,16 +306,33 @@ test('the rules from the start screen', async ({ page }) => {
   await expect(page).toHaveURL('/');
 });
 
-test('on a phone on its side the rules stand right under the button of the game', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto('/');
-  const go = await page.getByRole('button', { name: 'Звичайна гра' }).boundingBox();
-  const ask = await page.getByRole('button', { name: 'Правила' }).boundingBox();
-  if (!go || !ask) throw new Error('no buttons');
-  const gap = ask.y - go.y - go.height;
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThan(20);
-});
+for (const [width, height] of [
+  [844, 390],
+  [667, 375],
+] as const) {
+  test(`on a phone on its side nothing covers the buttons of the start screen at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const go = page.getByRole('button', { name: 'Звичайна гра' });
+    const ask = page.getByRole('button', { name: 'Правила' });
+    for (const button of [go, ask]) {
+      await button.scrollIntoViewIfNeeded();
+      const open = await button.evaluate((node) => {
+        const { left, right, top, bottom } = node.getBoundingClientRect();
+        return [left + 4, right - 4].map((x) => node.contains(document.elementFromPoint(x, (top + bottom) / 2)));
+      });
+      expect(open).toEqual([true, true]);
+    }
+    const [above, below] = [await go.boundingBox(), await ask.boundingBox()];
+    if (!above || !below) throw new Error('no buttons');
+    const gap = below.y - above.y - above.height;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(20);
+  });
+}
 
 test('the bots wait while a window is open and go on after it', async ({ page }) => {
   await page.clock.install();

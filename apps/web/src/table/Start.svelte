@@ -388,7 +388,7 @@ let height = $state(0);
       font-size: 13px;
     }
     .ask {
-      grid-row: 7;
+      grid-area: 7 / 1 / 8 / 3;
       margin-top: 8px;
     }
   }
