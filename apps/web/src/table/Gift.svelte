@@ -90,11 +90,11 @@ const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
   /* a phone on its side: the whole window in sight */
   @media (max-height: 500px) {
     .gift {
-      gap: 6px;
-      padding: 10px 16px 12px;
+      gap: 4px;
+      padding: 8px 16px 10px;
     }
     .pic {
-      max-width: 96px;
+      max-width: 76px;
     }
     .others {
       gap: 2px;

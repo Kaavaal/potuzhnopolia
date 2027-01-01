@@ -126,6 +126,8 @@ const line = $derived.by(() => {
 <style>
   .result {
     display: grid;
+    /* a long sum must not make the window wider than the phone */
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 26px 28px 24px;
   }
@@ -143,6 +145,7 @@ const line = $derived.by(() => {
   }
   .large {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 14px;
     padding: 12px 16px;
@@ -228,6 +231,48 @@ const line = $derived.by(() => {
     display: grid;
     gap: 10px;
     margin-top: 4px;
+  }
+  /* a phone on its side: the four rows beside the rest, so that both buttons are in sight */
+  @media (min-width: 600px) and (max-height: 500px) {
+    .result {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 4px 12px;
+      padding: 10px 12px 12px;
+    }
+    .result > * {
+      grid-column: 1;
+    }
+    .result > ol {
+      grid-area: 1 / 2 / 7 / 3;
+      align-content: center;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    .line {
+      font-size: 15px;
+    }
+    .large {
+      gap: 4px 10px;
+      padding: 6px 10px;
+    }
+    .large img {
+      width: 40px;
+    }
+    li {
+      gap: 1px 6px;
+      padding: 4px 8px 4px 6px;
+      font-size: 14px;
+      --tok: 22px;
+    }
+    .again {
+      gap: 7px;
+      margin-top: 0;
+    }
+    .again button {
+      min-height: 44px;
+      font-size: 15px;
+    }
   }
   @media (max-width: 599.98px) {
     .result {

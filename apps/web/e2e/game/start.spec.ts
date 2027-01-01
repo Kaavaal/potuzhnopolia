@@ -1,14 +1,15 @@
-// The start screen of a phone on its side: the pieces beside the name, nothing over anything (design-spec.md section 7).
+// The start screen of a phone, upright and on its side: all in sight, nothing over anything (design-spec.md section 7).
 import { expect, test } from '@playwright/test';
 import { startServer } from './server.js';
 
 test.describe.configure({ mode: 'parallel' });
 
 for (const [width, height] of [
+  [390, 844],
   [844, 390],
   [667, 375],
 ] as const) {
-  test(`the start screen of a phone on its side, ${width}x${height}`, async ({ page }) => {
+  test(`the start screen of a phone, ${width}x${height}`, async ({ page }) => {
     const server = await startServer('the Node spare', 'evening');
     try {
       await page.setViewportSize({ width, height });
