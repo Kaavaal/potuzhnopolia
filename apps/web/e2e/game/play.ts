@@ -14,7 +14,7 @@ const answers = (page: Page) => [
 ];
 
 // The clock of the page is the port through which a test makes the pauses short: the page knows nothing of it.
-const PAUSE = 700;
+export const PAUSE = 700;
 // A game where nothing can be pressed for this much real time stands still: it fails here, not at the test's limit.
 const STILL = 20_000;
 
@@ -29,6 +29,22 @@ export async function start(page: Page, url: string, mode: Mode = 'long') {
 
 export const result = (page: Page) => page.locator('#result-title');
 
+// Presses the first thing the game asks for. Gives back what kept it from that, '' after a press, null when nothing asks.
+export async function press(page: Page): Promise<string | null> {
+  for (const target of answers(page)) {
+    // One look that never waits: the button may go before the next call.
+    const button = target.and(page.locator(':enabled'));
+    if (!(await button.isVisible())) continue;
+    // The clock of the page runs on meanwhile: in an auction «До мого ходу» may go just before the press.
+    // A press on a button that is gone or covered gives up, and the loop looks again.
+    return button.click({ timeout: 2000 }).then(
+      () => '',
+      (error: Error) => error.message,
+    );
+  }
+  return null;
+}
+
 // Presses what the game asks until `there` says to stop.
 export async function play(page: Page, there: () => Promise<boolean>) {
   let pressed = Date.now();
@@ -36,23 +52,9 @@ export async function play(page: Page, there: () => Promise<boolean>) {
   for (let step = 0; step < 1500; step++) {
     await page.clock.runFor(PAUSE);
     if (await there()) return;
-    for (const target of answers(page)) {
-      // One look that never waits: the button may go before the next call.
-      const button = target.and(page.locator(':enabled'));
-      if (!(await button.isVisible())) continue;
-      // The clock of the page runs on meanwhile: in an auction «До мого ходу» may go just before the press.
-      // A press on a button that is gone or covered gives up, and the loop looks again.
-      await button.click({ timeout: 2000 }).then(
-        () => {
-          pressed = Date.now();
-          refused = '';
-        },
-        (error: Error) => {
-          refused = error.message;
-        },
-      );
-      break;
-    }
+    const kept = await press(page);
+    if (kept === '') pressed = Date.now();
+    if (kept !== null) refused = kept;
     if (Date.now() - pressed > STILL) {
       const screen = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
       throw new Error(`the game stands still\n${refused}\non the screen: ${screen}`);
