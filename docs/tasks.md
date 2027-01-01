@@ -119,6 +119,8 @@ Everything is shown on one machine with two browsers. From two networks it needs
 | 7.3 Talk | bubbles, silence, live region; ten names of bots with their forms; the lines about building say поверх, not дім | AC-31, AC-42 whole | a bold bot after it bought a district |
 | 7.4 World and camera | the flight, camera buttons, keys and gestures, names and prices at every zoom, time of day by the round of either length, world events, the town, the scene that rests | AC-29, AC-30, AC-55 | round 1 in the morning, the last round in the evening |
 
+7.3 is modules only: the assembly of the page (task 1.5c) mounts `over/` and connects `talk`, the switch «Тиша ботів» comes with the settings window of 7.2.
+
 ## Slice 8. Trade
 
 **Result:** before the dice a person offers a deal to a bot or a friend and sees at once what the bot will say; bots come with
@@ -138,7 +140,7 @@ offers of their own.
 | --- | --- | --- | --- |
 | 9.1 Sound | the sounds of the mock-up as a subscriber, the button in the head, two volumes in the settings, start with the first press | AC-58 | a round with the eyes closed |
 | 9.2 Tour | five steps over the real controls, once per browser and from the menu «Як грати» | AC-57 | the first start in a clean browser |
-| 9.3 Finale | the podium and the fireworks, the result with four facts of this game, the picture to save or share | AC-49 | win a short game and keep the picture |
+| 9.3 Finale | the podium and the fireworks, the result with the winner's own line and four facts of this game, the picture to save or share | AC-49 | win a short game and keep the picture |
 
 9.2 comes after 9.1: its step about the menu speaks of the volume.
 

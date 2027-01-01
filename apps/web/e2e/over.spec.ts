@@ -499,8 +499,13 @@ test('one bubble at a time, no press is caught, and hush takes it away', async (
   await expect(bubble).toBeHidden();
 });
 
-test('a window that asks has no bubble over it, the line is still said', async ({ page }) => {
+test('under a modal window a line is neither shown nor in the accessibility tree', async ({ page }) => {
   await open(page, '?page');
+  const cdp = await page.context().newCDPSession(page);
+  const readable = async () => {
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+    return nodes.some((node) => !node.ignored && node.name?.value === 'Пампушка: Перший.');
+  };
   await page.evaluate(() => {
     const asking = document.createElement('dialog');
     document.body.append(asking);
@@ -508,9 +513,10 @@ test('a window that asks has no bubble over it, the line is still said', async (
     dev.say(1, 'Перший.');
   });
   await expect(page.locator('.over-say')).toBeHidden();
-  await expect(page.locator('.over-said')).toHaveText('Пампушка: Перший.');
+  expect(await readable()).toBe(false);
   await page.evaluate(() => document.querySelector('dialog')?.close());
   await expect(page.locator('.over-say')).toBeVisible();
+  await expect.poll(readable).toBe(true);
 });
 
 test('what comes to stand on the bubble moves it, and with no place left it is not seen', async ({ page }) => {

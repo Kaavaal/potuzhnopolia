@@ -1,6 +1,7 @@
 // A bot's line over the board, and its own live region (design-spec.md sections 6 and 14). It stands at the piece of the
 // bot, or at its row in the standings when the piece is out of sight or a price would be covered. It never lies on a
-// price, a button or a card: without such a place it is only said to the screen reader.
+// price, a button or a card: without such a place it is only said to the screen reader, and under a modal window
+// neither shown nor announced (talk/README.md).
 import type { Piece, SeatId } from '@game/rules';
 import { sign } from '../scene/still.js';
 import { type Around, boxOf } from './notes.js';
@@ -154,7 +155,7 @@ export function createBubble(page: Element, { around, head, row }: BubbleOptions
   // on one, wide before narrow.
   function find(seat: SeatId): Place | null {
     const near = around();
-    // A window that asks takes the whole page.
+    // A modal window takes the whole page.
     if (document.querySelector('dialog:modal')) return null;
     const whole: Box = [0, 0, innerWidth, innerHeight];
     const table = row(seat);

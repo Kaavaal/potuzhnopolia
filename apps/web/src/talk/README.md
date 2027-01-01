@@ -23,8 +23,11 @@
    `aria-live="polite"` element, apart from the game news, so that the two do not overwrite each other. «Тиша» silences it too.
 9. **Look.** At most 25 characters wide, two lines, no clicks caught, stays with its piece, no animation with reduced motion.
    It never lies on a price, a button or a card: where only that finds room it is narrower and in more lines, its tail
-   is drawn only where it reaches the piece or the row, and with no place at all, or under a window that asks, the line
-   is only said to the screen reader.
+   is drawn only where it reaches the piece or the row, and with no place at all the line is only said to the
+   screen reader.
+10. **Under a modal window** a line is neither shown nor announced: the page behind the window is inert. That is accepted
+    for a window the person has opened. One open point: the winner's own line belongs in the result window
+    (design-spec.md section 12) and comes with the finale, task 9.3.
 
 ## Events and who speaks
 
