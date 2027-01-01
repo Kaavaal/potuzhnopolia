@@ -164,6 +164,23 @@ test('a floor is told with the new rent, and stands on the board, the card and t
   await expect(page.locator('.card .floors p')).toHaveCount(0);
 });
 
+test('after the fifth floor from the card a second Space does not end the turn', async ({ page }) => {
+  await page.clock.install();
+  const table = await room(page, game([4, 4, 4]));
+  await told(page);
+  await read(page, 6);
+  await page.clock.runFor(700);
+  await page.locator('.card .floor').focus();
+  await page.keyboard.press('Space');
+  await told(page);
+  expect(floorsOf(table.state)).toEqual([5, 4, 4]);
+  await expect(page.locator('.card .floor')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await told(page);
+  expect(table.acts).toEqual([{ type: 'build', space: 6 }]);
+  await expect(bar(page)).toHaveCount(2);
+});
+
 // The card of a place in each state of the table of section 9.
 for (const [what, state, line, button] of [
   ['too little cash', game([0, 0, 0], COST - 200_000), uk.build.cash(money(200_000)), 'true'],
