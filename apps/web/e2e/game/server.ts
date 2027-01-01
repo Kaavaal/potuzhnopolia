@@ -11,16 +11,16 @@ import { fileURLToPath } from 'node:url';
 const home = fileURLToPath(new URL('../../../server/', import.meta.url));
 
 export const SHELLS = {
-  'the local engine of Durable Objects': (port: number, data: string, seed: string) => ({
+  'the local engine of Durable Objects': (port: number, data: string, seed: string, short: boolean) => ({
     args: [
-      'node_modules/wrangler/bin/wrangler.js',
-      ...['dev', '--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0'],
+      ...['node_modules/wrangler/bin/wrangler.js', 'dev', ...(short ? ['test/shells/shortWorker.ts'] : [])],
+      ...['--ip', '127.0.0.1', '--port', String(port), '--inspector-port', '0'],
       ...['--persist-to', data, '--var', `CHANCE_SEED:${seed}`],
     ],
     env: { X_LOCAL_EXPLORER: 'false' },
   }),
-  'the Node spare': (port: number, data: string, seed: string) => ({
-    args: ['--import', './ts-hooks.js', 'src/shell/node.ts'],
+  'the Node spare': (port: number, data: string, seed: string, short: boolean) => ({
+    args: ['--import', './ts-hooks.js', short ? 'test/shells/shortNode.ts' : 'src/shell/node.ts'],
     env: { PORT: String(port), DATA_DIR: data, CHANCE_SEED: seed },
   }),
 };
@@ -35,14 +35,15 @@ async function freePort() {
   return port;
 }
 
-export async function startServer(shell: Shell, seed: string) {
+// `short`: a person is waited for 2 s, by the servers that the tests of the shells start too.
+export async function startServer(shell: Shell, seed: string, short = false) {
   const data = mkdtempSync(join(tmpdir(), 'game-'));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   let child: ChildProcess;
 
   async function start() {
-    const { args, env } = SHELLS[shell](port, data, seed);
+    const { args, env } = SHELLS[shell](port, data, seed, short);
     // A process group of its own, so that the children of wrangler go with it.
     child = spawn(process.execPath, args, {
       cwd: home,
