@@ -10,8 +10,6 @@ export interface Playback {
   ready: boolean;
   // Playback stands after a bot's turn until «Далі».
   waits?: boolean;
-  // Seconds a friend has left to decide.
-  left?: number;
 }
 
 export interface Main {
@@ -20,6 +18,8 @@ export interface Main {
   kind: 'move' | 'skip' | 'next' | 'friend' | 'again';
   action?: Action;
   off: boolean;
+  // Whose time stands on it, when somebody is waited for.
+  seat?: SeatId;
 }
 
 // These are answered in the window that asks, so the main button is not there.
@@ -38,7 +38,7 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 export function mainButton(
   shown: GameState | null,
   yourSeat: SeatId | null,
-  { playing, ready, waits, left }: Playback,
+  { playing, ready, waits }: Playback,
 ): Main | null {
   if (!shown) return null;
   if (shown.status === 'finished' && !playing) return { kind: 'again', label: uk.button.again, off: false };
@@ -53,17 +53,21 @@ export function mainButton(
     if (mine.some((action) => ASKED.includes(action.type))) return null;
     for (const type of MOVES) {
       const action = mine.find((other) => other.type === type);
-      if (action) return { kind: 'move', label: LABELS[type](), action, off: !ready };
+      if (action) return { kind: 'move', label: LABELS[type](), action, off: !ready, seat: yourSeat };
     }
   }
-  if (shown.trade?.from === yourSeat) return { kind: 'friend', label: uk.button.awaiting, off: true };
+  if (shown.trade?.from === yourSeat) {
+    return { kind: 'friend', label: uk.button.awaiting, off: true, seat: shown.trade.to };
+  }
   const decides = shown.auction || shown.trade ? actor(shown) : shown.turn;
   // The person's own bid or the result after it, while it is being shown: the turn is another's.
   const seat = shown.auction && decides === yourSeat ? shown.turn : decides;
   // The person's own throw, while it is being shown.
-  if (seat === yourSeat) return { kind: 'move', label: uk.button.roll, off: true };
+  if (seat === yourSeat) return { kind: 'move', label: uk.button.roll, off: true, seat };
   const other = shown.seats[seat] as GameState['seats'][number];
-  if (other.kind === 'bot') return { kind: 'skip', label: uk.button.skip, off: !playing };
-  const time = left === undefined ? '' : ` · ${clock(left)}`;
-  return { kind: 'friend', label: `${uk.button.friendTurn(other.name)}${time}`, off: true };
+  if (other.kind === 'bot') {
+    const label = shown.seats[yourSeat]?.bankrupt ? uk.friends.skip : uk.button.skip;
+    return { kind: 'skip', label, off: !playing, seat: yourSeat };
+  }
+  return { kind: 'friend', label: uk.button.friendTurn(other.name), off: true, seat };
 }

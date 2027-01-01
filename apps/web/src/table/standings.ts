@@ -1,7 +1,8 @@
 // The rows of the standings (design-spec.md section 3): the order and the worth are the engine's.
+import type { TableSeat } from '@game/protocol';
 import { type GameState, GROUPS, netWorth, type SeatId, standings } from '@game/rules';
 
-export type Mark = 'turn' | 'jail' | 'away' | 'bankrupt';
+export type Mark = 'turn' | 'jail' | 'away' | 'offline' | 'bankrupt';
 
 export interface StandingRow {
   seat: SeatId;
@@ -24,15 +25,16 @@ export interface StandingRow {
   groups: { id: string; key: string; spaces: number[]; whole: boolean }[];
 }
 
-export function markOf(state: GameState, seat: SeatId, away: boolean): Mark | null {
+export function markOf(state: GameState, seat: SeatId, here?: TableSeat): Mark | null {
   const { bankrupt, inJail } = state.seats[seat] as GameState['seats'][number];
   if (bankrupt) return 'bankrupt';
   if (state.status === 'active' && state.turn === seat) return 'turn';
-  if (inJail) return 'jail';
-  return away ? 'away' : null;
+  if (here?.away) return 'away';
+  if (here?.online === false && state.status === 'active') return 'offline';
+  return inJail ? 'jail' : null;
 }
 
-export function standingRows(state: GameState, away: (seat: SeatId) => boolean = () => false): StandingRow[] {
+export function standingRows(state: GameState, table: readonly TableSeat[] = []): StandingRow[] {
   const order = standings(state);
   const worth = order.map(({ seat }) => netWorth(state, seat));
   return order.map(({ seat, place }, i) => {
@@ -55,7 +57,7 @@ export function standingRows(state: GameState, away: (seat: SeatId) => boolean =
       netWorth: mine,
       cash,
       gap: i === 0 ? top - (worth[1] ?? top) : top - mine,
-      mark: markOf(state, seat, away(seat)),
+      mark: markOf(state, seat, table[seat]),
       places: groups.reduce((all, group) => all + group.spaces.length, 0),
       // A star is for a district, not for all transport.
       stars: groups.filter((group) => group.whole && /^\d$/.test(group.key)).length,

@@ -18,7 +18,7 @@ let { view }: { view: GameView } = $props();
     <h2>{uk.connection.outdated}</h2>
     <button class="primary" type="button" onclick={() => location.reload()}>{uk.connection.reload}</button>
   </div>
-{:else if !view.shown}
+{:else if !view.shown && !view.gathering}
   <p class="middle plate" role="status">{uk.connection.loading}</p>
 {/if}
 

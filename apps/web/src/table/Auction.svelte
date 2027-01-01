@@ -12,6 +12,7 @@ import { cardFacts } from './card.js';
 import { clock } from './mainButton.js';
 import PlaceCard from './PlaceCard.svelte';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
 let {
@@ -54,17 +55,7 @@ const line = $derived.by(() => {
 const left = $derived(me ? me.cash - (me.id === lot.leader ? lot.price : next) : 0);
 
 // With friends the room says how long the seat that is asked may think.
-let seconds = $state<number | null>(null);
-$effect(() => {
-  seconds = null;
-  const until = view.deadline?.until;
-  if (until === undefined) return;
-  const tick = () => (seconds = Math.max(0, Math.ceil((until - performance.now()) / 1000)));
-  tick();
-  const timer = setInterval(tick, 250);
-  return () => clearInterval(timer);
-});
-const time = $derived(seconds !== null && view.deadline?.seat === lot.seat ? clock(seconds) : '');
+const time = $derived(view.left?.seat === lot.seat ? clock(view.left.seconds) : '');
 
 const rent = $derived.by(() => {
   const now = cardFacts(shown, lot.space, view.yourSeat).rent;
@@ -127,7 +118,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
         <div class="act" {@attach settling(ask, SETTLES_IN)} {@attach focusTitle(ask)}>
           <button class="primary" type="button" disabled={!mayBid || !view.ready} onclick={() => view.act({ type: 'bid' })}>
             {leader ? uk.auction.raise(money(next)) : uk.auction.open(money(next))}
-            {#if time && mayBid}<small>{time}</small>{/if}
+            {#if time && mayBid}<small><TimeLeft {view} /></small>{/if}
           </button>
           <button class="quiet" type="button" disabled={!mayPass || !view.ready} onclick={() => view.act({ type: 'pass' })}>
             {uk.auction.pass}

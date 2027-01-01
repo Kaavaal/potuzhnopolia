@@ -4,6 +4,7 @@
 import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import TimeLeft from './TimeLeft.svelte';
 import Window from './Window.svelte';
 
 let {
@@ -38,6 +39,7 @@ $effect(() => view?.hold(false));
       ✕
     </button>
   </header>
+  {#if view}<TimeLeft {view} line />{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (a text that scrolls has to be reached by the keyboard) -->
   <div class={['pane', size]} tabindex={size === 'panel' ? 0 : undefined} role="region" aria-labelledby="panel-title">
     {@render children()}

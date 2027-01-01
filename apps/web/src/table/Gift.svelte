@@ -1,14 +1,16 @@
 <!-- The gift of a short game, before the first throw (design-spec.md section 7). -->
 <script lang="ts">
 import type { GameState } from '@game/rules';
+import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import type { Gift } from './gift.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 import Window from './Window.svelte';
 
-let { shown, gift, onclose }: { shown: GameState; gift: Gift; onclose: () => void } = $props();
+let { view, shown, gift, onclose }: { view: GameView; shown: GameState; gift: Gift; onclose: () => void } = $props();
 
 const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
 </script>
@@ -34,6 +36,7 @@ const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
         </li>
       {/each}
     </ul>
+    <TimeLeft {view} line />
     <button class="primary" type="button" data-focus onclick={onclose} {@attach settling()}>{uk.gift.go}</button>
   </div>
 </Window>

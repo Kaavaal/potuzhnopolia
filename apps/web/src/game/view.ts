@@ -61,8 +61,12 @@ export interface GameView {
   readonly connection: ConnectionState;
   readonly gathering: Message<'gathering'> | null;
   readonly table: Pick<Message<'table'>, 'seats'> | null;
-  // Until when the room waits for a seat, by the `performance.now()` of this page.
-  readonly deadline: { seat: SeatId; until: number } | null;
+  // How long the room still waits for the seat that must decide, `soon` in the last seconds; null: nobody is hurried.
+  readonly left: { seat: SeatId; seconds: number; soon: boolean } | null;
+  // The stand-in plays for this person.
+  readonly away: boolean;
+  // More than one person has a seat.
+  readonly friends: boolean;
   // Events are still being shown.
   readonly playing: boolean;
   // Playback stands after a bot's turn until `hurry` (the setting «Чекати на мене»).
@@ -76,6 +80,8 @@ export interface GameView {
   // Sends one of `choices()`; anything else, or anything while not ready, does nothing.
   act(action: Action): void;
   start(): void;
+  // This browser has just taken a seat at the gathering table: says hello again, with its token.
+  sat(): void;
   back(): void;
   // A window that waits for the person: playback stands still until the returned function is called. With `all` false
   // only the bots wait, for a window that is read and not answered.
@@ -86,6 +92,8 @@ export interface GameView {
   hurry(): void;
 
   readonly toast: Toast | null;
+  // About a person who has gone or come back: no event, it stands before the toast.
+  readonly notice: Toast | null;
   // For the polite live region, sums in full.
   readonly heard: string;
   // Newest first.

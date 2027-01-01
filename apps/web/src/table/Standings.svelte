@@ -11,11 +11,12 @@ import { uk } from '../i18n/uk.js';
 import Counter from './Counter.svelte';
 import { placeName } from './places.js';
 import { type StandingRow, standingRows } from './standings.js';
+import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
 let { view, zoom, onplaces }: { view: GameView; zoom: number; onplaces: (seat: SeatId) => void } = $props();
 
-const rows = $derived(view.shown ? standingRows(view.shown, (seat) => view.table?.seats[seat]?.away ?? false) : []);
+const rows = $derived(view.shown ? standingRows(view.shown, view.table?.seats) : []);
 const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
 const leader = $derived(rows.find((row) => row.leads));
 const turn = $derived(view.shown?.status === 'active' ? view.shown.seats[view.shown.turn] : undefined);
@@ -83,7 +84,7 @@ const spoken = (row: StandingRow) =>
     row.leads && uk.standings.leads,
     row.mark === 'turn' && uk.standings.turnNow,
     row.mark === 'jail' && uk.standings.inJail,
-    row.mark === 'away' && uk.standings.away,
+    (row.mark === 'away' || row.mark === 'offline') && uk.standings[row.mark],
     row.mark === 'bankrupt' && uk.standings.bankrupt,
   ]
     .filter(Boolean)
@@ -177,8 +178,8 @@ const summary = $derived(
             <span class="low">
               {#if row.seat === view.yourSeat && delta}
                 <span class={['flash', { minus: flash < 0 }]}>{delta}</span>
-              {:else if row.mark === 'turn'}
-                <span class="turn">{uk.standings.turn}</span>
+              {:else if row.mark === 'turn' || view.left?.seat === row.seat}
+                <span class="turn">{row.mark === 'turn' ? uk.standings.turn : ''} <TimeLeft {view} seat={row.seat} /></span>
               {:else if row.mark}
                 <span class="held">{uk.standings[row.mark]}</span>
               {:else}
@@ -475,6 +476,11 @@ const summary = $derived(
     }
     .own {
       gap: 3px;
+    }
+    .held {
+      padding-inline: 4px;
+      font-size: 13px;
+      letter-spacing: -0.02em;
     }
     .who {
       font-size: 16px;

@@ -1,9 +1,11 @@
 <!-- The one yellow button: what mainButton() says, pressed. -->
 <script lang="ts">
+import type { GameView } from '../game/view.js';
 import type { Main } from './mainButton.js';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 
-let { main, onpress }: { main: Main; onpress: () => void } = $props();
+let { view, main, onpress }: { view: GameView; main: Main; onpress: () => void } = $props();
 
 // A string, not `main` itself: that one is new with every event, and the wait would begin again with each.
 const changes = $derived(main.label + main.off);
@@ -28,7 +30,12 @@ const changes = $derived(main.label + main.off);
       <circle cx="30" cy="25" r="2.6" />
     </svg>
   {/if}
-  <span>{main.label}</span>
+  <span class="words">
+    <span class="label">{main.label}</span>
+    {#if main.seat !== undefined && view.left?.seat === main.seat}
+      <span class="wait">{main.kind === 'friend' ? '· ' : ''}<TimeLeft {view} seat={main.seat} /></span>
+    {/if}
+  </span>
 </button>
 
 <style>
@@ -40,7 +47,7 @@ const changes = $derived(main.label + main.off);
     width: 100%;
     min-height: 58px;
     margin-bottom: 4px;
-    padding: 0 10px;
+    padding: 4px 10px;
     border: 2px solid var(--color-border);
     border-radius: var(--radius-plate);
     background: var(--color-action);
@@ -52,6 +59,34 @@ const changes = $derived(main.label + main.off);
       transform 0.12s,
       box-shadow 0.12s,
       background 0.2s;
+  }
+  /* the time goes under the words where it has no room beside them */
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 10px;
+    min-width: 0;
+  }
+  /* a name of 12 wide letters is cut, the time after it never */
+  .roll.friend {
+    font-size: 16px;
+  }
+  .friend .words {
+    flex-wrap: nowrap;
+    column-gap: 6px;
+  }
+  .friend .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wait {
+    flex: none;
+    font-weight: 500;
+    white-space: nowrap;
   }
   .roll:hover:not(:disabled) {
     background: var(--color-action-hover);
@@ -99,6 +134,10 @@ const changes = $derived(main.label + main.off);
     .roll {
       min-height: 64px;
       font-size: 19px;
+    }
+    /* two lines of words and the time under them */
+    .roll:has(.wait) {
+      font-size: 17px;
     }
   }
   @media (min-width: 961px) and (min-aspect-ratio: 115/100) {

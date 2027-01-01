@@ -6,6 +6,7 @@ import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 import Window from './Window.svelte';
 
 let { view, shown, sale }: { view: GameView; shown: GameState; sale: Sale } = $props();
@@ -34,6 +35,7 @@ const others = $derived(
     {/if}
     {#if sale.bankrupt === null}<p>{uk.sale.paid(money(sale.paid), money(sale.left))}</p>{/if}
     <div class="go">
+      <TimeLeft {view} line />
       <button class="primary" type="button" data-focus onclick={() => view.closeSale()} {@attach settling()}>
         {sale.bankrupt === null ? uk.sale.ok : others ? uk.sale.watch : uk.sale.toResult}
       </button>
@@ -69,6 +71,7 @@ const others = $derived(
     position: sticky;
     bottom: 0;
     display: grid;
+    gap: 12px;
     margin: 0 -20px -22px;
     padding: 4px 20px 22px;
     background: var(--color-surface);

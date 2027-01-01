@@ -145,7 +145,8 @@ async function again(mode = shown?.mode) {
   if (!me || !mode) return go('/');
   if (creating) return;
   creating = mode;
-  failed = await newGame(me, mode);
+  // With friends a new table gathers, and the others get its link.
+  failed = await newGame(me, mode, view.friends);
   creating = failed === null ? mode : null;
   // With the window closed the failure has to be seen somewhere.
   if (failed) dismissed = false;
@@ -179,6 +180,18 @@ $effect(() => {
 // The bar of floors stands aside for a window that asks and for a card, which has its own button.
 const building = $derived(shown && !asking && selected === null ? offers(shown, view.yourSeat) : []);
 let buildHeight = $state(0);
+
+// With friends nobody waits for what is only read: it closes when the person must decide. When their time has ended,
+// what asked closes too, and the page shows what the room did.
+const decides = $derived(view.friends && view.choices().length > 0);
+$effect(() => {
+  if (decides || view.away) opened = null;
+});
+$effect(() => {
+  if (!view.away) return;
+  told = true;
+  if (view.sale?.bankrupt === null) view.closeSale();
+});
 
 const main = $derived(
   mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready, waits: view.stopped }),
@@ -226,7 +239,9 @@ export function row(seat: SeatId): Element | null {
   return listed?.getBoundingClientRect().width ? listed : root.querySelector(`.order [data-seat="${seat}"]`);
 }
 export const card = (): Element | null => root.querySelector('.card');
-export const plates = (): Element[] => [...root.querySelectorAll('.recap, .list, .open > .drop, .build')];
+export const plates = (): Element[] => [
+  ...root.querySelectorAll('.recap, .list, .open > .drop, .build, .controls .quiet:not(.floor)'),
+];
 
 let width = $state(0);
 let height = $state(0);
@@ -278,7 +293,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
 />
 
 {#snippet present()}
-  {#if gift && shown}<Gift {shown} {gift} onclose={() => (told = true)} />{/if}
+  {#if gift && shown}<Gift {view} {shown} {gift} onclose={() => (told = true)} />{/if}
 {/snippet}
 {#snippet drawnCard()}
   {#if view.drawn}<CardWindow {view} drawn={view.drawn} {picture} />{/if}
@@ -360,7 +375,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
         {:else if (!asking || asking.show === bidding) && main}
           {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
-          <MainButton {main} onpress={press} />
+          <MainButton {view} {main} onpress={press} />
         {/if}
       </ConnectionBar>
     </div>
@@ -502,6 +517,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   }
   .controls > div {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .middle {
