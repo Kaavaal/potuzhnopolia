@@ -455,6 +455,7 @@ refused, own turn, windows, the win, applause, fireworks; and the city: birds by
 rain, bell.
 
 - it starts with the first press; the button beside the title turns it off, and «Ефекти» and «Місто» have their own volume;
-  moving one of them to anything but zero turns the sound on again
+  moving one of them to anything but zero turns the sound on again. A volume that is let go, and the sound turned on, let hear
+  how loud it is
 - the person's own events sound in full, the others' softer; at «Швидко» and «Миттєво» they thin out; the same sound does not pile up
 - the nearer the camera, the louder the city. A hidden page is silent
