@@ -378,6 +378,34 @@ describe('«Чекати на мене»', () => {
     expect(stops.filter((title) => !title)).toEqual([]);
   });
 
+  it("takes a refusal away when the auction opens, and keeps the auction's result after it has closed", async () => {
+    const { store, playback, play, until } = page();
+    playback.choose(USUAL, true);
+    play(
+      { type: 'purchaseOffered', seat: 1, space: 8, price: 1_100_000 },
+      { type: 'purchaseDeclined', seat: 1, space: 8 },
+      { type: 'auctionStarted', space: 8, in: [2, 3, ME, 1] },
+      { type: 'bidAsked', seat: 2 },
+      { type: 'bidPlaced', seat: 2, space: 8, amount: 550_000 },
+      { type: 'bidAsked', seat: 3 },
+      { type: 'bidPassed', seat: 3, space: 8, reason: 'choice' },
+      { type: 'bidAsked', seat: ME },
+    );
+    await until(() => !store.playing);
+    expect(store.toast).toBeNull();
+    play(
+      { type: 'bidPassed', seat: ME, space: 8, reason: 'choice' },
+      { type: 'bidAsked', seat: 1 },
+      { type: 'bidPassed', seat: 1, space: 8, reason: 'choice' },
+      { type: 'auctionWon', seat: 2, space: 8, amount: 550_000 },
+      { type: 'turnStarted', seat: 2, round: 1 },
+    );
+    await until(() => store.stopped);
+    await pass(60_000);
+    expect(store.shown?.auction).toBeNull();
+    expect(store.toast?.title).toContain('Борщик забирає');
+  });
+
   it("does not stop after the person's own turn", async () => {
     const { store, playback, play, until } = page({ turn: ME });
     playback.choose(USUAL, true);

@@ -199,7 +199,9 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     name: 'toasts',
     hear(event, shown, after) {
       const silent = !toastFor(event, after, store.yourSeat, money);
-      const left = (event.type === 'moved' && store.toast?.at === 'dice') || (silent && !endsTurn(event) && stays());
+      // An auction always ends with a message of its own, so the one before it goes when its window opens.
+      const last = silent && !endsTurn(event) && !after.auction && stays();
+      const left = (event.type === 'moved' && store.toast?.at === 'dice') || last;
       if (!refusal && !left) store.toast = null;
       settle(event, shown);
       switch (event.type) {
