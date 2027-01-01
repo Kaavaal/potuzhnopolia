@@ -369,7 +369,7 @@ the still picture lies in its place; then it moves under what the camera sees wh
 **Opening and leaving.** `openGame` is the only place that knows the session, the table, the scene, the layer and the sound; each
 of them gets the others as functions. It alone arms the dice (`scene.armed`) and gives the scene its room (`setPad`). The address
 changes by `history.pushState`, so «Нова гра» and «Back» do not load the page anew: `leave()` closes the socket, stops the
-effects, the sounds and the layer, unmounts the table and disposes the scene, each in its own try.
+effects, the sounds, the talk and the layer, unmounts the table and disposes the scene, each in its own try.
 
 ## 9. Coming back
 

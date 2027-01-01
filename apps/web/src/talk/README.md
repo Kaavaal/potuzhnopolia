@@ -16,8 +16,8 @@
 3. **An answer.** In 3 cases of 10 another bot still in the game answers, 0.4 s after the first bubble is gone.
 4. **No repeats.** A list is shuffled and used up before any line comes back, and never the same line twice in a row.
 5. **How long.** 1 s plus 0.05 s a character, from 1.8 to 3.5 s.
-6. **Never delays a move.** `hear()` returns at once and nothing awaits it. On "skip to my turn" `listen/talk.ts`
-   removes the bubble and its timers.
+6. **Never delays a move.** `hear()` returns at once and nothing awaits it. On "skip to my turn", and on a press that
+   hurries a turn, `listen/talk.ts` removes the bubble and its timers.
 7. **Silent switch.** «Тиша» removes the bubble, stops the talk and is remembered in `localStorage`.
 8. **Screen reader.** The bubble is `aria-hidden`; its `sr` text (name, line, full sum) goes to its own
    `aria-live="polite"` element, apart from the game news, so that the two do not overwrite each other. «Тиша» silences it too.
