@@ -184,12 +184,21 @@ let buildHeight = $state(0);
 
 // With friends nobody waits for what is only read: it closes when the person must decide. When their time has ended,
 // what asked closes too, and the page shows what the room did.
-const decides = $derived(view.friends && view.choices().length > 0);
+// What is opened while the decision already stands stays.
+let decision = '';
 $effect(() => {
-  if (decides || view.away) opened = null;
+  if (!view.friends || !shown || view.yourSeat === null || view.choices().length === 0) return;
+  const { round, turn, phase, auction, seats } = shown;
+  const next = [round, turn, phase, auction?.price, seats[view.yourSeat]?.position].join();
+  if (next === decision) return;
+  decision = next;
+  opened = null;
+  select(null);
 });
 $effect(() => {
   if (!view.away) return;
+  opened = null;
+  select(null);
   told = true;
   if (view.sale?.bankrupt === null) view.closeSale();
 });

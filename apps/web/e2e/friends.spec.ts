@@ -295,6 +295,32 @@ const BOT_ROLLS: GameEvent[] = [
 ];
 
 test.describe('a window', () => {
+  for (const [item, place] of [
+    ['places', false],
+    ['rules', false],
+    ['the card of a place', true],
+  ] as const) {
+    test(`${item}: closes when the person must decide`, async ({ page }) => {
+      await page.clock.install();
+      const { say } = await room(page, snapshot(game({ turn: 2 })), table(null));
+      await expect(page.locator('.players')).toBeVisible();
+      await page.keyboard.press('m');
+      const name = item === 'rules' ? uk.rules.title : uk.menu.places;
+      await page.getByRole('menuitem', { name: new RegExp(name) }).click();
+      if (place)
+        await page
+          .locator('dialog')
+          .getByRole('button', { name: /ПриватБанк/ })
+          .click();
+      const open = page.locator(place ? '.card' : 'dialog[open]');
+      await expect(open).toBeVisible();
+      say(events(1, ...BOT_ROLLS), table([0, 53]));
+      await page.clock.runFor(6000);
+      await expect(open).toHaveCount(0);
+      await expect(page.locator('.roll')).toHaveText(/Кинути кубики/);
+    });
+  }
+
   const journal = (page: Page) => page.getByRole('dialog', { name: uk.menu.journal });
   async function openJournal(page: Page) {
     // The key is heard once the table is there.

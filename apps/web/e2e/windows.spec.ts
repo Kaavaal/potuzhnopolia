@@ -351,7 +351,8 @@ for (const [width, height] of [
     }
     const [above, below] = [await go.boundingBox(), await ask.boundingBox()];
     if (!above || !below) throw new Error('no buttons');
-    const gap = below.y - above.y - above.height;
+    // It stands with «Покликати друзів» under the name, over the two lengths.
+    const gap = above.y - below.y - below.height;
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(20);
   });

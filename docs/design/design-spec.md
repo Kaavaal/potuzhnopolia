@@ -469,7 +469,7 @@ button, in the gift, the sale and a window of the menu a line «Ваш хід ·
 
 - a friend's turn is shown at one pace, bots' turns at the speed each person has chosen for themselves
 - if somebody acts while an older turn is still being shown, the older one is finished at once
-- windows do not stop the others; an open window closes when the person must decide, except the one that asks. Opened in the own
+- windows do not stop the others; an open window or the card of a place closes when the person must decide, except the one that asks. Opened in the own
   turn it stays
 - the gift, the sale and a drawn card hold only this page: the room's time goes on. When it has ended they close, and the page shows
   what the room did
