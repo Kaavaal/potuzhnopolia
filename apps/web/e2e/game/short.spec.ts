@@ -1,5 +1,5 @@
 // The two lengths in the published page against the real room: the start screen, the gift and a short game to its result.
-import { type GameState, netWorth, standings } from '@game/rules';
+import { createGame, drawDeal, type GameState, netWorth, standings } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import { money } from '../../src/i18n/money.js';
 import { uk } from '../../src/i18n/uk.js';
@@ -142,3 +142,76 @@ test('the start screen waits for a name and for the room, and says why a game wa
     await server.stop();
   }
 });
+
+test('the gift is closed with the keyboard alone, and nothing moves with reduced motion', async ({ page }) => {
+  const server = await startServer('the Node spare', 'evening');
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(server.url);
+    await expect(page.locator('.go[value="long"]')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    const go = gift(page).getByRole('button', { name: uk.gift.go });
+    await expect(go).toBeFocused();
+    expect(await gift(page).evaluate((dialog) => dialog.getAnimations({ subtree: true }).length)).toBe(0);
+    // Nothing behind the window takes the focus.
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.table > :not(dialog)'))).toBe(false);
+    await go.focus();
+    // A press just after a button has appeared does nothing.
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Enter');
+    await expect(gift(page)).toHaveCount(0);
+    await expect(page.locator('.roll.move')).toBeEnabled();
+  } finally {
+    await server.stop();
+  }
+});
+
+// The sums of the longest game and names of 12 letters.
+function over(): GameState {
+  const fresh = createGame({
+    mode: 'short',
+    deal: drawDeal(() => 0),
+    seats: [
+      { kind: 'human', name: 'Жовтокрилець', piece: 'varenyk' },
+      { kind: 'human', name: 'Щедрівниченя', piece: 'melon' },
+      { kind: 'human', name: 'Мандрівниця1', piece: 'mug' },
+      { kind: 'human', name: 'ШШШШШШШШШШШШ', piece: 'corn' },
+    ],
+  });
+  const state: GameState = {
+    ...fresh,
+    status: 'finished',
+    round: 20,
+    seats: fresh.seats.map((seat, i) => ({ ...seat, cash: 298_750_000 - i * 60_000_000, position: 5 })),
+  };
+  return { ...state, result: { reason: 'round_limit', winner: 0, standings: standings(state) } };
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+] as const) {
+  test(`both new games of the result are in sight on a phone, ${width}x${height}`, async ({ page }) => {
+    const server = await startServer('the Node spare', 'evening');
+    try {
+      await page.setViewportSize({ width, height });
+      await page.routeWebSocket(/\/socket$/, (ws) => {
+        ws.onMessage((message) => {
+          if (String(message) === 'ping') return ws.send('pong');
+          ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state: over(), recent: [] }));
+        });
+      });
+      await page.goto(`${server.url}/g/00000000-0000-4000-8000-000000000000`);
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.locator('.again button')).toHaveCount(2);
+      for (const button of await dialog.locator('.again button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      expect(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+    } finally {
+      await server.stop();
+    }
+  });
+}

@@ -306,7 +306,8 @@ let height = $state(0);
       max-width: 112px;
     }
   }
-  @media (max-width: 560px) and (max-height: 760px) {
+  /* with two buttons under them the pieces are smaller, so that both are in sight */
+  @media (max-width: 560px) and (max-height: 900px) {
     .face {
       padding-block: 8px;
     }
