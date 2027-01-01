@@ -378,7 +378,7 @@ effects, the sounds, the talk and the layer, unmounts the table and disposes the
 ## 9. Coming back
 
 - **reload or return by the link**: `hello { token, after: null, rules }` gives a `snapshot`: the state is shown without playback, the
-  journal is filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
+  journal and the last answers in an open auction are filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
 - **the line broke for a moment**: `hello { token, after: version, rules }` gives the missed batches; they are played, the older ones at once
 - **no token** (another browser, cleared storage): `yourSeat` is `null`. While gathering the page offers a seat, after the start
   it is a viewer with a button to the start screen
