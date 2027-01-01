@@ -9,7 +9,8 @@ Its `auction/` has every state of section 8 at four sizes, with the longest name
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
 text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
-the mock-up does not have; there is no picture of them, and their Ukrainian texts are proposals to be read by a native speaker.
+the mock-up does not have; only section 8 has pictures, of the page itself. Their Ukrainian texts are proposals to be read by a
+native speaker.
 
 ## 1. Words
 
