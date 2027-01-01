@@ -294,7 +294,7 @@ test('a game left in the middle of the ride to the pound leaves nothing', async 
     history.pushState(null, '', '/');
     dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.locator('.go')).toBeVisible();
+  await expect(page.locator('.go[value="long"]')).toBeVisible();
   await page.waitForTimeout(3000);
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
