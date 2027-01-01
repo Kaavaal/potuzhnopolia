@@ -196,6 +196,27 @@ for (const size of SIZES) {
   });
 }
 
+// Floors stand behind the words, never on them: with five everywhere every space still shows its name and sum.
+for (const size of SIZES) {
+  test(`at ${size.join('x')} five floors everywhere hide no word and push none onto another`, async ({ page }) => {
+    await open(page, '?floors=5', size);
+    await page.evaluate(() => dev.over.turn(null));
+    const hidden = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.over-labels .lab')].flatMap((lab) =>
+          lab.style.opacity === '0' ? [lab.dataset.space] : [],
+        ),
+      );
+    for (const mode of ['all', 'follow', 'far'] as const) {
+      await page.evaluate((mode) => dev.scene?.setMode(mode), mode);
+      await settle(page);
+      expect(await hidden(), mode).toEqual([]);
+      expect(await astray(page), mode).toEqual([]);
+      expect(await covered(page), mode).toEqual([]);
+    }
+  });
+}
+
 // The phones narrower than the mock-up's too: the room that the page keeps there is the same.
 for (const size of [...SIZES, [360, 800], [375, 667], [375, 812]] as const) {
   test(`at ${size.join('x')} a note lies on no word wherever the camera follows the piece`, async ({ page }) => {

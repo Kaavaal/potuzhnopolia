@@ -2,9 +2,10 @@
 // Without a query the moment of the mock-up, round 7. ?still (no WebGL) &pad=left,right,top,bottom &name=…
 // ?recorded or ?recorded=12: the recorded game from its 12th batch; `dev.act()` sends the first of the choices.
 // ?page puts the game screen of the page around the board, ?page=buy with the card of a purchase open.
+// ?floors=5: every place is owned and every street has that many floors.
 import '../src/fonts.css';
 import '../src/tokens.css';
-import { BOARD, createGame, type GameState, type SeatId } from '@game/rules';
+import { BOARD, createGame, type GameState, GROUPS, type SeatId } from '@game/rules';
 import { createSession } from '../src/game/session.js';
 import type { GameView } from '../src/game/view.js';
 import { toasts } from '../src/listen/toasts.js';
@@ -30,6 +31,15 @@ function pad(): Partial<Pad> {
   return PADS[`${innerWidth}x${innerHeight}`] ?? {};
 }
 
+// A district each to the seats in turn; the other two groups have no floors.
+function allBuilt(floors: number): GameState['deeds'] {
+  return Object.fromEntries(
+    GROUPS.flatMap((group, g) =>
+      group.spaces.map((i) => [i, { owner: (g % 4) as SeatId, floors: BOARD[i]?.type === 'street' ? floors : 0 }]),
+    ),
+  );
+}
+
 const name = query.get('name') ?? 'Магнат';
 const fixed: GameState = {
   ...createGame({
@@ -44,7 +54,7 @@ const fixed: GameState = {
   }),
   round: 7,
   dice: [2, 5],
-  deeds: MOCKUP.deeds,
+  deeds: query.has('floors') ? allBuilt(Number(query.get('floors'))) : MOCKUP.deeds,
 };
 fixed.seats.forEach((seat, i) => {
   seat.position = MOCKUP.seats[i]?.position ?? 0;
