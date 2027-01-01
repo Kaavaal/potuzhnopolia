@@ -11,9 +11,12 @@ import {
   START_CASH,
 } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
+import type { dev as Dev } from '../dev/scene.js';
 import { inFull } from '../src/i18n/money.js';
 import { uk } from '../src/i18n/uk.js';
 import { CARD_TEXT } from '../src/talk/places.js';
+
+declare const dev: typeof Dev;
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -241,16 +244,48 @@ for (const [width, height] of [
   });
 }
 
-// The ride itself is drawn only by the 3D board.
-test('the ride to the pound ends with the piece there, and a game left in the middle of it leaves nothing', async ({
-  page,
-}) => {
+test('outside the pound the main button stands in the middle beside the rail', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, game());
+  await expect(page.locator('.roll')).toHaveText(uk.button.roll);
+  const middle = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    return box ? box.x + box.width / 2 : Number.NaN;
+  };
+  expect(await middle('.roll')).toBeCloseTo(await middle('.controls'), 0);
+});
+
+// The ride itself is drawn only by the 3D board. From «Евакуатор» and from a card space of the near row.
+for (const from of [30, 7]) {
+  test(`the ride from space ${from} ends with the piece in the pound`, async ({ page }) => {
+    await page.goto('/dev/scene.html?empty');
+    await page.waitForSelector('body[data-ready]');
+    const { there, onTheWay, after, tile } = await page.evaluate(async (from) => {
+      const seats = (position: number) => dev.state.seats.map((s, seat) => (seat === 2 ? { ...s, position } : s));
+      const scene = await dev.mount({ ...dev.state, seats: seats(10) });
+      const there = scene.head(2);
+      scene.reset({ ...dev.state, seats: seats(from) });
+      dev.reduced = false;
+      const ride = scene.tow(2);
+      await new Promise((done) => setTimeout(done, 700));
+      const onTheWay = scene.head(2);
+      await ride;
+      return { there, onTheWay, after: scene.head(2), tile: scene.tileOf(2) };
+    }, from);
+    expect(Math.hypot(onTheWay.x - there.x, onTheWay.foot - there.foot)).toBeGreaterThan(50);
+    expect(tile).toBe(10);
+    expect(after.x).toBeCloseTo(there.x, 0);
+    expect(after.foot).toBeCloseTo(there.foot, 0);
+  });
+}
+
+test('a game left in the middle of the ride to the pound leaves nothing', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error.stack)));
   page.on('console', (said) => said.type() === 'error' && errors.push(said.text()));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, game({ position: 26 }), { three: true });
-  await expect(page.locator('.stage.ready')).toBeVisible();
+  await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: uk.button.roll }).click();
   // The toast of the tow truck comes with the ride.
   await expect(page.locator('.over-toast')).toContainText('Евакуатор!');

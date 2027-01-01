@@ -22,8 +22,8 @@ export function boardRoute({ from, start, path, slot, busy = () => false }) {
 /** From the space `start` to the pound (10): the inner walk, where nothing hides the truck. From "Евакуатор" (30), or from
  * the card space where the card "to the pound" was drawn: never across the town. */
 export function towRoute(from, to, start = 30) {
-  // in the near row the pound is just ahead: the truck goes in the way a piece walks
-  const way = start < 10 ? gap(1).reverse() : [
+  // in the near row the pound is just ahead: the truck stays in front of the buildings, as a piece that walks there
+  const way = start < 10 ? [gap(1)[0]] : [
     ...(start >= 30 ? [[-X + 0.3, -Z + 0.5]] : []), ...(start > 20 ? [[X - 0.62, -Z + 0.62]] : []),
     [X - 0.62, Z - 0.75], [X + 0.05, Z + 0.3], [X + 0.1, Z + 1.2], [X + 0.3, Z + 1.85]];
   return [V(from.x, from.z), ...way.map((p) => V(...p)), V(to.x, to.z)];

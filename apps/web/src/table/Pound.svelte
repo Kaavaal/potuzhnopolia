@@ -51,7 +51,7 @@ const cash = $derived(view.yourSeat === null ? 0 : (shown.seats[view.yourSeat]?.
       width: 840px;
       max-width: calc(100vw / var(--zoom) - 292px - env(safe-area-inset-left) - env(safe-area-inset-right));
     }
-    :global(.table .controls > div > .roll) {
+    :global(.table .controls > div:has(> .pound) > .roll) {
       grid-area: 1 / 2;
     }
     .pound {
