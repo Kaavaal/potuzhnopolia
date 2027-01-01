@@ -8,6 +8,7 @@ import { Store } from '../src/game/store.svelte.js';
 import { sceneMoves } from '../src/listen/scene.js';
 import { toasts } from '../src/listen/toasts.js';
 import type { Scene } from '../src/scene/index.js';
+import { recording } from './helpers/room.js';
 
 const [CALM, USUAL, QUICK, AT_ONCE] = [0, 1, 2, 3];
 const ME: SeatId = 0;
@@ -46,6 +47,7 @@ const strolls = (seat: SeatId, next: SeatId): GameEvent[] => [
 ];
 
 function page({
+  start = START,
   turn = 1 as SeatId,
   friend = false,
   yourSeat = ME as SeatId | null,
@@ -81,10 +83,10 @@ function page({
     () => hidden(),
   );
   store.hold = (all) => pace.hold(all);
-  const seats = START.seats.map((seat) =>
+  const seats = start.seats.map((seat) =>
     friend && seat.id === 3 ? { ...seat, kind: 'human' as const, bot: null } : seat,
   );
-  const state: GameState = { ...START, turn, seats };
+  const state: GameState = { ...start, turn, seats };
   const receive = (message: ServerMessage) => {
     store.receive(message);
     playback.update();
@@ -308,18 +310,72 @@ describe('«Чекати на мене»', () => {
     expect([store.stopped, store.toast]).toEqual([false, null]);
   });
 
-  it('takes the message of a card away when the piece walks on', async () => {
-    const { store, playback, play, until, heard } = page();
+  const silentEnds: [string, GameEvent[], string][] = [
+    [
+      'the building',
+      [
+        { type: 'rentPaid', seat: 1, to: 2, space: 8, amount: 300_000 },
+        { type: 'buildStarted', seat: 1 },
+        { type: 'floorBuilt', seat: 1, space: 6, cost: 500_000 },
+      ],
+      'Пампушка платить',
+    ],
+    [
+      'the walk of a card',
+      [
+        { type: 'cardDrawn', seat: 1, space: 2, card: 'to-post' },
+        { type: 'moved', seat: 1, from: 2, to: 5 },
+      ],
+      'Прийшла посилка',
+    ],
+  ];
+  it.each(
+    silentEnds.flatMap(([what, events, title]) => [
+      { what, how: 'played', events, title },
+      { what, how: 'hurried by a press', events, title },
+    ]),
+  )('keeps the last message over $what that tells nothing, $how', async ({ how, events, title }) => {
+    const { store, playback, play, until } = page();
     playback.choose(USUAL, true);
-    play(
-      { type: 'cardDrawn', seat: 1, space: 2, card: 'to-start' },
-      { type: 'moved', seat: 1, from: 2, to: 0 },
-      { type: 'turnStarted', seat: 2, round: 1 },
-    );
+    play(...events, { type: 'turnStarted', seat: 2, round: 1 });
+    if (how !== 'played') playback.hurryTurn();
+    await until(() => store.stopped);
+    await pass(60_000);
+    expect(store.toast?.title).toContain(title);
+    playback.hurryTurn();
+    await pass(0);
+    expect([store.stopped, store.toast]).toEqual([false, null]);
+  });
+
+  it('takes the message of a card away as the piece walks on when nobody is waited for', async () => {
+    const { store, play, until, heard } = page();
+    play({ type: 'cardDrawn', seat: 1, space: 2, card: 'to-post' }, { type: 'moved', seat: 1, from: 2, to: 5 });
     await pass(100);
     expect(store.toast).not.toBeNull();
     await until(() => heard.length === 2);
     expect(store.toast).toBeNull();
+  });
+
+  it.each([
+    ['played', false],
+    ['hurried by presses', true],
+  ])('has a message at every stop of the recorded game, %s', async (_, pressed) => {
+    const { start, yourSeat, batches } = recording;
+    const { store, playback, play } = page({ start, turn: start.turn, yourSeat });
+    playback.choose(QUICK, true);
+    const stops: (string | undefined)[] = [];
+    for (const { events } of batches) {
+      play(...events);
+      while (store.playing) {
+        if (store.stopped) stops.push(store.toast?.title);
+        if (store.stopped || pressed) playback.hurryTurn();
+        await pass(500);
+      }
+    }
+    // Every turn of a bot begins with a throw or the pound, so each one has told something.
+    const turns = batches.flatMap(({ events }) => events).filter(({ type }) => type === 'turnStarted').length;
+    expect(stops.length).toBeGreaterThan(turns / 2);
+    expect(stops.filter((title) => !title)).toEqual([]);
   });
 
   it("does not stop after the person's own turn", async () => {

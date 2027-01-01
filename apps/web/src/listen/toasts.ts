@@ -1,7 +1,7 @@
 // The toast over the board and the polite live region (docs/architecture.md section 8), and the data of the window of a
 // forced sale. Waited for only as long as the toast is read.
 import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
-import type { Pace } from '../game/playback.js';
+import { endsTurn, type Pace, waitsAfterTurn } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { Sale, Toast } from '../game/view.js';
@@ -163,8 +163,8 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     paid = null;
   }
 
-  // With «Чекати на мене» the last message of a bot's turn is there until the person goes on, in a hurried turn too.
-  const stays = () => pace.botsTurn && pace.stops;
+  // The last message of this turn is there until the person goes on, in a hurried turn too.
+  const stays = () => waitsAfterTurn(store, pace);
 
   function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
     // The play-out is not announced, the recap says what happened.
@@ -198,7 +198,9 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   return {
     name: 'toasts',
     hear(event, shown, after) {
-      if (!refusal && !(event.type === 'moved' && store.toast?.at === 'dice')) store.toast = null;
+      const silent = !toastFor(event, after, store.yourSeat, money);
+      const left = (event.type === 'moved' && store.toast?.at === 'dice') || (silent && !endsTurn(event) && stays());
+      if (!refusal && !left) store.toast = null;
       settle(event, shown);
       switch (event.type) {
         case 'deedSold':
