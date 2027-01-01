@@ -1,6 +1,6 @@
 // The toast over the board and the polite live region (docs/architecture.md section 8), and the data of the window of a
 // forced sale. Waited for only as long as the toast is read.
-import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
+import { type GameEvent, type GameState, holdsDistrict, legalActions, rentFor, type SeatId } from '@game/rules';
 import { endsTurn, type Pace, waitsAfterTurn } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
@@ -42,9 +42,10 @@ const TIMES: Record<GameEvent['type'], [number, number]> = {
   bidPassed: SILENT,
   turnStarted: SILENT,
   gameFinished: SILENT,
-  // Their toasts come with slices 3 and 8.
+  floorBuilt: [650, 1100],
+  // Said by the build bar.
   buildStarted: SILENT,
-  floorBuilt: SILENT,
+  // Their toasts come with slice 8.
   tradeProposed: SILENT,
   tradeAccepted: SILENT,
   tradeDeclined: SILENT,
@@ -60,6 +61,10 @@ const QUICK_SUM = 80;
 const BREATH = 200;
 // How long a refusal is read. It is no event, so it has no pace and a hurry does not take it away.
 const REFUSAL = 1200;
+
+// Said once, by the purchase that makes the district whole.
+const wholeLine = (own: boolean, space: number) =>
+  (own ? uk.toast.yourDistrict : uk.toast.wholeDistrict)(districtName(space));
 
 export function toastFor(
   event: GameEvent,
@@ -85,7 +90,7 @@ export function toastFor(
     case 'auctionWon': {
       const whole = holdsDistrict(after, event.seat, event.space);
       const title = uk.toast.won(by(event.seat), placeShort(event.space), placeAcc(event.space), sum(event.amount));
-      return { title, ...(whole && { note: uk.toast.wholeDistrict(districtName(event.space)) }), seat: event.seat };
+      return { title, ...(whole && { note: wholeLine(event.seat === yourSeat, event.space) }), seat: event.seat };
     }
     case 'auctionUnsold':
       return { title: uk.toast.unsold, note: uk.toast.unsoldNote(placeShort(event.space)) };
@@ -93,7 +98,7 @@ export function toastFor(
       const whole = holdsDistrict(after, event.seat, event.space);
       return {
         title: uk.toast.bought(by(event.seat), placeShort(event.space), placeAcc(event.space)),
-        note: whole ? uk.toast.wholeDistrict(districtName(event.space)) : `−${sum(event.price)}`,
+        note: whole ? wholeLine(event.seat === yourSeat, event.space) : `−${sum(event.price)}`,
       };
     }
     case 'rentPaid':
@@ -136,9 +141,14 @@ export function toastFor(
     case 'turnStarted':
     case 'gameFinished':
       return null;
-    // Their toasts come with slices 3 and 8.
+    case 'floorBuilt': {
+      const floors = uk.card.floors(after.deeds[event.space]?.floors ?? 0);
+      const title = uk.toast.built(placeShort(event.space), floors, sum(rentFor(after, event.space, 0)));
+      // A bot's floor is told with its name and in its colour.
+      return { title, ...(event.seat !== yourSeat && { note: by(event.seat).name, seat: event.seat }) };
+    }
+    // Their toasts come with slice 8.
     case 'buildStarted':
-    case 'floorBuilt':
     case 'tradeProposed':
     case 'tradeAccepted':
     case 'tradeDeclined':
@@ -208,7 +218,11 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
         case 'deedSold':
         case 'floorSold':
           sold ??= { seat: event.seat, rows: [], cash: shown.seats[event.seat]?.cash ?? 0 };
-          sold.rows.push({ space: event.space, amount: event.amount });
+          sold.rows.push({
+            space: event.space,
+            amount: event.amount,
+            ...(event.type === 'floorSold' && { floor: shown.deeds[event.space]?.floors ?? 0 }),
+          });
           return;
         case 'rentPaid':
         case 'taxPaid':
@@ -235,6 +249,13 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
           }
           return say(event, after);
         }
+        case 'buildStarted':
+          // The bar comes with no toast: a screen reader is told of it here.
+          if (event.seat === store.yourSeat && !pace.hurried) {
+            const places = legalActions(after, event.seat).filter((action) => action.type === 'build').length;
+            store.heard = uk.build.title(places);
+          }
+          return;
         case 'turnStarted':
           return pace.sleep(BREATH);
         case 'rolled':

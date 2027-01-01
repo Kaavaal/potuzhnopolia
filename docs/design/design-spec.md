@@ -228,12 +228,22 @@ button «Завершити хід». The same button is on the place card. Buil
 | place card, no cash | disabled button | «На поверх бракує {sum}» |
 | place card, 5 floors | | «Тут уже 5 поверхів, вище не можна» |
 
-The first time a district becomes whole: «Район «{group}» ваш! Оренда подвоюється, можна добудовувати.»
+The bar stays, its buttons off, while a floor is shown. Two rows of buttons are in sight, more of them scroll. While a card
+is open the bar stands aside, the card has the button of its place. Beside a rail the bar is wider than the main button, on a
+phone on its side it stands at the right edge; the board makes room for it. On the card the button takes the place of «Один
+поверх коштує {sum}», the line of the table stands over it. A screen reader is told the title of the bar when it opens.
+
+A bot's floor is the same toast, in its colour, with its name under it. The recap has one line a place, «{Name} добудовує
+{place}: {k} поверхи»; the journal «{Name} добудовує поверх за {sum}: {place}» and «{Name} продає банку поверх за {sum}:
+{place}», for the person «Ви добудовуєте…» and «Ви продаєте…».
+
+The first time a district becomes whole: «Район «{group}» ваш! Оренда подвоюється, можна добудовувати.» Of another seat it is
+«Район «{group}» зібрано, оренда подвоюється. Потужно!»
 
 ## 10. Sale and bankruptcy (new)
 
 **The person pays with a forced sale**: a window that waits for a press. Title «Банк викупив частину майна», «Бракувало {sum}.
-Продано за пів ціни:», a row for each floor and place with its sum, «Сплачено {paid}. Залишилось {cash}.», the button «Зрозуміло».
+Продано за пів ціни:», a row for each floor, «{place}, поверх {k}», and after them for each place, with its sum, «Сплачено {paid}. Залишилось {cash}.», the button «Зрозуміло».
 
 **The person is bankrupt**: the same window with the title «Ви збанкрутували на колі {round}», «Банк викупив усе, але цього не
 вистачило.», the button «Показати підсумок», which opens the result. While a friend still plays it says «Дивитися далі» instead.

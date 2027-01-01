@@ -49,6 +49,11 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
       return uk.journal.tax(by(event.seat), placeName(event.space), inFull(event.amount));
     case 'deedSold':
       return uk.journal.sold(by(event.seat), placeAcc(event.space), inFull(event.amount));
+    // Without the number of the floor: after a reload the state no longer tells what it was.
+    case 'floorBuilt':
+      return uk.journal.built(by(event.seat), placeName(event.space), inFull(event.cost));
+    case 'floorSold':
+      return uk.journal.floorSold(by(event.seat), placeName(event.space), inFull(event.amount));
     case 'wentBankrupt':
       return uk.journal.bankrupt(by(event.seat));
     case 'turnStarted':
@@ -61,10 +66,8 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
     case 'bidPlaced':
     case 'bidPassed':
       return null;
-    // Their lines come with slices 3 and 8.
     case 'buildStarted':
-    case 'floorBuilt':
-    case 'floorSold':
+    // Their lines come with slice 8.
     case 'tradeProposed':
     case 'tradeAccepted':
     case 'tradeDeclined':
@@ -76,6 +79,8 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
 interface Line {
   row: RecapRow;
   live: string;
+  // The place of a row that tells of floors.
+  built?: number;
 }
 const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): Line => ({
   row: { seat, text: text(money), sum: 0 },
@@ -120,6 +125,14 @@ export function journal(store: Store): Subscriber {
               : `${uk.recap.won(other.name, place, sum(event.amount))}${whole}`,
           ),
         );
+        return;
+      }
+      // One row a place, with what stands there now.
+      case 'floorBuilt': {
+        const floors = uk.card.floors(after.deeds[event.space]?.floors ?? 0);
+        const told = line(seat, () => uk.recap.built(other.name, placeAcc(event.space), floors));
+        const at = rows.findIndex(({ row, built }) => row.seat === seat && built === event.space);
+        rows[at < 0 ? rows.length : at] = { ...told, built: event.space };
         return;
       }
       case 'deedSold':
