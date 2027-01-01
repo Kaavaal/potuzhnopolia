@@ -1,6 +1,7 @@
 // The menu and the windows it opens (AC-27, AC-28), on the still board: none of them asks anything of the 3D one.
 import type { GameState } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { table } from './auctions.js';
 import { moment, showing } from './windows.helpers.js';
 
 test.use({
@@ -275,6 +276,17 @@ test('while a purchase asks, a place from the list is only marked', async ({ pag
   await expect(tile(page, 34)).toHaveClass(/sel/);
 });
 
+test('while an auction is open the list marks its lot', async ({ page }) => {
+  await showing(page, table({}));
+  await expect(page.getByRole('dialog', { name: 'Аукціон, Буковель' })).toBeVisible();
+  await open(page, 'Місця');
+  await expect(places(page).locator('.sel')).toHaveCount(1);
+  await expect(tile(page, 39)).toHaveClass(/sel/);
+  // Another place is only marked, the auction keeps its window.
+  await tile(page, 1).click();
+  await expect(page.getByRole('dialog', { name: 'Аукціон, Буковель' })).toBeVisible();
+});
+
 test('a viewer has no places of their own', async ({ page }) => {
   await showing(page, moment(), null);
   await open(page, 'Місця');
@@ -371,7 +383,10 @@ function crowded(): GameState {
 
 // What of the open window is cut, runs into something else, leaves the screen or is small for a finger, in words.
 const faults = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    // The window may be the first to use a weight; its tiles are fitted once the letters are there.
+    await document.fonts.ready;
+    await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
     const found: string[] = [];
     const dialog = document.querySelector('dialog[open]') as HTMLElement;
     const inside = (inner: Element, outer: Element, what: string, by = 0.5) => {
