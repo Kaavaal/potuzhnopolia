@@ -1,6 +1,6 @@
 <!-- What is not a move of the game. M opens it, arrows walk in it, Esc closes it (design-spec.md section 3). -->
 <script lang="ts" module>
-export type MenuItem = 'places' | 'journal' | 'rules';
+export type MenuItem = 'places' | 'journal' | 'settings' | 'rules';
 </script>
 
 <script lang="ts">
@@ -18,6 +18,12 @@ const ITEMS: { id: MenuItem; name: string; about?: string; icon: string }[] = [
     name: uk.menu.journal,
     about: uk.menu.journalAbout,
     icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  },
+  {
+    id: 'settings',
+    name: uk.settings.title,
+    about: uk.settings.about,
+    icon: 'M4 7h9M19 7h1M4 17h1M11 17h9M19 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M11 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   },
   {
     id: 'rules',

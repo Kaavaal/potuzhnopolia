@@ -1,9 +1,10 @@
 // One open game: the session, the table, the board under it, the layer over it and the sounds, put together. The board
 // comes late; until then, and without WebGL, the game goes on over the still one.
 import { BOARD, type GameState } from '@game/rules';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, untrack } from 'svelte';
 import { tokenFor } from './api/client.js';
 import { createSession, type SessionOptions } from './game/session.js';
+import { settings } from './game/settings.svelte.js';
 import { auction } from './listen/auction.js';
 import { journal } from './listen/journal.js';
 import { sceneMoves } from './listen/scene.js';
@@ -15,6 +16,7 @@ import { type LabelPlace, loadScene, PHONE, type Scene } from './scene/index.js'
 import { LABELS } from './scene/stillPlaces.js';
 import { pageSound } from './sound/page.js';
 import GameScreen from './table/GameScreen.svelte';
+import type { Switches } from './table/switches.js';
 
 // A press that moves further is a drag of the camera.
 const DRAG = 8;
@@ -69,12 +71,23 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
   }
 
   const page = pageSound();
+  const switches: Switches = {
+    quiet: () => parts?.voices.quiet ?? false,
+    setQuiet: (on) => parts?.voices.setQuiet(on),
+    sample(what) {
+      if (what === 'fx') page.play('coinsIn', { n: 3 });
+      else if (what === 'city') page.pass('bird');
+      // The audio wakes up first.
+      else setTimeout(() => page.play('turn'), 60);
+    },
+  };
 
   // The table is there before the first message, so the layer has its stage.
   function assemble(...[store, pace]: Parameters<SessionOptions['subscribers']>) {
     const props = {
       view: store,
       gameId,
+      switches,
       get picture() {
         return scene && picture;
       },
@@ -91,7 +104,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       plates: table.plates,
     });
     const moves = sceneMoves(pace, { scene: () => scene, walks, dusk: (dusk) => page.around({ dusk }) });
-    const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: false }));
+    const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: pace.quick }));
     const voices = talk(store, pace, over);
     return {
       table,
@@ -168,6 +181,14 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       if (loading) return;
       loading = true;
       bring(shown).catch((error) => console.error('the board did not load', error));
+    });
+    $effect(() => {
+      const { speed, wait } = settings.now;
+      untrack(() => session.choose(speed, wait));
+    });
+    $effect(() => {
+      const { sound: on, fx, city } = settings.now;
+      page.set({ on, fx, city });
     });
     $effect(() => safely('a toast', () => over.toast(store.toast?.at === 'auction' ? null : store.toast)));
     $effect(() => over.heard(store.heard));

@@ -31,6 +31,7 @@ test('the menu by mouse: its items, and both ways to close it', async ({ page })
   await expect(list(page).getByRole('menuitem')).toHaveText([
     /^\s*Місця/,
     /^\s*Журнал/,
+    /^\s*Налаштування/,
     /^\s*Правила\s*$/,
     /^\s*Нова гра\s*$/,
   ]);
@@ -52,6 +53,7 @@ test('the menu by keyboard: M, arrows, Home and End, Esc gives the focus back', 
     ['End', 'Нова гра'],
     ['Home', 'Місця'],
     ['ArrowDown', 'Журнал'],
+    ['ArrowDown', 'Налаштування'],
     ['ArrowDown', 'Правила'],
   ] as const) {
     await page.keyboard.press(key);
@@ -71,7 +73,7 @@ test.describe('by touch on a phone', () => {
     await burger(page).tap();
     await page.touchscreen.tap(195, 400);
     await expect(list(page)).toHaveCount(0);
-    for (const name of ['Місця', 'Журнал', 'Правила']) {
+    for (const name of ['Місця', 'Журнал', 'Налаштування', 'Правила']) {
       await burger(page).tap();
       await item(page, name).tap();
       const dialog = page.getByRole('dialog', { name });
@@ -140,7 +142,7 @@ test('a new game is asked about in place', async ({ page }) => {
   await expect(page).toHaveURL('/');
 });
 
-for (const name of ['Місця', 'Журнал', 'Правила']) {
+for (const name of ['Місця', 'Журнал', 'Налаштування', 'Правила']) {
   test(`«${name}» closes by the cross, Esc and a press beside it, and keeps Tab inside`, async ({ page }) => {
     await showing(page, moment());
     for (const close of [

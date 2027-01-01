@@ -109,7 +109,11 @@ if (query.has('page')) {
     import('svelte'),
     import('../src/table/GameScreen.svelte'),
   ]);
-  table = mount(GameScreen, { target: document.body, props: { view: still, picture: undefined, gameId: 'dev' } });
+  const switches = { quiet: () => false, setQuiet() {}, sample() {} };
+  table = mount(GameScreen, {
+    target: document.body,
+    props: { view: still, picture: undefined, gameId: 'dev', switches },
+  });
 }
 
 function mountLayer(pace: { hurried: boolean }) {
