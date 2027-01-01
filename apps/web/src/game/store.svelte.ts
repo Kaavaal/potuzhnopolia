@@ -7,19 +7,22 @@ import type { Bids, BoardView, ConnectionState, Drawn, GameView, RecapRow, Sale,
 // The last seconds of a decision are said and shown bold.
 const SOON = 15;
 
-// What only the person of a seat, or the stand-in for them, brings about.
-const DECISIONS: readonly GameEvent['type'][] = [
-  'rolled',
-  'finePaid',
-  'jailWaited',
-  'deedBought',
-  'purchaseDeclined',
-  'bidPlaced',
-];
+// What only the person of a seat, or the stand-in for them, brings about: the event of each action.
+const EVENT_OF: Partial<Record<Action['type'], GameEvent['type']>> = {
+  roll: 'rolled',
+  payFine: 'finePaid',
+  wait: 'jailWaited',
+  buy: 'deedBought',
+  decline: 'purchaseDeclined',
+  bid: 'bidPlaced',
+  pass: 'bidPassed',
+};
+const DECISIONS = Object.values(EVENT_OF);
 const decidedBy = (event: GameEvent, seat: SeatId | null) =>
   'seat' in event &&
   event.seat === seat &&
-  (DECISIONS.includes(event.type) || (event.type === 'bidPassed' && event.reason === 'choice'));
+  DECISIONS.includes(event.type) &&
+  !(event.type === 'bidPassed' && event.reason === 'cash');
 
 export class Store implements GameView, BoardView {
   #shown = $state.raw<GameState | null>(null);
@@ -69,8 +72,8 @@ export class Store implements GameView, BoardView {
   deadline: { seat: SeatId; until: number } | null = null;
   // The stand-in has decided for this person since their last own action.
   missed = false;
-  // The version the last action of this page was sent at.
-  #acted: number | null = null;
+  // The last action of this page and the version it was sent at.
+  #acted: { version: number; type: Action['type'] } | null = null;
   // The batches after a `hello`: who was away in them is not told.
   #catching = false;
   // A batch has a decision of this seat: the next `table` tells whose it was.
@@ -102,10 +105,12 @@ export class Store implements GameView, BoardView {
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
-        const decisions = message.events.filter((event) => decidedBy(event, this.yourSeat)).length;
-        const own = message.from === this.#acted && decisions === 1;
-        if (decisions > 0 && !own && (this.#catching || this.away)) this.missed = true;
-        else if (decisions > 0) this.#decided = true;
+        const decisions = message.events.filter((event) => decidedBy(event, this.yourSeat)).map(({ type }) => type);
+        if (decisions.length === 0) return;
+        const acted = this.#acted;
+        const own = message.from === acted?.version && decisions.join() === EVENT_OF[acted.type];
+        if (!own && (this.#catching || this.away)) this.missed = true;
+        else this.#decided = true;
         return;
       }
       case 'gathering':
@@ -171,7 +176,7 @@ export class Store implements GameView, BoardView {
     const { version } = this;
     if (version === null || !this.ready || !this.choices().some((choice) => choice.type === action.type)) return;
     this.missed = false;
-    this.#acted = version;
+    this.#acted = { version, type: action.type };
     this.waiting = this.send({ type: 'act', version, action });
   }
 
