@@ -1,15 +1,16 @@
-// The toast over the board and the polite live region (docs/architecture.md section 8), and the data of the window of a
-// forced sale. Waited for only as long as the toast is read.
+// The toast over the board and the polite live region (docs/architecture.md section 8), and the data of the windows of
+// a forced sale and of the person's own card. Waited for only as long as the toast is read.
 import { type GameEvent, type GameState, holdsDistrict, legalActions, rentFor, type SeatId } from '@game/rules';
 import { endsTurn, type Pace, waitsAfterTurn } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { Sale, Toast } from '../game/view.js';
+import { cardEffect } from '../i18n/cards.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { CARD_TEXT, TAX_TEXT } from '../talk/places.js';
-import { districtName, placeAcc, placeId, placeShort } from './board.js';
+import { districtName, placeAcc, placeId, placeName, placeShort } from './board.js';
 
 type Sum = (amount: number) => string;
 
@@ -112,8 +113,9 @@ export function toastFor(
       const note = uk.toast.taxNote(by(event.seat), lines[after.round % 2]);
       return { title: uk.toast.tax(placeShort(event.space), sum(event.amount)), ...(note && { note }) };
     }
-    // The window for the own card comes with slice 4, until then the toast says it to everybody.
+    // The person's own card has a window.
     case 'cardDrawn':
+      if (event.seat === yourSeat) return null;
       return uk.toast.card(by(event.seat), CARD_TEXT[event.card]);
     case 'cardCollected':
       return { title: uk.toast.cardCollected(by(event.seat), sum(event.amount)) };
@@ -256,6 +258,12 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
             store.heard = uk.build.title(places);
           }
           return;
+        case 'cardDrawn':
+          if (event.seat !== store.yourSeat) return say(event, after);
+          // Playback stands until the window is closed, so a forced sale that pays the card comes after it.
+          store.drawn = { card: event.card, space: event.space };
+          store.heard = `${placeName(event.space)}. ${CARD_TEXT[event.card]} ${cardEffect(event.card, inFull).text}`;
+          return;
         case 'turnStarted':
           return pace.sleep(BREATH);
         case 'rolled':
@@ -271,6 +279,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
       store.toast = null;
       store.heard = '';
       store.sale = null;
+      store.drawn = null;
     },
     refused(code) {
       if (code !== 'conflict') return;

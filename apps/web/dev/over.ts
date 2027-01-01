@@ -111,8 +111,10 @@ if (query.has('page')) {
     recap: null,
     sale: null,
     bids: {},
+    drawn: null,
     closeRecap() {},
     closeSale() {},
+    closeDrawn() {},
   };
   await import('../src/table/base.css');
   const [{ mount }, { default: GameScreen }] = await Promise.all([

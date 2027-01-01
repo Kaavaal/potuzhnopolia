@@ -10,6 +10,7 @@ import '../scene/still.css';
 import Auction from './Auction.svelte';
 import BuildBar from './BuildBar.svelte';
 import { offers } from './build.js';
+import CardWindow from './CardWindow.svelte';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
 import Gift from './Gift.svelte';
@@ -22,8 +23,8 @@ import { mainButton } from './mainButton.js';
 import { newGame } from './newGame.js';
 import PlaceCard from './PlaceCard.svelte';
 import Places from './Places.svelte';
+import Pound from './Pound.svelte';
 import type { PlacesFilter } from './placesList.js';
-import { settling } from './press.js';
 import Recap from './Recap.svelte';
 import Refuse from './Refuse.svelte';
 import Result from './Result.svelte';
@@ -151,6 +152,7 @@ $effect(() => {
 // for the person. A later slice adds its line here.
 const windows = $derived([
   { open: gift !== null && !told, show: present, holds: true },
+  { open: view.drawn !== null, show: drawnCard, holds: true },
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
   { open: lot !== null, show: bidding },
@@ -267,6 +269,9 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
 {#snippet present()}
   {#if gift && shown}<Gift {shown} {gift} onclose={() => (told = true)} />{/if}
 {/snippet}
+{#snippet drawnCard()}
+  {#if view.drawn}<CardWindow {view} drawn={view.drawn} {picture} />{/if}
+{/snippet}
 {#snippet sale()}
   {#if view.sale && shown}<SaleWindow {view} {shown} sale={view.sale} />{/if}
 {/snippet}
@@ -335,17 +340,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
         {#if asking?.show === refusal}
           {@render refusal()}
         {:else if (!asking || asking.show === bidding) && main}
-          {#if waitable}
-            <button
-              class="quiet"
-              type="button"
-              disabled={!view.ready}
-              onclick={() => view.act({ type: 'wait' })}
-              {@attach settling()}
-            >
-              {uk.button.wait}
-            </button>
-          {/if}
+          {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
           <MainButton {main} onpress={press} />
         {/if}
@@ -369,6 +364,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     </div>
 
     {#if asking?.show === present}{@render present()}
+    {:else if asking?.show === drawnCard}{@render drawnCard()}
     {:else if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
     {#if opened === 'places'}
       <Places {view} {shown} {from} marked={asked} onpick={pick} onclose={close} />
@@ -391,7 +387,11 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     inset: 0;
   }
   .table.waitable {
-    --foot: 144px;
+    --foot: 204px;
+  }
+  /* in the pound with too little cash: the line over the main button */
+  .table:not(.waitable):has(:global(.pound)) {
+    --foot: 142px;
   }
   .stage {
     --top: calc(114px + env(safe-area-inset-top));
@@ -607,9 +607,6 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     .controls > div {
       gap: 4px;
       width: 250px;
-    }
-    .controls .quiet {
-      min-height: 44px;
     }
     .middle {
       left: auto;
