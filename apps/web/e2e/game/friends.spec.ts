@@ -194,6 +194,38 @@ test('four friends fill the table, the fifth and the late one watch', async ({ b
   }
 });
 
+test('a browser that blocks storage plays its own game and sits down at a table', async ({ browser }) => {
+  const server = await startServer('the Node spare', 'evening');
+  try {
+    const host = await invite(browser, server.url, 'Оля');
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('The operation is insecure.', 'SecurityError');
+        },
+      });
+    });
+    const page = await opened(context, server.url);
+    await page.clock.runFor(PAUSE);
+    await page.locator('.go[value="long"]').click();
+    await expect(page.locator('.roll.move')).toBeEnabled();
+    await page.clock.runFor(PAUSE);
+    await page.locator('.roll.move').click();
+    await expect(page.locator('.roll.move:enabled')).toHaveCount(0);
+
+    await page.goto(host.url());
+    await page.getByLabel(uk.start.nameLabel).fill('Ігор');
+    await page.clock.runFor(PAUSE);
+    await button(page, uk.friends.sit).click();
+    await expect(page.getByText(uk.friends.waiting('Оля'))).toBeVisible();
+    await begin(host);
+    await expect(page.locator('.seat.me')).toContainText('Ігор');
+  } finally {
+    await server.stop();
+  }
+});
+
 test('two tabs of one person have one seat, and a wrong link leads home', async ({ browser }) => {
   const server = await startServer('the Node spare', 'evening');
   try {

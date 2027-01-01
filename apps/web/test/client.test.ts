@@ -53,12 +53,12 @@ describe('client', () => {
       throw new DOMException('The operation is insecure.', 'SecurityError');
     };
 
-    it('says hello without a token, as a viewer', () => {
+    it('says hello without a token to a game of somebody else, as a viewer', () => {
       vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
       const room = new FakeRoom();
       const connection = connect({
         url: 'ws://host/api/games/one/socket',
-        hello: () => ({ token: tokenFor('one'), after: null }),
+        hello: () => ({ token: tokenFor('another'), after: null }),
         message: () => {},
         state: () => {},
         open: room.open,
@@ -70,10 +70,15 @@ describe('client', () => {
       connection.close();
     });
 
-    it('fails to create a game, for its seat could not be kept', async () => {
-      browser(201, { gameId: 'one', seat: 0, playerToken: 'secret' });
+    it('keeps the seat of a new game and of a table in the memory of the page', async () => {
+      const me = { name: 'Оля', piece: 'mug' } as const;
+      browser(201, { gameId: 'own', seat: 0, playerToken: 'first' });
       vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
-      await expect(createGame({ mode: 'long', name: 'Оля', piece: 'mug', friends: false })).rejects.toThrow();
+      await createGame({ ...me, mode: 'long', friends: false });
+      browser(201, { gameId: 'table', seat: 1, playerToken: 'second' });
+      vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+      await takeSeat('table', me);
+      expect([tokenFor('own'), tokenFor('table')]).toEqual(['first', 'second']);
     });
   });
 });
