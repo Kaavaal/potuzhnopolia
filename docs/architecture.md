@@ -117,9 +117,9 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
-                                CardDialog, Recap, Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings,
-                                card, build, auction, placesList, result (.ts) are pure functions; gift.ts reads the gift off the
-                                first state and remembers that it was told; go.ts moves to another address without a load
+                                CardWindow, Pound, Recap, Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton,
+                                standings, card, build, auction, placesList, result (.ts) are pure functions; gift.ts reads the gift
+                                off the first state and remembers that it was told; go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts
@@ -461,6 +461,7 @@ not exist in the mock-up at all.
 | a move, jump or tow of the own piece ended a visit (`reveal`) but left the camera there in «Усе поле» and «Здалеку»: it comes back as on `leave` | 1 |
 | a property that goes back to the bank: owner, floors and the thick bar disappear on `sync`; `apps/web/e2e` holds it | 1 |
 | what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
+| `tow` knew only the road from space 30: now it starts from any card space too, and the town hears of it from `tow`, not from `jump`; `apps/web/test/towRoute.test.ts` holds the road | 4 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4. The fifth floor is the fourth with a gold edge, so nothing of the scene changes | 3 |
 | the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
 
