@@ -32,7 +32,7 @@ function element(tag: string, className: string, parent: Element) {
   return made;
 }
 
-export function createNotes(page: Element, around: () => Around | null) {
+export function createNotes(page: Element, around: () => Around | null, plates: () => Box[]) {
   const toast = element('div', 'over-note over-toast', page);
   const hint = element('div', 'over-note over-hint', page);
   const live = element('div', 'over-heard', page);
@@ -61,8 +61,12 @@ export function createNotes(page: Element, around: () => Around | null) {
     if (!near) {
       // Before the scene is there: in the middle, at the top and above the button.
       for (const note of [toast, hint]) {
+        const width = note.offsetWidth * scale;
+        const x = (innerWidth - width) / 2;
         const y = note === toast ? pad.top + 6 : innerHeight - pad.bottom - note.offsetHeight - 10;
-        note.style.translate = `${Math.round((innerWidth - note.offsetWidth * scale) / 2)}px ${Math.round(y)}px`;
+        const clear = note === toast || isFree(x, y, width, note.offsetHeight * scale, EVERYWHERE, plates());
+        note.style.visibility = clear ? '' : 'hidden';
+        note.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
       }
       return;
     }
@@ -72,12 +76,12 @@ export function createNotes(page: Element, around: () => Around | null) {
     const dice = near.dice();
     const words = near.words();
     const card = near.card();
-    const plates = [...near.plates(), ...(card ? [card] : [])];
+    const open = [...plates(), ...(card ? [card] : [])];
     const buildings = near.buildings();
     for (const note of [toast, hint]) {
       if (note.hidden) continue;
       const other = boxOf(note === toast ? hint : toast);
-      const taken = [...words, dice, ...plates, ...(other ? [other] : [])];
+      const taken = [...words, dice, ...open, ...(other ? [other] : [])];
       // When buildings are everywhere they may be covered, words and pieces not; then the note gets smaller: among the
       // words of a phone only a narrow one finds room. A long one on a low phone may still have no such place: then it
       // covers a piece, and no word.
@@ -109,7 +113,7 @@ export function createNotes(page: Element, around: () => Around | null) {
         const y = spot?.y ?? (note === toast ? room[1] + 6 : room[3] - height);
         if (spot) spots.set(note, spot);
         // The sign of the turn is not worth a plate with buttons: on a phone among words the open menu leaves it no place.
-        const clear = spot || isFree(x, y, width, height, EVERYWHERE, plates);
+        const clear = spot || isFree(x, y, width, height, EVERYWHERE, open);
         note.style.visibility = note === toast || clear ? '' : 'hidden';
         note.classList.toggle('dice', !!spot?.overDice);
         note.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
@@ -184,6 +188,8 @@ export function createNotes(page: Element, around: () => Around | null) {
     pad: () => pad,
     place,
     dispose() {
+      name = null;
+      toast.hidden = hint.hidden = true;
       toast.remove();
       hint.remove();
       live.remove();

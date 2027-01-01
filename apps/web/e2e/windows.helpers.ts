@@ -1,6 +1,6 @@
 // The page over a given state, with no room behind it.
-import type { GameState, SeatId } from '@game/rules';
-import type { Page } from '@playwright/test';
+import type { GameEvent, GameState, SeatId } from '@game/rules';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
 
@@ -21,8 +21,11 @@ export function moment(change: Partial<GameState> = {}, long = false): GameState
   return { ...recording.start, round: 7, turn: 0, phase: 'roll', deeds: { ...MOCKUP.deeds }, seats, ...change };
 }
 
+// Gives back what the room says next.
 export async function showing(page: Page, state: GameState, yourSeat: SeatId | null = 0) {
+  let room: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+    room = ws;
     ws.onMessage((message) => {
       if (!String(message).includes('"type":"hello"')) return;
       ws.send(JSON.stringify({ type: 'snapshot', yourSeat, host: 0, version: 1, state, recent: [] }));
@@ -31,4 +34,5 @@ export async function showing(page: Page, state: GameState, yourSeat: SeatId | n
   await page.goto('/g/00000000-0000-4000-8000-000000000000');
   await page.locator('.burger').waitFor();
   await page.evaluate(() => document.fonts.ready);
+  return (events: GameEvent[]) => room?.send(JSON.stringify({ type: 'events', from: 1, version: 2, events }));
 }
