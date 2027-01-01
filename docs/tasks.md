@@ -114,12 +114,12 @@ Everything is shown on one machine with two browsers. From two networks it needs
 
 | Task | What | Check | Look at |
 | --- | --- | --- | --- |
-| 7.1 Menu and windows | the menu with its items; the one window in the middle: places with filters and a player's places, journal, settings, the real rules | AC-27, AC-28 | find who holds Rozetka on a phone |
-| 7.2 Pace | the 4 speeds, «Чекати на мене», «До мого ходу», hurrying, bots that wait behind an open window; unit tests with a fake clock | AC-25 | one round at each speed, an auction at «Миттєво» |
+| 7.1 Menu and windows | the menu with its items; the one window in the middle: places with filters and a player's places, journal, the real rules | AC-27, AC-28 | find who holds Rozetka on a phone |
+| 7.2 Pace | the settings window with the switch «Тиша ботів»; the 4 speeds, «Чекати на мене», «До мого ходу», hurrying, bots that wait behind an open window; unit tests with a fake clock | AC-25, AC-31 (the switch, on the real page) | one round at each speed, an auction at «Миттєво» |
 | 7.3 Talk | bubbles, silence, live region; ten names of bots with their forms; the lines about building say поверх, not дім | AC-31, AC-42 whole | a bold bot after it bought a district |
 | 7.4 World and camera | the flight, camera buttons, keys and gestures, names and prices at every zoom, time of day by the round of either length, world events, the town, the scene that rests | AC-29, AC-30, AC-55 | round 1 in the morning, the last round in the evening |
 
-7.3 is modules only: the assembly of the page (task 1.5c) mounts `over/` and connects `talk`, the switch «Тиша ботів» comes with the settings window of 7.2.
+7.3 is modules only: the assembly of the page in task 1.5 mounts `over/` and connects `talk`, the switch «Тиша ботів» comes with the settings window of 7.2.
 
 ## Slice 8. Trade
 
