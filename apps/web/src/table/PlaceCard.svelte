@@ -7,6 +7,8 @@ import type { GameView } from '../game/view.js';
 import { bare, money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { PLACE_TEXT } from '../talk/places.js';
+import BuildButton from './BuildButton.svelte';
+import { floorCard } from './build.js';
 import { cardFacts } from './card.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
@@ -46,6 +48,25 @@ const { type, id, price, fee, floorCost } = $derived(facts.space);
 const owner = $derived(facts.owner === null ? undefined : shown.seats[facts.owner]);
 const name = $derived(placeName(space));
 const floors = $derived(shown.deeds[space]?.floors ?? 0);
+// Only a card that is read says of building.
+const build = $derived(asks ? null : floorCard(shown, space, view.yourSeat));
+const why = $derived.by(() => {
+  const words = uk.build;
+  switch (build?.kind) {
+    case 'missing':
+      return words.missing(build.places.map(placeName));
+    case 'later':
+      return words.later;
+    case 'full':
+      return words.full(uk.card.floors(floors));
+    case 'uneven':
+      return words.uneven(placeName(build.place));
+    case 'cash':
+      return words.cash(money(build.missing));
+    default:
+      return undefined;
+  }
+});
 const dice = $derived(type === 'connection');
 // A connection place: what one point of the dice costs.
 const rent = $derived(dice ? money(facts.rent).replace('₴', '×') : money(facts.rent, true));
@@ -185,7 +206,22 @@ function key(event: KeyboardEvent) {
         {/each}
       </dl>
     </div>
-    {#if floorCost}<p class="foot one">{uk.card.floorPrice(money(floorCost, true))}</p>{/if}
+    {#if floorCost && !(build && 'offer' in build)}
+      <p class="foot one">{uk.card.floorPrice(money(floorCost, true))}</p>
+    {/if}
+  {/if}
+  {#if build}
+    <div class="floors">
+      {#if why}<p id="card-floors">{why}</p>{/if}
+      {#if 'offer' in build}
+        <BuildButton
+          {view}
+          offer={build.offer}
+          off={build.kind !== 'build'}
+          describedby={why && 'card-floors'}
+        />
+      {/if}
+    </div>
   {/if}
   {#if buying}
     <p class="foot">{uk.card.cashLeft(money(facts.cashLeft ?? 0, true))}</p>
@@ -315,6 +351,8 @@ function key(event: KeyboardEvent) {
     letter-spacing: -0.02em;
   }
   .about {
+    /* a name of one long word is broken, not cut */
+    overflow-wrap: anywhere;
     margin-top: 5px;
     color: var(--color-text-muted);
     font-size: 15px;
@@ -454,6 +492,18 @@ function key(event: KeyboardEvent) {
   }
   .deal .foot {
     padding-bottom: 0;
+  }
+  /* what is said of building, and its button, stay in sight when the card scrolls */
+  .floors {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: 8px;
+    padding: 10px 14px 16px;
+    background: var(--color-surface);
+    text-align: center;
+    font-weight: 600;
+    line-height: 1.25;
   }
   .act {
     display: grid;

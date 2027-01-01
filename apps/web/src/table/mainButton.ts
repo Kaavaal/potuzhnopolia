@@ -44,8 +44,12 @@ export function mainButton(
   if (shown.status === 'finished' && !playing) return { kind: 'again', label: uk.button.again, off: false };
   if (yourSeat === null) return null;
   if (waits) return { kind: 'next', label: uk.button.next, off: false };
+  const mine = legalActions(shown, yourSeat);
+  // A floor is being shown: the turn is still there to be ended.
+  if (playing && mine.some((action) => action.type === 'endTurn')) {
+    return { kind: 'move', label: LABELS.endTurn(), action: { type: 'endTurn' }, off: true };
+  }
   if (!playing) {
-    const mine = legalActions(shown, yourSeat);
     if (mine.some((action) => ASKED.includes(action.type))) return null;
     for (const type of MOVES) {
       const action = mine.find((other) => other.type === type);

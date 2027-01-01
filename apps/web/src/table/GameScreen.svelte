@@ -8,6 +8,8 @@ import { uk } from '../i18n/uk.js';
 import { type Pad, PHONE } from '../scene/index.js';
 import '../scene/still.css';
 import Auction from './Auction.svelte';
+import BuildBar from './BuildBar.svelte';
+import { offers } from './build.js';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
 import Gift from './Gift.svelte';
@@ -161,6 +163,10 @@ $effect(() => {
   if (holds) return view.hold();
 });
 
+// The bar of floors stands aside for a window that asks and for a card, which has its own button.
+const building = $derived(shown && !asking && selected === null ? offers(shown, view.yourSeat) : []);
+let buildHeight = $state(0);
+
 const main = $derived(
   mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready, waits: view.stopped }),
 );
@@ -207,7 +213,7 @@ export function row(seat: SeatId): Element | null {
   return listed?.getBoundingClientRect().width ? listed : root.querySelector(`.order [data-seat="${seat}"]`);
 }
 export const card = (): Element | null => root.querySelector('.card');
-export const plates = (): Element[] => [...root.querySelectorAll('.recap, .list, .open > .drop')];
+export const plates = (): Element[] => [...root.querySelectorAll('.recap, .list, .open > .drop, .build')];
 
 let width = $state(0);
 let height = $state(0);
@@ -232,13 +238,23 @@ $effect(() => {
 let cover = $state.raw<Partial<Pad>>({});
 let middle = $state<HTMLElement>();
 let middleHeight = $state(0);
+// The bar of floors takes its own room, so that no price lies under it.
+let barRoom = $state.raw<Partial<Pad>>({});
 $effect(() => {
-  void [pad, buying, selected, middleHeight];
+  void [pad, buying, selected, middleHeight, buildHeight, building.length];
   const at = root.querySelector('.card') && matchMedia(PHONE).matches && middle?.getBoundingClientRect();
-  if (!at) cover = {};
+  const bar = root.querySelector('.build')?.getBoundingClientRect();
+  // A phone on its side has it at the right edge.
+  const room: Partial<Pad> = !bar
+    ? {}
+    : bar.left > innerWidth / 2
+      ? { right: innerWidth - bar.left + 6 }
+      : { bottom: innerHeight - bar.top + 6 };
+  barRoom = room;
+  if (!at) cover = room;
   else cover = height <= 500 ? { right: innerWidth - at.left + 6 } : { bottom: innerHeight - at.top + 6 };
 });
-export const room = () => ({ pad, cover, zoom });
+export const room = () => ({ pad, cover, bar: barRoom, zoom });
 </script>
 
 <svelte:window
@@ -330,6 +346,7 @@ export const room = () => ({ pad, cover, zoom });
               {uk.button.wait}
             </button>
           {/if}
+          {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
           <MainButton {main} onpress={press} />
         {/if}
       </ConnectionBar>

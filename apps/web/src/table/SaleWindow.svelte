@@ -33,9 +33,11 @@ const others = $derived(
       </ul>
     {/if}
     {#if sale.bankrupt === null}<p>{uk.sale.paid(money(sale.paid), money(sale.left))}</p>{/if}
-    <button class="primary" type="button" data-focus onclick={() => view.closeSale()} {@attach settling()}>
-      {sale.bankrupt === null ? uk.sale.ok : others ? uk.sale.watch : uk.sale.toResult}
-    </button>
+    <div class="go">
+      <button class="primary" type="button" data-focus onclick={() => view.closeSale()} {@attach settling()}>
+        {sale.bankrupt === null ? uk.sale.ok : others ? uk.sale.watch : uk.sale.toResult}
+      </button>
+    </div>
   </div>
 </Window>
 
@@ -62,9 +64,13 @@ const others = $derived(
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  /* a sale of many floors scrolls: the way on stays in sight */
-  button {
+  /* a sale of many floors scrolls: the way on stays in sight, over the rows and not among them */
+  .go {
     position: sticky;
-    bottom: 12px;
+    bottom: 0;
+    display: grid;
+    margin: 0 -20px -22px;
+    padding: 4px 20px 22px;
+    background: var(--color-surface);
   }
 </style>
