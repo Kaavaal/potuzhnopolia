@@ -1,10 +1,30 @@
 <!-- What is not a move of the game. M opens it, arrows walk in it, Esc closes it (design-spec.md section 3). -->
+<script lang="ts" module>
+export type MenuItem = 'places' | 'journal' | 'rules';
+</script>
+
 <script lang="ts">
 import { uk } from '../i18n/uk.js';
 import { go } from './go.js';
 import { settling } from './press.js';
 
-let { onjournal }: { onjournal: () => void } = $props();
+let { onopen }: { onopen: (item: MenuItem) => void } = $props();
+
+// A later item is a line here, and its name in `MenuItem`.
+const ITEMS: { id: MenuItem; name: string; about?: string; icon: string }[] = [
+  { id: 'places', name: uk.menu.places, about: uk.menu.placesAbout, icon: 'M4 21V9l8-5 8 5v12zM9 21v-6h6v6' },
+  {
+    id: 'journal',
+    name: uk.menu.journal,
+    about: uk.menu.journalAbout,
+    icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  },
+  {
+    id: 'rules',
+    name: uk.rules.title,
+    icon: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7v.5M12 18v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  },
+];
 
 let open = $state(false);
 let sure = $state(false);
@@ -48,10 +68,10 @@ function key(event: KeyboardEvent) {
   show(!open);
 }
 
-function journal() {
+function choose(item: MenuItem) {
   // Focus first: the window gives it back to what had it.
   show(false);
-  onjournal();
+  onopen(item);
 }
 </script>
 
@@ -85,12 +105,12 @@ function journal() {
       onkeydown={walk}
       {@attach (node: HTMLElement) => node.querySelector('button')?.focus({ preventScroll: true })}
     >
-      <button type="button" role="menuitem" tabindex="-1" onclick={journal}>
-        <span class="ic">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>
-        </span>
-        <span>{uk.menu.journal}<small>{uk.menu.journalAbout}</small></span>
-      </button>
+      {#each ITEMS as item (item.id)}
+        <button type="button" role="menuitem" tabindex="-1" onclick={() => choose(item.id)}>
+          <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg></span>
+          <span>{item.name}{#if item.about}<small>{item.about}</small>{/if}</span>
+        </button>
+      {/each}
       <hr />
       <button
         type="button"

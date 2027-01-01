@@ -13,7 +13,7 @@ import { placeName } from './places.js';
 import { type StandingRow, standingRows } from './standings.js';
 import Token from './Token.svelte';
 
-let { view, zoom }: { view: GameView; zoom: number } = $props();
+let { view, zoom, onplaces }: { view: GameView; zoom: number; onplaces: (seat: SeatId) => void } = $props();
 
 const rows = $derived(view.shown ? standingRows(view.shown, (seat) => view.table?.seats[seat]?.away ?? false) : []);
 const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
@@ -42,6 +42,7 @@ $effect(() => () => clearTimeout(timer));
 const delta = $derived(flash ? `${flash > 0 ? '+' : '−'}${bare(Math.abs(flash))}` : '');
 
 let open = $state(false);
+let line = $state<HTMLButtonElement>();
 // The row whose places are told beside it, and where it stands.
 let tip = $state<{ seat: SeatId; x: number; y: number } | null>(null);
 const told = $derived(rows.find((row) => row.seat === tip?.seat));
@@ -60,6 +61,14 @@ function tell(event: Event, row: StandingRow) {
     x: beside ? at.right / zoom + 10 : Math.max(8, Math.min(at.left / zoom, innerWidth / zoom - 310)),
     y: beside ? at.top / zoom : all.bottom / zoom + 6,
   };
+}
+
+// Focus first: the window gives it back to what had it, on a phone to the line, for the table closes.
+function places(row: HTMLElement, seat: SeatId) {
+  tip = null;
+  (open ? line : row)?.focus({ preventScroll: true });
+  open = false;
+  onplaces(seat);
 }
 
 const names = (spaces: number[]) => spaces.map(placeName).join(', ');
@@ -84,7 +93,7 @@ const spoken = (row: StandingRow) =>
     .map((g) => `${uk.groups[g.id]}${g.whole ? `, ${uk.standings.allOfGroup}` : ''}: ${names(g.spaces)}`)
     .join('. ') || uk.standings.noPlaces);
 
-const line = $derived(
+const summary = $derived(
   [
     uk.standings.label,
     mine && uk.standings.youAre(mine.place),
@@ -120,7 +129,8 @@ const line = $derived(
     class="line"
     type="button"
     aria-expanded={open}
-    aria-label={line}
+    aria-label={summary}
+    bind:this={line}
     onclick={() => {
       open = !open;
       tip = null;
@@ -152,7 +162,7 @@ const line = $derived(
             type="button"
             aria-current={row.mark === 'turn' || undefined}
             aria-label={spoken(row)}
-            onclick={(event) => (tip?.seat === row.seat ? (tip = null) : tell(event, row))}
+            onclick={(event) => places(event.currentTarget, row.seat)}
             onpointerenter={(event) => event.pointerType === 'mouse' && tell(event, row)}
             onpointerleave={(event) => event.pointerType === 'mouse' && (tip = null)}
             onfocus={(event) => event.currentTarget.matches(':focus-visible') && tell(event, row)}

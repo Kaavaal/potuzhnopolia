@@ -78,6 +78,24 @@ describe('texts', () => {
     expect([friend?.name, friend?.of, friend?.to]).toEqual(['Оля', 'гравця Оля', 'гравцеві Оля']);
   });
 
+  it('says whose the places of a group are', () => {
+    if (!bot || !me || !friend) throw new Error('four seats');
+    expect([bot, me, friend].map(uk.list.whole)).toEqual(['усі у Бублика', 'усі ваші', 'усі у гравця Оля']);
+    expect(uk.list.share(me.of, 1, 3)).toBe('у вас 1 з 3');
+  });
+
+  it('tells the rules with the numbers of the game, the gift in a short one only', () => {
+    const now = { limit: 40, salary: '2 млн ₴', fine: '600 тис ₴', floors: 5 };
+    const long = uk.rules.lines({ ...now, gift: false });
+    const short = uk.rules.lines({ ...now, limit: 20, gift: true });
+    expect(long).toHaveLength(8);
+    expect(long[0]).toMatch(/^Після 40 кіл /);
+    expect(short[0]).toMatch(/^Після 20 кіл /);
+    expect(short.filter((line) => !long.includes(line)).slice(1)).toEqual([
+      'У швидкій грі кожен починає з двома місцями одного району.',
+    ]);
+  });
+
   it('uses the accusative only where a name changes', () => {
     expect([uk.spaceAcc('nova'), uk.spaceAcc('rozetka')]).toEqual(['Нову пошту', 'Rozetka']);
   });

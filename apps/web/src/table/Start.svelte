@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import { uk } from '../i18n/uk.js';
 import '../scene/still.css';
 import { newGame } from './newGame.js';
+import Rules from './Rules.svelte';
 import { zoomOf } from './zoom.js';
 
 const NAME_MAX = 12;
@@ -59,6 +60,8 @@ async function start(event: SubmitEvent) {
   await tick();
   button.focus();
 }
+
+let rules = $state(false);
 
 let width = $state(0);
 let height = $state(0);
@@ -114,7 +117,9 @@ let height = $state(0);
         <small>{uk.start.shortGift}</small>
       </button>
     </div>
+    <button class="ask" type="button" onclick={() => (rules = true)}>{uk.rules.title}</button>
   </form>
+  {#if rules}<Rules mode="long" onclose={() => (rules = false)} />{/if}
 </main>
 
 <style>
@@ -290,6 +295,20 @@ let height = $state(0);
       600 14px/1.25 var(--font-text);
     letter-spacing: 0;
   }
+  .ask {
+    display: block;
+    min-height: 44px;
+    margin: 14px auto 0;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 16px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .ask:hover {
+    background: var(--color-hover);
+  }
   @media (max-width: 760.98px) {
     .modes {
       grid-template-columns: 1fr;
@@ -324,7 +343,7 @@ let height = $state(0);
     .start {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto auto auto auto 1fr auto;
+      grid-template-rows: auto auto auto auto 1fr auto auto;
       column-gap: 20px;
       width: min(720px, 100%);
       padding: 14px 18px 18px;
@@ -367,6 +386,9 @@ let height = $state(0);
     .go small {
       margin-top: 1px;
       font-size: 13px;
+    }
+    .ask {
+      margin-top: 8px;
     }
   }
 </style>

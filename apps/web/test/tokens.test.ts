@@ -32,6 +32,7 @@ const pairs: [string, string][] = [
   ['--color-text-muted', '--color-disabled'],
   ['--color-text', '--color-hover'],
   ['--color-text', '--color-tile'],
+  ['--color-text-muted', '--color-tile'],
   ['--color-text', '--color-action'],
   ['--color-text', '--color-action-hover'],
   ['--color-text', '--color-accent'],

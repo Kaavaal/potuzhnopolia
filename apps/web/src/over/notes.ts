@@ -3,7 +3,7 @@
 import type { Toast } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import type { Pad } from '../scene/index.js';
-import { type Box, type Spot, spotFor } from './spot.js';
+import { type Box, isFree, type Spot, spotFor } from './spot.js';
 
 // What a note must not cover, on a stage that fills the window.
 export interface Around {
@@ -17,6 +17,8 @@ export interface Around {
   card(): Box | null;
   plates(): Box[];
 }
+
+const EVERYWHERE: Box = [-Infinity, -Infinity, Infinity, Infinity];
 
 export function boxOf(node: Element): Box | null {
   const { left, top, right, bottom, width } = node.getBoundingClientRect();
@@ -106,6 +108,9 @@ export function createNotes(page: Element, around: () => Around | null) {
         const x = spot?.x ?? (room[0] + room[2] - width) / 2;
         const y = spot?.y ?? (note === toast ? room[1] + 6 : room[3] - height);
         if (spot) spots.set(note, spot);
+        // The sign of the turn is not worth a plate with buttons: on a phone among words the open menu leaves it no place.
+        const clear = spot || isFree(x, y, width, height, EVERYWHERE, plates);
+        note.style.visibility = note === toast || clear ? '' : 'hidden';
         note.classList.toggle('dice', !!spot?.overDice);
         note.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
         break;

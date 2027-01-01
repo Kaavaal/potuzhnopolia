@@ -160,10 +160,12 @@ test('a game from the start screen to the result by keyboard alone', async ({ pa
 
   // The menu by M and arrows, the journal, and the focus back.
   await page.keyboard.press('m');
-  await expect(page.getByRole('menuitem', { name: /Журнал/ })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: /Місця/ })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('menuitem', { name: 'Нова гра' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: /Журнал/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Журнал' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -496,7 +498,7 @@ test('closing the table of a phone takes away what was told of a row', async ({ 
   await showing(page, { ...crowded(), phase: 'roll' });
   const line = page.locator('.line');
   await line.dispatchEvent('click');
-  await page.locator('.seat').first().dispatchEvent('click');
+  await page.locator('.seat').first().hover();
   await expect(page.locator('.tip')).toBeVisible();
   await line.dispatchEvent('click');
   await expect(page.locator('.drop')).toBeHidden();
@@ -693,7 +695,8 @@ for (const [width, height, insets] of [
     await page.keyboard.press('m');
     expect(await under('.list')).toEqual([]);
     await page.getByRole('menuitem', { name: /Журнал/ }).click();
-    expect(await under('dialog')).toEqual([]);
+    // On a phone it is the whole screen, and what is in it keeps off the notch.
+    expect(await under('dialog header', 'dialog .pane')).toEqual([]);
     await showing(page, recording.end);
     await expect(page.locator('dialog')).toBeVisible();
     expect(await under('dialog')).toEqual([]);
@@ -986,3 +989,25 @@ for (const space of [11, 19]) {
     await expect.poll(inSight).toBe(true);
   });
 }
+
+// Beside the piece the board of a phone is all words: with the menu open no place is left for the hint.
+test('on a phone the hint gives way to the open menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await showing(page, { ...crowded(), phase: 'roll' });
+  await expect(page.locator('.stage.ready')).toBeVisible();
+  const hint = page.locator('.over-hint');
+  await expect(hint).toBeVisible();
+  await page.getByRole('button', { name: 'Меню' }).click();
+  const covers = () =>
+    page.evaluate(() => {
+      const note = document.querySelector('.over-hint') as HTMLElement;
+      const [a, b] = [note, document.querySelector('.list') as Element].map((part) => part.getBoundingClientRect());
+      if (!a || !b || getComputedStyle(note).visibility === 'hidden') return false;
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    });
+  // At once: a press on an item must not meet the hint.
+  await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next))));
+  expect(await covers()).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeVisible();
+});
