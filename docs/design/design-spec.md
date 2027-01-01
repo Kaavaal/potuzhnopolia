@@ -261,6 +261,16 @@ turns grey.
 A card for the person is a window with its picture, its text, what it does («+1 млн ₴», «Ідемо на Старт») and «Зрозуміло». Card,
 tow and fine of another player are toasts: «{Name}: евакуатор! Без зарплати».
 
+The window is named by the card space («Кешбек», «Сповіщення») and shows its building. What a card does: «+{sum}», «−{sum}»,
+«−{sum} за кожен поверх», «Ідемо на {place}», «На штрафмайданчик, без зарплати». Nothing happens until the press; a forced sale
+that pays the card comes after it. A press outside and Esc do not close it.
+
+Beside a rail the line and the two buttons stand in one row, the main button in the middle: stacked they would lie on the prices.
+On a phone on its side the two buttons share a row of the rail under the line. Elsewhere: the line, the quiet button, the main one.
+
+The tow truck comes to the space «Евакуатор» or to the card space and drives along the inner walk of the ring, in the near row
+straight ahead into the pound.
+
 ## 12. End of a game
 
 **The finale.** After the last event the camera rises over the board and comes down to the square: evening, a podium for three,

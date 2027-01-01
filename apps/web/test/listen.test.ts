@@ -245,6 +245,28 @@ describe('toasts', () => {
     );
   });
 
+  it('gives the own card to its window, with the effect in full for the live region and no toast', () => {
+    const { store, pace, toasts } = page();
+    // Also in a hurry: the window waits for the person whatever the pace is.
+    pace.hurry();
+    const card = { type: 'cardDrawn', seat: ME, space: 7, card: 'to-start' } as const;
+    expect(toasts.hear(card, recording.start, evolve(recording.start, card))).toBeUndefined();
+    expect([store.drawn, store.toast]).toEqual([{ card: 'to-start', space: 7 }, null]);
+    expect(store.heard).toBe(`Сповіщення. ${CARD_TEXT['to-start']} Ідемо на Старт`);
+    toasts.snapshot?.(recording.start, []);
+    expect(store.drawn).toBeNull();
+
+    const paid = { ...card, card: 'cat-vase' } as const;
+    void toasts.hear(paid, recording.start, evolve(recording.start, paid));
+    expect(store.heard).toContain(`−${inFull(600_000)}`);
+    // Another player's card stays a toast.
+    store.closeDrawn();
+    pace.hurried = false;
+    const other = { ...paid, seat: 0 } as const;
+    void toasts.hear(other, recording.start, evolve(recording.start, other));
+    expect([store.drawn, store.toast?.note]).toEqual([null, 'Гречка']);
+  });
+
   it('says nothing in the play-out', () => {
     const { store, pace, toasts } = page();
     pace.hurry();

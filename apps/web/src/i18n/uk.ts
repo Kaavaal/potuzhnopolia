@@ -253,7 +253,7 @@ export const uk = {
     declinedNote: (who: Who) => (who.you ? 'Тепер торгуються всі, ви теж.' : 'Хто дасть більше?'),
     won: (who: Who, place: string, placeAcc: string, sum: string) =>
       who.you ? `${place} ваше за ${sum}` : `${who.name} забирає ${placeAcc} за ${sum}`,
-    card: (who: Who, text: string) => (who.you ? { title: text } : { title: text, note: who.name }),
+    card: (who: Who, text: string) => ({ title: text, note: who.name }),
     cardCollected: (who: Who, sum: string) => `${who.you ? '' : `${who.name}: `}+${sum}`,
     cardPaid: (who: Who, sum: string) => `${who.you ? '' : `${who.name}: `}−${sum}`,
     jail: (who: Who) =>
@@ -439,5 +439,16 @@ export const uk = {
     silent: 'вимкнено',
     turnOff: 'Вимкнути звук',
     turnOn: 'Увімкнути звук',
+  },
+
+  // A drawn card and the turn in the pound (design-spec.md section 11).
+  cards: {
+    collect: (sum: string) => `+${sum}`,
+    pay: (sum: string) => `−${sum}`,
+    perFloor: (sum: string) => `−${sum} за кожен поверх`,
+    goTo: (place: string) => `Ідемо на ${place}`,
+    toPound: 'На штрафмайданчик, без зарплати',
+    waitFree: 'Перечекати безкоштовно, але без кидка. Наступного ходу ви вільні',
+    poor: (fine: string, cash: string) => `Щоб кинути зараз, потрібно ${fine}, а у вас ${cash}`,
   },
 };

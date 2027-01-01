@@ -332,7 +332,7 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `rentPaid` | `pay(seat, to)` | toast in the owner's colour | coins out, coins in, or softer |
 | `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |
 | `cardDrawn` | | the card with its text: a window for me, a toast for others | |
-| `sentToJail` | `jump(seat, 10, speed)`: from space 30 it is the tow | toast | the tow truck |
+| `sentToJail` | `tow(seat, speed)`, from space 30 and from a card space | toast | the tow truck |
 | `jailWaited` | | toast for others | |
 | `buildStarted` | | the build bar and the live region for me; the floors of others have their own toasts | |
 | `floorBuilt` | `sync` | toast, label | purchase |
