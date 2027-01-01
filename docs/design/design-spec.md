@@ -53,8 +53,8 @@ after the button has changed a press does nothing, so a double click buys nothin
 **While a window asks the person its two buttons are in that window and the main button is not there.** One yellow button on the
 screen at a time.
 
-**Hint.** «{Name}, ваш хід!» stands over the dice, or in a free spot when they are out of sight, never on the open menu. It goes
-with the throw and comes back quietly after 9 s; the dice hop.
+**Hint.** «{Name}, ваш хід!» stands over the dice, or in a free spot when they are out of sight, never on the open menu or the
+standings opened on a phone. It goes with the throw and comes back quietly after 9 s; the dice hop.
 
 **Toast.** It stands over the dice, or on the nearest place without words and pieces. An open card counts as taken: the
 message stays readable beside it. On a phone narrower than 390 a long toast or the hint may cover another piece for a
