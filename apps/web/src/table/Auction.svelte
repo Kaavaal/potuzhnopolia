@@ -57,15 +57,14 @@ const left = $derived(me ? me.cash - (me.id === lot.leader ? lot.price : next) :
 let seconds = $state<number | null>(null);
 $effect(() => {
   seconds = null;
-  const deadline = view.table?.deadline;
-  if (!deadline) return;
-  const until = performance.now() + deadline.leftMs;
+  const until = view.deadline?.until;
+  if (until === undefined) return;
   const tick = () => (seconds = Math.max(0, Math.ceil((until - performance.now()) / 1000)));
   tick();
   const timer = setInterval(tick, 250);
   return () => clearInterval(timer);
 });
-const time = $derived(seconds !== null && view.table?.deadline?.seat === lot.seat ? clock(seconds) : '');
+const time = $derived(seconds !== null && view.deadline?.seat === lot.seat ? clock(seconds) : '');
 
 const rent = $derived.by(() => {
   const now = cardFacts(shown, lot.space, view.yourSeat).rent;

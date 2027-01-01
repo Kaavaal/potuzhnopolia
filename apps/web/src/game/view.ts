@@ -53,7 +53,9 @@ export interface GameView {
   readonly host: SeatId | null;
   readonly connection: ConnectionState;
   readonly gathering: Message<'gathering'> | null;
-  readonly table: Message<'table'> | null;
+  readonly table: Pick<Message<'table'>, 'seats'> | null;
+  // Until when the room waits for a seat, by the `performance.now()` of this page.
+  readonly deadline: { seat: SeatId; until: number } | null;
   // Events are still being shown.
   readonly playing: boolean;
 

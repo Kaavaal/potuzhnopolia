@@ -149,10 +149,12 @@ export async function open(page: Page, { state, recent = [], yourSeat = ME, dead
       });
       send({ type: 'table', seats, deadline: next.deadline ?? null });
     },
-    after(events: GameEvent[]) {
+    after(events: GameEvent[], deadline?: Deadline) {
       const from = version;
       version += events.length;
       send({ type: 'events', from, version, events });
+      const seats = state.seats.map(() => ({ online: true, away: false }));
+      if (deadline) send({ type: 'table', seats, deadline });
     },
   };
 }

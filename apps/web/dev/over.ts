@@ -84,6 +84,7 @@ if (query.has('page')) {
     connection: 'live',
     gathering: null,
     table: null,
+    deadline: null,
     playing: false,
     choices: () => (buying ? [{ type: 'buy' }, { type: 'decline' }] : [{ type: 'roll' }]),
     ready: true,

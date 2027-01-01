@@ -109,7 +109,7 @@ apps/web/                       @game/web
                                 everything taken down when the game is left
   src/api/client.ts             createGame, takeSeat; the player token in localStorage
   src/api/connection.ts         the socket: hello, ping, reconnect with growing pauses, send
-  src/game/store.svelte.ts      shown state, version, the queue of events, table (presence, deadline)
+  src/game/store.svelte.ts      shown state, version, the queue of events, table (presence), until when the room waits
   src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
   src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
