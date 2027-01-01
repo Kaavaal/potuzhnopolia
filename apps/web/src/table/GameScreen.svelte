@@ -195,12 +195,15 @@ $effect(() => {
   opened = null;
   select(null);
 });
+const away = $derived(view.away);
 $effect(() => {
-  if (!view.away) return;
+  if (!away) return;
   opened = null;
   select(null);
   told = true;
-  if (view.sale?.bankrupt === null) view.closeSale();
+});
+$effect(() => {
+  if (away && view.sale?.bankrupt === null) view.closeSale();
 });
 
 const main = $derived(

@@ -24,7 +24,7 @@ afterEach(() => {
 const here: TableSeat = { online: true, away: false };
 const gone: TableSeat = { online: false, away: true };
 
-function page(turn: SeatId = ME) {
+function page(turn: SeatId = ME, change: (state: GameState) => void = () => {}) {
   const room = new FakeRoom();
   let pace!: Pace;
   const session = createSession({
@@ -41,6 +41,7 @@ function page(turn: SeatId = ME) {
   const state: GameState = structuredClone(recording.start);
   Object.assign(state.seats[FRIEND] as object, { kind: 'human', bot: null, name: 'Оля' });
   state.turn = turn;
+  change(state);
   let version = 0;
   const say = (message: ServerMessage) => room.socket.receive(message);
   const table = (deadline: Deadline | null = null, seats: Partial<Record<SeatId, TableSeat>> = {}) =>
@@ -226,10 +227,15 @@ describe('the recap after a stand-in', () => {
   });
 
   // The person presses, the line is lost, and the next hello brings the batch that began where they pressed.
-  async function pressedAndLost(...batch: GameEvent[]) {
-    const { room, store, table, events, played, hello } = page();
+  async function pressedAndLost(type: 'roll' | 'buy' | 'decline', ...batch: GameEvent[]) {
+    const { room, store, table, events, played, hello } = page(ME, (state) => {
+      if (type === 'roll') return;
+      state.phase = 'buy';
+      Object.assign(state.seats[ME] as object, { position: 3 });
+    });
     table({ seat: ME, leftMs: 45_000 });
-    store.act({ type: 'roll' });
+    store.act({ type });
+    expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toMatchObject({ type: 'act', action: { type } });
     room.socket.drop();
     await vi.advanceTimersByTimeAsync(1000);
     hello();
@@ -241,17 +247,29 @@ describe('the recap after a stand-in', () => {
   }
 
   it('has what the bot did when the press was lost with the line', async () => {
-    const recap = await pressedAndLost(...BOUGHT);
+    const recap = await pressedAndLost('roll', ...BOUGHT);
     expect(recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
   });
 
   it('has nothing of a press that arrived before the line was lost', async () => {
     const recap = await pressedAndLost(
+      'roll',
       { type: 'rolled', seat: ME, dice: [1, 3] },
       { type: 'moved', seat: ME, from: 0, to: 4 },
       { type: 'taxPaid', seat: ME, space: 4, amount: 2_000_000 },
     );
     expect(recap).toEqual([]);
+  });
+
+  const DEED: GameEvent = { type: 'deedBought', seat: ME, space: 3, price: 600_000 };
+
+  it('has the place the bot bought when the press that refused it was lost', async () => {
+    const recap = await pressedAndLost('decline', DEED);
+    expect(recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
+
+  it('has nothing of a place the person bought before the line was lost', async () => {
+    expect(await pressedAndLost('buy', DEED)).toEqual([]);
   });
 });
 

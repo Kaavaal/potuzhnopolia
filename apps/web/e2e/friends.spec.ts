@@ -414,6 +414,20 @@ test.describe('a window', () => {
     await expect(journal(page)).toBeVisible();
   });
 
+  test('closes once when the time of the person has ended, and can be read again while they are away', async ({
+    page,
+  }) => {
+    const { say } = await room(page, snapshot(game({ turn: 1 })), table([1, 45]));
+    await openJournal(page);
+    say(table([1, 44], { 0: AWAY }));
+    await expect(journal(page)).toHaveCount(0);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await openJournal(page);
+    say(table([1, 30], { 0: AWAY }));
+    await expect(page.locator('li[data-seat="1"]')).toContainText(/0:(30|2\d)/);
+    await expect(journal(page)).toBeVisible();
+  });
+
   test('that asks shows the time, and closes with it: the page shows what the room did', async ({ page }) => {
     await page.clock.install();
     const poor = game({ deeds: { 1: { owner: 0, floors: 0 } } }, { cash: 100_000 });
