@@ -331,32 +331,41 @@ let height = $state(0);
     .start > * {
       grid-column: 1;
     }
-    fieldset {
+    /* said with `.start >` too, so that the rule above does not win over it */
+    /* one line in half the window */
+    h1 {
+      font-size: 27px;
+    }
+    .start > fieldset {
       grid-area: 1 / 2 / 6 / 3;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin: 0;
     }
     .face {
-      padding: 5px 6px 6px;
+      padding: 3px 6px 4px;
       font-size: 15px;
     }
     .face img {
-      max-width: 74px;
-      margin-bottom: 2px;
+      max-width: 62px;
+      margin-bottom: 0;
     }
     .nick {
       margin-top: 10px;
     }
-    .modes {
+    .start > .modes {
       grid-area: 6 / 1 / 7 / 3;
       grid-template-columns: 1fr 1fr;
       margin-top: 10px;
     }
     .go {
       min-height: 54px;
-      padding-block: 6px;
+      padding: 5px 8px 6px;
       font-size: 18px;
+    }
+    .go small {
+      margin-top: 1px;
+      font-size: 13px;
     }
   }
 </style>

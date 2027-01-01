@@ -139,7 +139,7 @@ Over the still picture of the board. From top to bottom:
 2. «Купуйте місця, збирайте райони, перемагайте сусідів.»
 3. «Ваше ім’я», a field for 12 characters with «Магнат» or the last name in it
 4. «Ваша фішка», four pictures of the real models: вареник, кавун, кава, кукурудза; the last one is chosen
-5. two equal buttons, side by side from 761 and one under the other on a phone:
+5. two equal buttons, side by side from 761 and on a phone on its side, one under the other on an upright phone:
 
 | Button | Under the name |
 | --- | --- |
