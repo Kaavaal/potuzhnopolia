@@ -68,7 +68,7 @@ const cash = $derived(view.yourSeat === null ? 0 : (shown.seats[view.yourSeat]?.
   /* a phone on its side: the rail is too low for three rows, so the two buttons share one */
   @media (min-width: 600px) and (max-height: 500px) {
     :global(.table .controls > div:has(> .pound):has(> .quiet)) {
-      grid-template-columns: 88px minmax(0, 1fr);
+      grid-template-columns: 96px minmax(0, 1fr);
     }
     :global(.table .controls > div:has(> .pound) > .roll) {
       padding: 2px 6px;
