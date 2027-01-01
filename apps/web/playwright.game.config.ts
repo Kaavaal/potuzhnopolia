@@ -10,6 +10,7 @@ export default defineConfig({
   use: { channel: 'chromium', viewport: { width: 1440, height: 900 } },
   projects: [
     { name: 'still', use: { launchOptions: { args: ['--disable-3d-apis', ...ALONE] } } },
-    { name: '3d', use: { launchOptions: { args: ['--ignore-gpu-blocklist', ...ALONE] } } },
+    // One graphics card draws them all: with more at once a page misses the 5 s of an assertion.
+    { name: '3d', workers: 2, use: { launchOptions: { args: ['--ignore-gpu-blocklist', ...ALONE] } } },
   ],
 });
