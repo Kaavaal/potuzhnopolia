@@ -409,6 +409,16 @@ const faults = (page: Page) =>
     }
     for (const set of dialog.querySelectorAll('.set')) {
       for (const text of set.querySelectorAll('h3, .whole, .share')) inside(text, set, 'a group');
+      const share = set.querySelector('.share');
+      if (share) {
+        const last = share.lastChild as Text;
+        const count = document.createRange();
+        count.setStart(last, last.data.search(/\d+ з \d+/));
+        count.setEnd(last, last.data.trimEnd().length);
+        if (count.getBoundingClientRect().right > share.getBoundingClientRect().right + 0.5) {
+          found.push(`a number is cut: ${share.textContent?.trim()}`);
+        }
+      }
     }
     const head = [...dialog.querySelectorAll(':scope > header :is(button, .purse)')];
     for (const [i, a] of head.entries()) {
@@ -460,6 +470,22 @@ for (const [width, height] of [
       expect(await faults(page)).toEqual([]);
       await page.keyboard.press('Escape');
     }
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [868, 1070],
+  [1440, 900],
+] as const) {
+  test(`the share of a player with a long name keeps its number at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await showing(page, moment({}, true));
+    if (width < 600) await page.locator('.line').click();
+    await page.locator('li[data-seat="3"] .seat').click();
+    const name = `у гравця ${'W'.repeat(12)}`;
+    await expect(places(page).locator('.share')).toHaveText([3, 2, 2, 4].map((size) => `${name} 1 з ${size}`));
+    expect(await faults(page)).toEqual([]);
   });
 }
 

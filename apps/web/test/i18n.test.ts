@@ -81,7 +81,8 @@ describe('texts', () => {
   it('says whose the places of a group are', () => {
     if (!bot || !me || !friend) throw new Error('four seats');
     expect([bot, me, friend].map(uk.list.whole)).toEqual(['усі у Бублика', 'усі ваші', 'усі у гравця Оля']);
-    expect(uk.list.share(me.of, 1, 3)).toBe('у вас 1 з 3');
+    expect([me, friend].map(({ of }) => uk.list.share(of))).toEqual(['у вас', 'у гравця Оля']);
+    expect(uk.list.shareCount(1, 3)).toBe('1 з 3');
   });
 
   it('tells the rules with the numbers of the game, the gift in a short one only', () => {

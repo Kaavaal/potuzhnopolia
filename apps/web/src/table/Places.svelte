@@ -46,9 +46,6 @@ const asked = $derived(typeof filter === 'number' ? filter : me);
 const groups = $derived(placesGroups(shown, filter, asked));
 const cash = $derived(me === null ? undefined : shown.seats[me]?.cash);
 
-const share = ({ held, size }: PlacesGroup) =>
-  held > 0 && asked !== null ? uk.list.share(whoOf(asked).of, held, size) : '';
-
 const spoken = (place: PlaceTile) =>
   [
     placeName(place.space),
@@ -107,8 +104,10 @@ function choose(next: PlacesFilter) {
           <h3>{uk.groups[group.id]}</h3>
           {#if group.whole !== null}
             <span class="whole" data-seat={group.whole}>★ {uk.list.whole(whoOf(group.whole))}</span>
-          {:else if share(group)}
-            <span class="share">{share(group)}</span>
+          {:else if group.held > 0 && asked !== null}
+            <span class="share">
+              <span class="name">{uk.list.share(whoOf(asked).of)}</span>&nbsp;{uk.list.shareCount(group.held, group.size)}
+            </span>
           {/if}
         </header>
         {#each group.places as place (place.space)}
@@ -263,6 +262,7 @@ function choose(next: PlacesFilter) {
     white-space: nowrap;
   }
   .share {
+    display: flex;
     color: var(--color-text-muted);
   }
   .whole {
