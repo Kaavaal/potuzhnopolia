@@ -298,6 +298,7 @@ test.describe('a window', () => {
   for (const [item, place] of [
     ['places', false],
     ['rules', false],
+    ['settings', false],
     ['the card of a place', true],
   ] as const) {
     test(`${item}: closes when the person must decide`, async ({ page }) => {
@@ -305,7 +306,7 @@ test.describe('a window', () => {
       const { say } = await room(page, snapshot(game({ turn: 2 })), table(null));
       await expect(page.locator('.players')).toBeVisible();
       await page.keyboard.press('m');
-      const name = item === 'rules' ? uk.rules.title : uk.menu.places;
+      const name = { rules: uk.rules.title, settings: uk.settings.title }[item as string] ?? uk.menu.places;
       await page.getByRole('menuitem', { name: new RegExp(name) }).click();
       if (place)
         await page
@@ -378,6 +379,30 @@ test.describe('a window', () => {
     await page.clock.runFor(3000);
     await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
   });
+});
+
+test('«Чекати на мене» saved in a game alone does not stop a game with friends', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ wait: true })));
+  const { say } = await room(page, snapshot(game({ turn: 2 })), table(null));
+  await expect(page.locator('.players')).toBeVisible();
+  const next = [2, 3] as const;
+  say(
+    events(
+      1,
+      ...next.flatMap((seat): GameEvent[] => [
+        { type: 'rolled', seat, dice: [1, 2] },
+        { type: 'turnStarted', seat: seat === 2 ? 3 : 0, round: 8 },
+      ]),
+    ),
+    table([0, 53]),
+  );
+  const roll = page.locator('.roll');
+  for (let step = 0; step < 40 && !(await page.locator('.roll.move').isVisible()); step++) {
+    expect(await roll.innerText()).not.toContain(uk.button.next);
+    await page.clock.runFor(500);
+  }
+  await expect(roll).toHaveText(/Кинути кубики/);
 });
 
 test('«Я тут» takes the seat back', async ({ page }) => {
