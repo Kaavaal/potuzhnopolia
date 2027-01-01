@@ -3,10 +3,10 @@
 import type { Piece } from '@game/rules';
 import { type BoardSpace, lookOwners, lookTiles, type SceneState } from './lookInput.js';
 import { createStill } from './still.js';
-import type { Look, Model, Scene, SceneEvents } from './types.js';
+import type { Look, Model, Party, Scene, SceneEvents } from './types.js';
 
 export type { BoardSpace, Dice, SceneSeat, SceneState } from './lookInput.js';
-export type { CameraMode, LabelPlace, Pad, Scene, SceneEvents, ZoomInfo } from './types.js';
+export type { CameraMode, LabelPlace, Pad, PartyCue, Scene, SceneEvents, ZoomInfo } from './types.js';
 
 /** The colour of a seat, by seat id. */
 export const SEAT_COLORS = ['#dc321a', '#1747d1', '#c4148a', '#14191e'];
@@ -114,6 +114,8 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
   let fast = false;
   let armed = false;
   let disposed = false;
+  // The party that is on, for the still board when the context is lost.
+  let podium: { stands: Parameters<Party['start']>; pad: Partial<Model['pad']> } | null = null;
   const still = () => {
     kind = 'still';
     return createStill(options.stage, model, SEAT_COLORS, options, reduced);
@@ -123,6 +125,10 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
     look = still();
     look.setFast(fast);
     look.armed = armed;
+    if (!podium) return;
+    void look.party.start(...podium.stands);
+    look.party.skip();
+    look.party.pad = podium.pad;
   };
   if (!options.still && hasWebGL()) {
     try {
@@ -139,11 +145,36 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
     if (piece && position !== undefined) piece.position = position;
   };
 
+  const party: Party = {
+    get on() {
+      return podium !== null;
+    },
+    get pad() {
+      return podium?.pad ?? {};
+    },
+    set pad(pad) {
+      if (!podium) return;
+      podium.pad = pad;
+      look.party.pad = pad;
+    },
+    start(...stands) {
+      podium = { stands, pad: {} };
+      return look.party.start(...stands);
+    },
+    fire: (cue) => look.party.fire(cue),
+    skip: () => look.party.skip(),
+    stop() {
+      podium = null;
+      look.party.stop();
+    },
+  };
+
   // The commands the wrapper has to see; every other one goes straight to the look.
   const own = {
     get kind() {
       return kind;
     },
+    party,
     get armed() {
       return armed;
     },

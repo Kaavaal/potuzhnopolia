@@ -284,6 +284,7 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
   // The camera runs after its goal and slows down near it, so wheel steps, held keys and a walking piece all give one smooth way.
   const steer = (dt) => {
     if (hold) { hold.t += dt; if (hold.t > 0.22) { grip(...middle(), ...middle(), Math.exp(hold.dir * dt * 1.5)); glide ||= 14; } }
+    if (api.party?.on && !reduced()) glide ||= 3; // a new size or room of the window ends a glide, the party goes on
     if (!glide) return; const g = goal(), e = reduced() ? 1 : 1 - Math.exp(-glide * dt); let left = 0;
     for (const q in g) { const d = g[q] - cam[q]; cam[q] += d * e; left = Math.max(left, Math.abs(d) / (q === 'r' ? g.r : q[0] === 'o' ? 200 : q[0] === 't' ? 10 : 1)); }
     if (left < 0.0004 && !walking && !api.party?.on) { Object.assign(cam, g); glide = 0; }
