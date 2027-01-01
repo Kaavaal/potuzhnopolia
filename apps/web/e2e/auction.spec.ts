@@ -357,6 +357,23 @@ for (const [who, seat, order] of [
   });
 }
 
+test('with «Чекати на мене» the result stays over the board until «Далі»', async ({ page }) => {
+  await still(page);
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ speed: 2, wait: true })));
+  const { from, events, said } = ENDS['won-by-bot'] as (typeof ENDS)[string];
+  const { after } = await open(page, { state: from });
+  await page.clock.install();
+  after([...events, { type: 'turnStarted', seat: 3, round: 7 }]);
+  await page.clock.runFor(5000);
+  const next = page.getByRole('button', { name: 'Далі', exact: true });
+  await expect(next).toBeVisible();
+  await expect(page.locator('.card')).toHaveCount(0);
+  await expect(page.locator('.over-toast')).toBeVisible();
+  await expect(page.locator('.over-toast')).toContainText(said);
+  await next.click();
+  await expect(page.locator('.over-toast')).toBeHidden();
+});
+
 test('another space is only marked, and the auction takes the mark back', async ({ page }) => {
   await still(page);
   await page.goto('/?recorded');

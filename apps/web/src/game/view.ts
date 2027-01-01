@@ -11,7 +11,7 @@ export interface Toast {
   note?: string;
   // Whose colour it takes.
   seat?: SeatId;
-  // 'auction': in its window, which is open then.
+  // 'auction': in its window while that is open, then over the board.
   at: 'board' | 'dice' | 'auction';
 }
 
