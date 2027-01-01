@@ -27,6 +27,7 @@ export class Store implements GameView, BoardView {
   waiting = $state.raw(false);
   gathering = $state.raw<GameView['gathering']>(null);
   table = $state.raw<GameView['table']>(null);
+  deadline = $state.raw<GameView['deadline']>(null);
 
   // Written by listen/.
   toast = $state.raw<Toast | null>(null);
@@ -75,6 +76,10 @@ export class Store implements GameView, BoardView {
         return;
       case 'table':
         this.table = message;
+        this.deadline = message.deadline && {
+          seat: message.deadline.seat,
+          until: performance.now() + message.deadline.leftMs,
+        };
         return;
       case 'refused':
         this.waiting = false;

@@ -321,6 +321,42 @@ test('Space hurries the bots that bid and never answers for the person', async (
   expect(room.acts).toEqual(['decline']);
 });
 
+// protocol.md section 5: the room counts from when it sends, and the page plays the turn before the window opens.
+for (const [who, seat, order] of [
+  ['the person', ME, [ME, 1]],
+  ['a friend', 1, [1, ME]],
+] as const) {
+  test(`the seconds of ${who} run while the turn before the auction is played`, async ({ page }) => {
+    await still(page);
+    await page.clock.install();
+    const turn = 3;
+    const before = table({}, { turn, people: [ME, 1], cash: 1_450_000, space: 30 });
+    const room = await open(page, { state: { ...before, phase: 'roll', auction: null } });
+    await page.clock.pauseAt(Date.now() + 60_000);
+    room.after(
+      [
+        { type: 'rolled', seat: turn, dice: [4, 5] },
+        { type: 'moved', seat: turn, from: 30, to: 39 },
+        { type: 'cannotAfford', seat: turn, space: 39, price: 4_200_000 },
+        { type: 'auctionStarted', space: 39, in: [...order, 2, turn] },
+        { type: 'bidAsked', seat },
+      ],
+      { seat, leftMs: 28_000 },
+    );
+    const time = page.locator(seat === ME ? '.act .primary small' : '.order .asked .state');
+    // Half a second off the change of a second.
+    let passed = 500;
+    await page.clock.runFor(passed);
+    while ((await time.count()) === 0) {
+      expect(passed).toBeLessThan(20_000);
+      await page.clock.runFor(1000);
+      passed += 1000;
+    }
+    expect(passed).toBeGreaterThan(3000);
+    await expect(time).toHaveText(new RegExp(`0:${String(Math.ceil(28 - passed / 1000)).padStart(2, '0')}$`));
+  });
+}
+
 test('another space is only marked, and the auction takes the mark back', async ({ page }) => {
   await still(page);
   await page.goto('/?recorded');

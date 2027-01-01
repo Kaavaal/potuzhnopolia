@@ -76,7 +76,7 @@ who watches gets every message and stays `online: true`, but nobody is hurried o
 | --- | --- |
 | When is there a deadline | the actor is a person, not away, and **another** person is present. So never in a game of one person: it waits for days |
 | How long | 45 s for a decision, 20 s for a bid, plus 8 s for each `turnStarted` of a bot in the batch before it (at most 24 s): that is what the page needs to show those turns |
-| Who counts | the room, with its alarm. The page only shows `leftMs` |
+| Who counts | the room, with its alarm. The page only shows `leftMs`, counted from when the message came |
 | The time is up | the seat becomes away and the stand-in decides ([rules.md](rules.md) section 11). While the seat is away and another person is present its decisions are made at once |
 | The line is lost | nothing at once: the seat is `online: false` and the deadline runs as usual |
 | Coming back | `hello` with the seat's token, `back`, or an accepted `act`. The seat is present from the next decision on; a refused `act` changes nothing |
