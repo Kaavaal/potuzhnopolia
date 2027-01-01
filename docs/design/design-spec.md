@@ -302,7 +302,7 @@ The podium stays beside the result until that is closed; then the camera goes ba
 - Esc closes the window to look at the board; the main button then says «Зіграти ще раз» and repeats the same length
 
 When net worth and cash are both equal the rules still name a winner, the lower seat. Only then the screen says «Нічия» and shows
-equal places.
+equal places; the journal says it too, and everybody who shares the first place hears the full tune of a win.
 
 **The card** is a picture of 1080x1350 made in the browser: the title of the game, the square in the evening, the person's piece
 on its step, place, name, net worth, the facts; for a viewer it is the winner's. Under the name: «місто викуплено», «перемога
