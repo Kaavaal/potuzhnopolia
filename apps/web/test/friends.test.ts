@@ -203,6 +203,43 @@ describe('the recap after a stand-in', () => {
     expect(store.recap).toMatchObject([{ seat: ME }]);
   });
 
+  const auctionOf = (seat: SeatId, asked: SeatId[]): GameEvent[] => [
+    { type: 'rolled', seat, dice: [1, 2] },
+    { type: 'purchaseOffered', seat, space: 1, price: 600_000 },
+    { type: 'purchaseDeclined', seat, space: 1 },
+    { type: 'auctionStarted', space: 1, in: asked },
+    { type: 'bidAsked', seat: asked[0] as SeatId },
+  ];
+  for (const [whose, missed] of [
+    ["a friend's turn", auctionOf(FRIEND, [1, ME, 3, FRIEND])],
+    ['the turn the bot began for them', [MY_TURN, ...auctionOf(ME, [3, FRIEND, 1, ME])]],
+  ] as const) {
+    it(`has it still when the person is back and answers in an auction of ${whose}`, async () => {
+      const { room, store, table, events, played, hello } = page();
+      table();
+      room.socket.drop();
+      await vi.advanceTimersByTimeAsync(1000);
+      hello();
+      events(...BOUGHT, { type: 'turnStarted', seat: FRIEND, round: 1 });
+      events(...missed);
+      table();
+      events({ type: 'bidAsked', seat: ME });
+      table({ seat: ME, leftMs: 20_000 });
+      await played();
+      store.act({ type: 'pass' });
+      expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toMatchObject({ type: 'act', action: { type: 'pass' } });
+      events(
+        { type: 'bidPassed', seat: ME, space: 1, reason: 'choice' },
+        { type: 'auctionUnsold', space: 1 },
+        { type: 'turnStarted', seat: 3, round: 2 },
+      );
+      table();
+      events({ type: 'turnStarted', seat: ME, round: 3 });
+      await played();
+      expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+    });
+  }
+
   it('has nothing of what the person did themselves', async () => {
     const { store, table, events, played } = page();
     table();
