@@ -15,6 +15,9 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // «Ви платите» for the own seat, «Бублик платить» for any other.
 const does = (who: Who, you: string, other: string) => `${who.name} ${who.you ? you : other}`;
 
+const together = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} і ${names.at(-1)}` : (names[0] ?? '');
+
 // By Space.id.
 const spaces: Record<string, string> = {
   start: 'Старт',
@@ -315,7 +318,10 @@ export const uk = {
   result: {
     yours: (name: string) => `${name}, місто ваше!`,
     winner: (name: string) => `Перемагає ${name}`,
-    draw: (names: string[]) => `Нічия! Місто ділять ${names.join(' і ')}`,
+    draw: (names: string[]) => `Нічия! Місто ділять ${together(names)}`,
+    drawLine: 'Рівно до гривні. Таке ще треба зуміти.',
+    // The same net worth, but less cash.
+    byCash: 'Статки рівні, вирішили гроші.',
     ahead: (sum: string) => `Попереду на ${sum}. Сусіди плескають стоячи.`,
     behind: (place: 2 | 3 | 4, sum: string) =>
       `Ви ${{ 2: 'другі', 3: 'треті', 4: 'четверті' }[place]}, бракувало ${sum}. Гарно зіграли, реванш чекає.`,
@@ -329,6 +335,38 @@ export const uk = {
     bankruptRowAt: (round: number) => `банкрут на колі ${round}`,
     again: { long: 'Ще одна звичайна гра', short: 'Ще одна швидка гра' } satisfies Record<Mode, string>,
     lost: 'Ви збанкрутували',
+    skip: 'Пропустити',
+    skipLabel: 'Пропустити фінал',
+    save: 'Зберегти картку',
+    making: 'Готуємо картку…',
+    saved: 'Збережено',
+    notSaved: 'Не вийшло',
+    share: 'Поділитися',
+    facts: {
+      richest: 'Найбагатше місце',
+      owner: (who: Who) => (who.you ? 'і воно ваше' : `власник ${who.name}`),
+      rent: 'Найбільша оренда',
+      rentValue: (sum: string, place: string) => `${sum} за ${place}`,
+      pays: (who: Who) => (who.you ? 'платите ви' : `платить ${who.name}`),
+      worst: 'Найневдаліша мить',
+      best: 'Найкращий улов',
+      rentFor: (place: string) => `оренда за ${place}`,
+      fine: 'виїзд зі штрафмайданчика',
+      // Left out of a card that is told of: it speaks to whoever drew it.
+      toYou: ' на вашу користь',
+      towed: 'Поїздка на евакуаторі',
+      towedNote: 'зате з краєвидом',
+      yourWay: 'Ваш шлях',
+      way: 'Пройдений шлях',
+      steps: (n: number) => `${n} ${plural(n, 'клітинка', 'клітинки', 'клітинок')}`,
+      onFoot: 'і всі пішки',
+    },
+    // On the picture, which other people will look at: names instead of «ви».
+    picture: {
+      won: 'місто викуплено',
+      shared: 'перемога навпіл',
+      wins: (names: string[]) => `${names.length > 1 ? 'перемагають' : 'перемагає'} ${together(names)}`,
+    },
     otherLength: {
       long: (limit: number) => `Звичайна гра, ${rounds(limit)}`,
       short: (limit: number) => `Швидка гра, ${rounds(limit)}`,
