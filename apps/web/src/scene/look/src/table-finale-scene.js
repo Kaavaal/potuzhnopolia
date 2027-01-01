@@ -60,12 +60,12 @@ export function addParty(api, { scene, tokens, anim, dirty, reduced, phone, TOP,
       api.party.stop(); const { g, stuff, spots } = build(order, rank), me = now = { t0: performance.now(), pad: { left: 0, right: 0, top: 0, bottom: 0 }, g, stuff, timers: [], order, sparks: sparkler(phone ? 420 : 1100) }, live = () => now === me, piece = (id) => tokens[id].userData.piece;
       { const dark = night(() => (slow() ? -1e6 : me.t0)); scene.add(dark.mesh, me.sparks.mesh); stuff.push(...dark.stuff, ...me.sparks.stuff); me.dark = dark.mesh; }
       dice.forEach((m) => { m.visible = false; }); api.highlight(null); begin(2.2); api.day(1, slow() ? 0 : 2600);
-      const size = (k) => piece(order[k]).size * (k ? 1.2 : 1.42), put = (k) => { const id = order[k], o = tokens[id], q = piece(id); o.position.copy(spots[k]); o.scale.setScalar(size(k)); q.floor = spots[k].y; q.yaw = q.yawTo = q.resting(0); };
+      const size = (k) => piece(order[k]).size * (k ? 1.2 : 1.42), put = (k) => { const id = order[k], o = tokens[id], q = piece(id); o.visible = true; o.position.copy(spots[k]); o.scale.setScalar(size(k)); q.floor = spots[k].y; q.yaw = q.yawTo = q.resting(0); };
       order.forEach((id) => piece(id).finish());
       me.end = () => { order.forEach((id, k) => { piece(id).finish(); put(k); }); g.scale.y = 1; if (!slow()) piece(order[0]).play('win', { loop: true }); dirty(); };
       if (slow()) { me.end(); return; }
       g.scale.y = 0.01; anim(700, (t) => { if (live()) g.scale.y = 0.01 + 0.99 * smooth(t); });
-      const after = (ms, f) => me.timers.push(setTimeout(() => { if (live() && !me.over) f(); }, ms)), jump = (k) => { const id = order[k], o = tokens[id], a = o.position.clone(), s = o.scale.x, b = spots[k]; piece(id).yawTo = piece(id).resting(0); return anim(760, (t) => { if (!live() || me.over) return; const e = smooth(t); o.position.lerpVectors(a, b, e); o.position.y += Math.sin(Math.PI * t) * 2.2; o.scale.setScalar(mix(s, size(k), e)); if (t === 1) { put(k); piece(id).vsq -= 5; cue('land', k); if (k) piece(id).play('buy'); } }); };
+      const after = (ms, f) => me.timers.push(setTimeout(() => { if (live() && !me.over) f(); }, ms)), jump = (k) => { const id = order[k], o = tokens[id], a = o.position.clone(), s = o.scale.x, b = spots[k]; o.visible = true; piece(id).yawTo = piece(id).resting(0); return anim(760, (t) => { if (!live() || me.over) return; const e = smooth(t); o.position.lerpVectors(a, b, e); o.position.y += Math.sin(Math.PI * t) * 2.2; o.scale.setScalar(mix(s, size(k), e)); if (t === 1) { put(k); piece(id).vsq -= 5; cue('land', k); if (k) piece(id).play('buy'); } }); };
       [3, 2, 1].forEach((k, i) => after(900 + i * 430, () => jump(k)));
       // the others clap: their glad gesture again and again, never all at once
       [1, 2, 3].forEach((k) => { const again = () => { piece(order[k]).play('buy'); after(2500 + Math.random() * 1700, again); }; after(4200 + k * 520, again); });
@@ -85,7 +85,7 @@ export function addParty(api, { scene, tokens, anim, dirty, reduced, phone, TOP,
     // the person did not want to wait
     skip() { const me = now; if (!me || me.over) return; me.over = true; me.t0 = -1e6; me.end(); api.day(1); begin(0); me.release?.(); },
     // back to the game board, as it was left
-    stop() { const me = now; if (!me) return; now = null; me.release?.(); me.timers.forEach(clearTimeout); me.g.removeFromParent(); me.dark.removeFromParent(); me.sparks.mesh.removeFromParent(); me.stuff.forEach((x) => x.dispose()); dice.forEach((m) => { m.visible = true; }); tokens.forEach((o) => { const q = o.userData.piece; q.finish(); q.floor = TOP; }); settle(); begin(0); },
+    stop() { const me = now; if (!me) return; now = null; me.release?.(); me.timers.forEach(clearTimeout); me.g.removeFromParent(); me.dark.removeFromParent(); me.sparks.mesh.removeFromParent(); me.stuff.forEach((x) => x.dispose()); dice.forEach((m) => { m.visible = true; }); tokens.forEach((o) => { const q = o.userData.piece; q.finish(); q.floor = TOP; o.visible = o.userData.tile >= 0; }); settle(); begin(0); },
     // for checks: the three on the podium and the fourth, on the screen
     boxes: () => api.pieces(1),
   };

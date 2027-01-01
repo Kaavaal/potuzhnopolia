@@ -2,6 +2,7 @@
 // words over the board, which are not the scene's; here only the pieces and the dice move.
 import './still.css';
 import type { Piece } from '@game/rules';
+import { createPodium } from './podium.js';
 import { LABELS, PTS } from './stillPlaces.js';
 import type { Look, Model, SceneEvents } from './types.js';
 
@@ -195,7 +196,13 @@ export function createStill(
     ];
   };
 
+  const party = createPodium(root, (seat) => {
+    const { piece } = model.seats[seat] as Model['seats'][number];
+    return { color: colors[seat] ?? '', sign: sign(piece) };
+  });
+
   const look: Look = {
+    party,
     armed: false,
     rare: null,
     space: false,
@@ -282,6 +289,7 @@ export function createStill(
     dispose() {
       shown = null;
       resized.disconnect();
+      party.stop();
       root.remove();
     },
   };

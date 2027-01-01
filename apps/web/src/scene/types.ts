@@ -46,6 +46,24 @@ export interface SceneEvents {
   onStep?: (seat: number) => void;
 }
 
+/** What the party tells while it goes: a piece has landed on its step, the winner stands, a rocket opens. */
+export type PartyCue = 'land' | 'win' | 'boom';
+
+/** The podium on the square after the last event. */
+export interface Party {
+  readonly on: boolean;
+  /** The room of the stage that the result takes: the podium and the fireworks keep to the rest. */
+  pad: Partial<Pad>;
+  /** `order`: the seats from the first to the last, `places`: theirs, equal for a draw. Kept when the winner has been seen. */
+  start(order: readonly number[], places: readonly number[], cue?: (name: PartyCue) => void): Promise<void>;
+  /** The fireworks; `start` lights them itself when the winner stands. */
+  fire(cue?: (name: PartyCue) => void): void;
+  /** Everybody stands at once. */
+  skip(): void;
+  /** Back to the board as it was left. */
+  stop(): void;
+}
+
 export interface SceneCommands {
   roll(dice: Dice, quick?: boolean): Promise<void>;
   move(seat: number, path: readonly number[], speed?: number): Promise<void>;
@@ -80,6 +98,7 @@ export interface SceneCommands {
   dicePoint(): { x: number; y: number };
   /** The picture of a place into the canvas of its card; null stops it. */
   show(canvas: HTMLCanvasElement | null, space?: number, floors?: number): void;
+  party: Party;
   stats(): Record<string, number | boolean>;
   dispose(): void;
   /** The dice may be thrown by a press. */
