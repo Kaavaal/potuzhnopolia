@@ -332,11 +332,11 @@ let height = $state(0);
     .start > * {
       grid-column: 1;
     }
-    /* said with `.start >` too, so that the rule above does not win over it */
     /* one line in half the window */
     h1 {
       font-size: 27px;
     }
+    /* said with `.start >` too, so that the rule above does not win over it */
     .start > fieldset {
       grid-area: 1 / 2 / 6 / 3;
       grid-template-columns: 1fr 1fr;
