@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { BOARD, type BotProfile, CARDS, evolve, type GameEvent, type GameState, GROUPS } from '@game/rules';
 import { describe, expect, it } from 'vitest';
+import { uk } from '../src/i18n/uk.js';
 import { CARD_TEXT, PLACE_TEXT, TAX_TEXT } from '../src/talk/places.js';
 import { PIECE_TALK, REPLIES, TALK, type TalkEvent } from '../src/talk/talk.js';
 import { TOWN } from '../src/talk/town.js';
@@ -33,6 +33,19 @@ function eager(extra: Partial<Parameters<typeof createTalk>[0]> = {}) {
     return t;
   };
   return createTalk({ money, now, random: () => 0, names, ...extra });
+}
+
+// Stands for any argument of a text: a number, a name, a list of names or a `Who`.
+const SAMPLES = [true, false].flatMap((you) =>
+  [1, 2, 3, 4, 5].map((n) =>
+    Object.assign(Object(n), { you, name: 'Борщик', to: 'Борщику', of: 'Борщика', join: () => 'Борщик' }),
+  ),
+);
+// Every text in the data, with the functions called.
+function textsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value === 'function') return SAMPLES.flatMap((one) => textsOf(value(...Array(value.length).fill(one))));
+  return Object.values(value as object).flatMap(textsOf);
 }
 
 describe('talk texts', () => {
@@ -81,22 +94,14 @@ describe('talk texts', () => {
     }
   });
 
-  // design-spec.md section 1: a level is «поверх», a property is «місце». The keys of the town's house are a home.
+  // design-spec.md section 1: a level is «поверх», a property is «місце». Allowed: a home with its keys, and the name
+  // of a district (rules.md section 9).
   it('never say дім or вулиця for a floor or a district', () => {
-    const HOME = 'Ключі вдома. А дім удома в ключах.';
-    const word = /(?<![\p{L}’'])(дім|дом(у|а|ом|і|и|ів|ам|ами|ах)?|вулиц\p{L}*)(?![\p{L}’'])/giu;
-    const found = ['i18n', 'talk'].flatMap((dir) => {
-      const root = new URL(`../src/${dir}/`, import.meta.url);
-      return readdirSync(root)
-        .filter((file) => /\.(js|ts)$/.test(file))
-        .flatMap((file) => {
-          const text = readFileSync(new URL(file, root), 'utf8')
-            .replace(HOME, '')
-            .replace(/^\s*\/\/.*$/gm, '');
-          return (text.match(word) ?? []).map((one) => `${dir}/${file}: ${one}`);
-        });
-    });
-    expect(found).toEqual([]);
+    const allowed = ['Ключі вдома. А дім удома в ключах.', 'Дім і ремонт'];
+    const word = /(?<![\p{L}’])(дім|дом(у|а|ом|і|и|ів|ам|ами|ах)?|вулиц\p{L}*)(?![\p{L}’])/iu;
+    const all = [TALK, REPLIES, PIECE_TALK, PLACE_TEXT, CARD_TEXT, TAX_TEXT, TOWN, uk].flatMap(textsOf);
+    const places = BOARD.flatMap(({ id }) => [uk.spaceAcc(id), uk.spaceShort(id)]);
+    expect([...all, ...places].filter((text) => word.test(text) && !allowed.includes(text))).toEqual([]);
   });
 
   it('add the jokes about the piece a bot got and the call to the piece of the person', () => {
