@@ -14,6 +14,7 @@ import CardWindow from './CardWindow.svelte';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
 import Finale from './Finale.svelte';
+import Gathering from './Gathering.svelte';
 import Gift from './Gift.svelte';
 import { giftOf, giftTold, markGiftTold } from './gift.js';
 import { go } from './go.js';
@@ -409,6 +410,9 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     {:else if opened === 'settings'}
       <Settings {view} {switches} onclose={close} />
     {/if}
+  {/if}
+  {#if view.gathering && view.connection !== 'gone' && view.connection !== 'outdated'}
+    <Gathering {view} table={view.gathering} {gameId} />
   {/if}
   <ConnectionPlate {view} />
 </div>
