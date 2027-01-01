@@ -76,9 +76,9 @@ const cash = $derived(view.yourSeat === null ? 0 : (shown.seats[view.yourSeat]?.
     }
     .pound {
       grid-column: 1 / -1;
-      padding: 1px 6px 2px;
-      font-size: 12px;
-      line-height: 1.15;
+      padding: 1px 2px 2px;
+      font-size: 13px;
+      line-height: 1.1;
     }
     .quiet {
       min-height: 48px;
