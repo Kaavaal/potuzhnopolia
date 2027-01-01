@@ -241,6 +241,28 @@ test('a place opens its card, which closes back to that place', async ({ page })
   await expect(page.locator('dialog, .card')).toHaveCount(0);
 });
 
+test('Esc closes the window over a card and not the card under it', async ({ page }) => {
+  const say = await showing(page, moment());
+  await open(page, 'Місця');
+  await tile(page, 34).click();
+  const card = page.getByRole('region', { name: 'ПриватБанк' });
+  await expect(card).toBeVisible();
+  await page.keyboard.press('m');
+  await item(page, 'Місця').click();
+  await filter(page, 'Вільні 11').click();
+  await tile(page, 3).focus();
+  // A friend buys the place that has the focus: its tile goes, and the key then goes to the page, not to the window.
+  say([{ type: 'deedBought', seat: 3, space: 3, price: 800_000 }]);
+  await expect(tile(page, 3)).toHaveCount(0);
+  await expect(page.locator('body')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(places(page)).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(tile(page, 34)).toBeFocused();
+});
+
 test('while a purchase asks, a place from the list is only marked', async ({ page }) => {
   const seats = moment().seats.map((seat, i) => (i === 0 ? { ...seat, position: 3 } : seat));
   await showing(page, moment({ phase: 'buy', seats }));
@@ -282,6 +304,17 @@ test('the rules from the start screen', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ask).toBeFocused();
   await expect(page).toHaveURL('/');
+});
+
+test('on a phone on its side the rules stand right under the button of the game', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  const go = await page.getByRole('button', { name: 'Звичайна гра' }).boundingBox();
+  const ask = await page.getByRole('button', { name: 'Правила' }).boundingBox();
+  if (!go || !ask) throw new Error('no buttons');
+  const gap = ask.y - go.y - go.height;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(20);
 });
 
 test('the bots wait while a window is open and go on after it', async ({ page }) => {

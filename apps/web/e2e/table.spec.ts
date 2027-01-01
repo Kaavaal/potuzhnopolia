@@ -1011,3 +1011,30 @@ test('on a phone the hint gives way to the open menu', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(hint).toBeVisible();
 });
+
+test('on a phone the hint gives way to the open menu before the board has come', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error.stack)));
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Never answered: the board stays on its way.
+  await page.route('**/table-scene.js*', () => {});
+  await showing(page, { ...crowded(), phase: 'roll' });
+  const hint = page.locator('.over-hint');
+  await expect(hint).toBeVisible();
+  await page.getByRole('button', { name: 'Меню' }).click();
+  await expect(page.getByRole('menu', { name: 'Меню' })).toBeVisible();
+  await expect(hint).toBeHidden();
+  await expect(page.locator('.stage.ready')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeVisible();
+  // The press that leaves the game asks the hint to look once more, when the table is gone.
+  await page.getByRole('button', { name: 'Меню' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('menuitem', { name: 'Нова гра' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.list .sure').click();
+  await expect(page.locator('.go.primary')).toBeEnabled();
+  await expect(hint).toHaveCount(0);
+  await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next))));
+  expect(errors).toEqual([]);
+});

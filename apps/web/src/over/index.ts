@@ -38,6 +38,7 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
   let stamped: GameState | null = null;
   let sold: { space: number; amount: number } | null = null;
 
+  const platesNow = () => (plates?.() ?? []).map(boxOf).filter((box) => box !== null);
   const around = (): Around | null => {
     const table = scene();
     if (!table || !labels.placed()) return null;
@@ -60,11 +61,11 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
         const open = card?.();
         return open ? boxOf(open) : null;
       },
-      plates: () => (plates?.() ?? []).map(boxOf).filter((box) => box !== null),
+      plates: platesNow,
     };
   };
 
-  const notes = createNotes(document.body, around);
+  const notes = createNotes(document.body, around, platesNow);
   const values = createValues(document.body, (seat) => row?.(seat) ?? null);
   // After the notes: the bubble gives way to them.
   const bubble = createBubble(document.body, {
