@@ -26,10 +26,12 @@ function show() {
 const recorded = import.meta.env.DEV ? new URLSearchParams(location.search).get('recorded') : null;
 if (recorded !== null) {
   void import('../test/helpers/recorded.js').then(({ recordedRoom }) => {
+    const opened = openGame('recorded', app, recordedRoom(Number(recorded)));
+    leave = opened.leave;
     // For the console and the tests: `opened.view` is what the page knows, `opened.scene` the board.
-    Object.assign(window, { opened: openGame('recorded', app, recordedRoom(Number(recorded))) });
+    Object.assign(window, { opened });
   });
 } else {
-  addEventListener('popstate', show);
   show();
 }
+addEventListener('popstate', show);
