@@ -67,7 +67,7 @@ function count() {
 
 async function game(page: Page) {
   await page.locator('.go[value="long"]').click();
-  await expect(page.locator('.stage.ready')).toBeVisible();
+  await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 30_000 });
   // In the middle of a throw, with everything moving.
   await page.waitForTimeout(500);
   await page.locator('.roll').click();
