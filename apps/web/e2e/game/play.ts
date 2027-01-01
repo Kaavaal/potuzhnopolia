@@ -15,6 +15,8 @@ const answers = (page: Page) => [
 
 // The clock of the page is the port through which a test makes the pauses short: the page knows nothing of it.
 const PAUSE = 700;
+// A game where nothing can be pressed for this much real time stands still: it fails here, not at the test's limit.
+const STILL = 20_000;
 
 export async function start(page: Page, url: string, mode: Mode = 'long') {
   await page.clock.install();
@@ -29,14 +31,31 @@ export const result = (page: Page) => page.locator('#result-title');
 
 // Presses what the game asks until `there` says to stop.
 export async function play(page: Page, there: () => Promise<boolean>) {
+  let pressed = Date.now();
+  let refused = '';
   for (let step = 0; step < 1500; step++) {
     await page.clock.runFor(PAUSE);
     if (await there()) return;
     for (const target of answers(page)) {
-      if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
+      // One look that never waits: the button may go before the next call.
+      const button = target.and(page.locator(':enabled'));
+      if (!(await button.isVisible())) continue;
       // The clock of the page runs on meanwhile: in an auction «До мого ходу» may go just before the press.
-      await target.click({ timeout: 2000 }).catch(() => {});
+      // A press on a button that is gone or covered gives up, and the loop looks again.
+      await button.click({ timeout: 2000 }).then(
+        () => {
+          pressed = Date.now();
+          refused = '';
+        },
+        (error: Error) => {
+          refused = error.message;
+        },
+      );
       break;
+    }
+    if (Date.now() - pressed > STILL) {
+      const screen = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+      throw new Error(`the game stands still\n${refused}\non the screen: ${screen}`);
     }
   }
   throw new Error('the game did not get there');
