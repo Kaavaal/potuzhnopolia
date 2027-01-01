@@ -224,6 +224,35 @@ describe('the recap after a stand-in', () => {
     await played();
     expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
   });
+
+  // The person presses, the line is lost, and the next hello brings the batch that began where they pressed.
+  async function pressedAndLost(...batch: GameEvent[]) {
+    const { room, store, table, events, played, hello } = page();
+    table({ seat: ME, leftMs: 45_000 });
+    store.act({ type: 'roll' });
+    room.socket.drop();
+    await vi.advanceTimersByTimeAsync(1000);
+    hello();
+    events(...batch, { type: 'turnStarted', seat: FRIEND, round: 1 });
+    table();
+    events(MY_TURN);
+    await played();
+    return store.recap;
+  }
+
+  it('has what the bot did when the press was lost with the line', async () => {
+    const recap = await pressedAndLost(...BOUGHT);
+    expect(recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
+
+  it('has nothing of a press that arrived before the line was lost', async () => {
+    const recap = await pressedAndLost(
+      { type: 'rolled', seat: ME, dice: [1, 3] },
+      { type: 'moved', seat: ME, from: 0, to: 4 },
+      { type: 'taxPaid', seat: ME, space: 4, amount: 2_000_000 },
+    );
+    expect(recap).toEqual([]);
+  });
 });
 
 it('a seat taken at the gathering table is a new hello at once, for a snapshot that names the seat', () => {
