@@ -160,7 +160,9 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       stage,
       board: BOARD,
       state,
-      me: store.yourSeat,
+      get me() {
+        return store.yourSeat;
+      },
       onView(places: LabelPlace[]) {
         safely('the layer over the board', () => over.places(places));
         if (scene && !met) {
