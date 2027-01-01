@@ -1,6 +1,6 @@
-<!-- The bar of a lost connection, of a viewer or of a person a bot has played for (design-spec.md section 13). It takes the place of `children`, the main
-     button: the one spot that every layout keeps free, and there is nothing to press then. While the queue is played
-     and after the end the button works without the line, so a lost one is not said. -->
+<!-- The bar of a lost connection, of a viewer or of a person a bot has played for (design-spec.md section 13). It takes
+     the place of `children`, the main button: the one spot that every layout keeps free, and there is nothing to press
+     then. While the queue is played and after the end the button works without the line, so a lost one is not said. -->
 <script lang="ts">
 import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
