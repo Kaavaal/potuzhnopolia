@@ -7,6 +7,7 @@ import { createSession, type SessionOptions } from './game/session.js';
 import { journal } from './listen/journal.js';
 import { sceneMoves } from './listen/scene.js';
 import { sound } from './listen/sound.js';
+import { talk } from './listen/talk.js';
 import { toasts } from './listen/toasts.js';
 import { mountOver } from './over/index.js';
 import { type LabelPlace, loadScene, PHONE, type Scene } from './scene/index.js';
@@ -89,12 +90,14 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     });
     const moves = sceneMoves(pace, { scene: () => scene, walks, dusk: (dusk) => page.around({ dusk }) });
     const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: false }));
+    const voices = talk(store, pace, over);
     return {
       table,
       over,
       moves,
       sounds,
-      list: [moves, toasts(store, pace, moves.settled), journal(store), sounds, over],
+      voices,
+      list: [moves, toasts(store, pace, moves.settled), journal(store), voices, sounds, over],
     };
   }
 
@@ -108,7 +111,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       return parts.list;
     },
   });
-  const { table, over, moves, sounds } = parts as ReturnType<typeof assemble>;
+  const { table, over, moves, sounds, voices } = parts as ReturnType<typeof assemble>;
   const { store } = session;
   const stage = table.stage();
 
@@ -172,15 +175,6 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       safely('the hint', () => over.turn(name));
       if (scene) scene.armed = name !== null;
     });
-    // The space of the open card, of a purchase and of an auction: marked, and in sight.
-    $effect(() => {
-      const space = table.marked();
-      over.select(space);
-      safely('the marked space', () => {
-        scene?.highlight(space);
-        void (space === null ? scene?.leave() : scene?.reveal(space));
-      });
-    });
     let last: unknown;
     $effect(() => {
       const { pad, cover, zoom } = table.room();
@@ -192,6 +186,13 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         scene?.setPad(scene.kind === '3d' ? { ...pad, ...cover } : pad, pad === last);
       });
       last = scene && pad;
+      // The space of the open card, of a purchase and of an auction: marked, and in sight of the room that is left.
+      const space = table.marked();
+      over.select(space);
+      safely('the marked space', () => {
+        scene?.highlight(space);
+        void (space === null ? scene?.leave() : scene?.reveal(space));
+      });
     });
   });
 
@@ -214,6 +215,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         stopEffects,
         sounds.stop,
         page.stop,
+        voices.stop,
         over.dispose,
         () => void unmount(table),
         () => scene?.dispose(),

@@ -895,3 +895,92 @@ for (const [who, seat, whole] of [
     await expect.poll(corners).toBe(whole);
   });
 }
+
+test('the recorded game is left for the start screen', async ({ page }) => {
+  await page.goto('/?recorded');
+  await expect(page.locator('.players')).toBeVisible();
+  await page.getByRole('button', { name: 'Меню' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('menuitem', { name: 'Нова гра' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.list .sure').click();
+  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator('.table')).toHaveCount(0);
+});
+
+test('a bot speaks in the game and is silent when it is left', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error.stack)));
+  // Every chance to speak and to answer comes true.
+  await page.addInitScript(() => {
+    const { random } = Math;
+    Math.random = () => random() * 0.25;
+  });
+  await serve(page);
+  await page.clock.install();
+  await page.goto('/');
+  await page.clock.runFor(700);
+  await page.locator('.go').click();
+  await expect(page.locator('.stage.ready')).toBeVisible();
+  // The first batch: «Бублик», seat 1, buys a place.
+  const bubble = page.locator('.over-say');
+  await expect(async () => {
+    await page.clock.runFor(200);
+    await expect(bubble).toBeVisible({ timeout: 1 });
+  }).toPass();
+  await expect(bubble).toHaveAttribute('data-seat', '1');
+  await expect(bubble.locator('.over-name')).toHaveText('Бублик');
+  await expect(page.locator('.over-said')).toHaveText(/^Бублик: ./);
+  await page.goBack();
+  await expect(page.locator('.go')).toBeVisible();
+  // The answer of another bot was still to come.
+  await page.clock.runFor(10_000);
+  await expect(page.locator('.over-say, .over-said')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the line of a bot that has won does not lie over the result', async ({ page }) => {
+  await page.clock.install();
+  const room = new FakeRoom();
+  room.head = recording.batches.length - 1;
+  const before = snapshot(room.state(), recording.yourSeat, room.version());
+  await cuttable(page, before, room.batch(room.head));
+  await page.goto(`/g/${GAME}`);
+  await expect(async () => {
+    await page.clock.runFor(200);
+    await expect(page.locator('#result-title')).toBeVisible({ timeout: 1 });
+  }).toPass();
+  await page.clock.runFor(100);
+  await expect(page.locator('.over-said')).toHaveText(/^Гречка: ./);
+  for (let time = 0; time < 20; time++) {
+    expect(await page.locator('.over-say').isVisible()).toBe(false);
+    await page.clock.runFor(200);
+  }
+});
+
+for (const space of [11, 19]) {
+  test(`on a phone the card of a place leaves it in sight: ${space} from 15`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const seats = crowded().seats.map((seat, i) => (i === 0 ? { ...seat, position: 15 } : seat));
+    await showing(page, { ...crowded(), phase: 'roll', seats });
+    await expect(page.locator('.stage.ready')).toBeVisible();
+    await expect(page.locator('.over-labels')).toBeVisible();
+    await page.waitForTimeout(500);
+    const middle = async () => {
+      const box = await page.locator(`.lab[data-space="${space}"]`).boundingBox();
+      if (!box) throw new Error('no words');
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const { x, y } = await middle();
+    await page.mouse.click(x, y);
+    await expect(page.locator('.card')).toBeVisible();
+    const inSight = async () => {
+      const at = await middle();
+      const top = await page.locator('.players').boundingBox();
+      const card = await page.locator('.card').boundingBox();
+      if (!top || !card) throw new Error('no card');
+      return at.x > 0 && at.x < 390 && at.y > top.y + top.height && at.y < card.y;
+    };
+    await expect.poll(inSight).toBe(true);
+  });
+}
