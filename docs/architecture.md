@@ -115,9 +115,10 @@ apps/web/                       @game/web
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
-  src/table/                    Svelte components: Start, Gathering, GameScreen, Standings, MainButton, Menu, Window, PlacesPanel,
-                                Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap, Journal, Rules,
-                                Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are pure functions;
+  src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window,
+                                PlacesPanel, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
+                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, result (.ts) are
+                                pure functions; gift.ts reads the gift off the first state and remembers that it was told;
                                 go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
@@ -132,8 +133,8 @@ apps/web/                       @game/web
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
-                                not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, a reload, a room
-                                killed and started again, no internet, no sound, ten games left, a lost graphics card
+                                not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, both lengths, a reload,
+                                a room killed and started again, no internet, no sound, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
