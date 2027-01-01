@@ -284,7 +284,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
-| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes, an auction opens or the person goes on; what an auction came to moves there from its window), the live region | only its reading time |
+| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes, an auction opens or the person goes on; what an auction came to moves there from its window), the live region; what the windows of the own card and of a forced sale show | only its reading time |
 | `listen/auction.ts` | the last answer of each seat for the auction window, the live region | no |
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
@@ -294,7 +294,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 
 Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
 other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right
-after a reload too.
+after a reload too. The windows of the own card and of a forced sale tell of an event, so a snapshot closes them.
 
 **Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
 speed of a piece. Every pause goes through its `sleep()` or `read()`, every movement gets its factor; a long walk gets a higher
