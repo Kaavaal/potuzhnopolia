@@ -118,6 +118,13 @@ const fit = (_name: string) => (title: HTMLElement) => {
 
 let card = $state<HTMLElement>();
 
+$effect.pre(() => {
+  if (build && 'offer' in build) return;
+  if (card?.querySelector('.floor')?.contains(document.activeElement)) {
+    card.querySelector<HTMLElement>('.close')?.focus({ preventScroll: true });
+  }
+});
+
 function key(event: KeyboardEvent) {
   if (document.querySelector('dialog[open]')) return;
   if (event.key === 'Escape' && !asks && !event.defaultPrevented) {
