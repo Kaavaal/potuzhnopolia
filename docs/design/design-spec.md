@@ -129,13 +129,14 @@ needed to play, so neither is reachable by a screen reader.
 
 ## 6. The bots' turns
 
-What a step means in seconds of one bot turn in the mock-up: Спокійно about 11, Звичайно about 7, Швидко about 4, Миттєво 0.1: a
-walk of seven spaces and a purchase. The time a toast stays depends on its length. At «Миттєво» only what an auction came to is
-still told. A bubble with a bot's line stands over its piece, or at its row in the standings when the
-piece is out of sight or a price would be covered; one at a time, never over a button or a window that asks the person.
+What a step means in seconds of one bot turn, measured for a walk of seven spaces and a purchase: Спокійно about 11, Звичайно
+about 7, Швидко about 4, Миттєво 0.1. The lengths of the pauses come from the mock-up. A long walk goes faster, so no walk takes
+more than about 9 s. The time a toast stays depends on its length. At «Миттєво» only what an auction came to is still told.
+A bubble with a bot's line stands over its piece, or at its row in the standings when the piece is out of sight or a price would
+be covered; one at a time, never over a button or a window that asks the person.
 
-«Чекати на мене»: after each bot's turn the main button is «Далі», Enter, Space and a press on the board do the same. Not at
-«Миттєво», not with friends. A hidden page does not wait.
+«Чекати на мене»: after each bot's turn the main button is «Далі», Enter, Space and a press on the board do the same. The
+last message of the turn stays on the screen until then. Not at «Миттєво», not with friends. A hidden page does not wait.
 
 ## 7. Start screen
 

@@ -40,6 +40,8 @@ interface Sleeper {
 
 export class Pace {
   hurried = false;
+  // A press on the board: the turn that is being played goes without pauses.
+  rushing = false;
   // What is being shown was decided by a bot: its turn, or its bid in anybody's.
   botsTurn = false;
   // One person plays, so a window that is only read can make the bots wait for it.
@@ -161,8 +163,6 @@ export function createPlayback(
   let drawn = store.epoch;
   // «До мого ходу»: the queue is played to its end without pauses.
   let skipping = false;
-  // A press on the board: the turn that is being played goes without pauses.
-  let rushing = false;
   let showing: GameEvent['type'] | null = null;
   // «Чекати на мене»: playback stands after a bot's turn until this is called.
   let go: (() => void) | null = null;
@@ -174,7 +174,7 @@ export function createPlayback(
     hidden() ||
     !shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt);
   const inHurry = (shown: GameState) =>
-    unwatched(shown) || (pace.botsTurn && (rushing || (pace.atOnce && !(showing && RESULTS.includes(showing)))));
+    unwatched(shown) || (pace.botsTurn && (pace.rushing || (pace.atOnce && !(showing && RESULTS.includes(showing)))));
 
   function hurry() {
     go?.();
@@ -228,7 +228,7 @@ export function createPlayback(
           await pace.passed();
           if (epoch !== store.epoch) return;
         }
-        if (event.type === 'turnStarted') rushing = false;
+        if (event.type === 'turnStarted') pace.rushing = false;
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
         if (answering(event, after)) {
@@ -243,7 +243,7 @@ export function createPlayback(
       store.queue = store.queue.slice(1);
     }
     playing = null;
-    skipping = rushing = false;
+    skipping = pace.rushing = false;
   }
 
   return {
@@ -253,7 +253,7 @@ export function createPlayback(
       if (!shown) return;
       if (drawn !== epoch) {
         drawn = epoch;
-        skipping = rushing = false;
+        skipping = pace.rushing = false;
         hurry();
         for (const subscriber of subscribers) {
           try {
@@ -285,7 +285,7 @@ export function createPlayback(
       if (go) return go();
       if (store.queue.length === 0) return;
       if (!pace.botsTurn) return finish();
-      rushing = true;
+      pace.rushing = true;
       hurry();
     },
   };

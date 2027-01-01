@@ -136,7 +136,8 @@ test('everything is chosen by the keyboard alone and is there after a reload', a
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(button(page, 'Чекати на мене')).toHaveAttribute('aria-pressed', 'true');
+  const after = dialog(page).getByRole('group', { name: 'Після ходу бота' });
+  await expect(after.getByRole('button', { name: 'Чекати на мене' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   await expect(page.getByRole('switch', { name: 'Тиша ботів' })).toBeChecked();
@@ -288,7 +289,7 @@ test('the sound waits for a press, and its button and volumes work at once and a
   await page.clock.runFor(1000);
   await expect.poll(() => audio(page)).toEqual(['suspended']);
 
-  // A volume turned up is meant to be heard.
+  // A volume above zero turns the sound on.
   await openSettings(page);
   await page.getByRole('slider', { name: 'Ефекти' }).fill('100');
   await expect(sound).toHaveAttribute('aria-pressed', 'true');

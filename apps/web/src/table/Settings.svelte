@@ -19,15 +19,15 @@ function hush() {
   switches.setQuiet(quiet);
 }
 
-// A volume that is turned up is meant to be heard.
+// Whoever moves a volume wants to hear it: any but zero turns the sound on, a lower one too.
 const louder = (bus: 'fx' | 'city', volume: number) =>
   settings.set({ [bus]: volume, ...(volume > 0 && { sound: true }) });
 const percent = (volume: number) => (volume ? `${volume}%` : uk.settings.silent);
 </script>
 
 {#snippet choice(label: string, options: string[], chosen: number, pick: (at: number) => void, why?: string)}
-  <p id={label}>{label}</p>
-  <div class="choice" role="group" aria-labelledby={label} aria-describedby={why && 'why'}>
+  <p id="settings-after">{label}</p>
+  <div class="choice" role="group" aria-labelledby="settings-after" aria-describedby={why && 'why'}>
     {#each options as option, at}
       <button type="button" aria-pressed={at === chosen} disabled={!!why && at !== chosen} onclick={() => pick(at)}>
         {option}

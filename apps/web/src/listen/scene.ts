@@ -16,12 +16,16 @@ type Row<T extends GameEvent['type']> = (
 
 const nothing = () => {};
 
+// The least speed for each space of a walk: a long one goes faster, so that the slowest piece comes in about 9 s and is
+// not given up as too slow (subscribers.ts).
+const HASTE = 1 / 20;
+
 const ROWS: { [T in GameEvent['type']]: Row<T> } = {
   rolled: (scene, { dice }, _after, _walk, quick) => scene.roll(dice, quick),
   moved(scene, { seat, from, to }, _, walk) {
     const steps = (to - from + BOARD.length) % BOARD.length;
     const path = Array.from({ length: steps }, (_, k) => (from + k + 1) % BOARD.length);
-    return scene.move(seat, path, walk);
+    return scene.move(seat, path, Math.max(walk, steps * HASTE));
   },
   // Money that comes flies in the layer over the board; the scene has the gesture of the piece that pays.
   salaryPaid: nothing,

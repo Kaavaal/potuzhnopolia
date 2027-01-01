@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const START: GameState = createGame({
@@ -55,7 +56,9 @@ function page({
   const heard: GameEvent[] = [];
   const said: string[] = [];
   const after = (ms: number) => () => pace.hurried || new Promise((done) => setTimeout(done, ms));
+  const reset = vi.fn();
   const calls: Partial<Scene> = {
+    reset,
     roll: async (_, quick) => void (await after(quick ? 600 : 1070)()),
     // Measured: seven spaces take 4460, 2570 and 2070 ms at the speeds 0.8, 1.65 and 2.4.
     move: async (_, path, speed = 1) => void (await after(800 + (path.length * 420) / speed)()),
@@ -98,7 +101,7 @@ function page({
     expect(there()).toBe(true);
     return performance.now() - since;
   };
-  return { store, pace, playback, heard, said, play, until };
+  return { store, pace, playback, heard, said, play, until, reset };
 }
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -167,6 +170,25 @@ describe('a speed', () => {
     expect(await until(() => !store.playing)).toBeGreaterThan(6000);
   });
 
+  it.each([
+    ['a bot', 1, 2],
+    ['the person', ME, 1],
+  ] as const)('lets %s walk over 38 spaces to the end at «Спокійно»', async (_, seat, next) => {
+    const failed = vi.spyOn(console, 'error');
+    const { store, playback, play, until, heard, reset } = page({ turn: seat });
+    playback.choose(CALM, false);
+    reset.mockClear();
+    play(
+      { type: 'moved', seat, from: 2, to: 0 },
+      { type: 'salaryPaid', seat, amount: 2_000_000 },
+      { type: 'turnStarted', seat: next, round: 1 },
+    );
+    expect(await until(() => heard.length > 1)).toBeGreaterThan(5000);
+    await until(() => !store.playing);
+    // A walk that is given up puts the pieces where the rules have them.
+    expect([failed.mock.calls, reset.mock.calls]).toEqual([[], []]);
+  });
+
   it('a hidden tab and a newer batch still hurry, at any speed', async () => {
     let away = false;
     const { store, playback, play } = page({ hidden: () => away });
@@ -219,8 +241,9 @@ describe('an auction', () => {
     expect(said).toEqual(['bidPassed', 'auctionWon']);
   });
 
-  it("gives the bids of bots their speed in the person's turn too", async () => {
-    const { pace, play, until, store } = page({ turn: ME });
+  it("at «Миттєво» hurries the bids of bots in the person's turn too, and nothing else of it", async () => {
+    const { playback, play, until, store, said } = page({ turn: ME });
+    playback.choose(AT_ONCE, false);
     const own: GameEvent[] = [
       { type: 'moved', seat: ME, from: 0, to: 8 },
       { type: 'purchaseOffered', seat: ME, space: 8, price: 1_100_000 },
@@ -230,10 +253,20 @@ describe('an auction', () => {
     ];
     play(...own);
     await until(() => !store.playing);
-    expect(pace.botsTurn).toBe(false);
-    play({ type: 'bidPassed', seat: ME, space: 8, reason: 'choice' }, { type: 'bidAsked', seat: 1 });
+    expect(said).toEqual(own.map(({ type }) => type));
+    said.length = 0;
+    play(
+      { type: 'bidPassed', seat: ME, space: 8, reason: 'choice' },
+      { type: 'bidAsked', seat: 1 },
+      { type: 'bidPlaced', seat: 1, space: 8, amount: 550_000 },
+      { type: 'bidAsked', seat: 2 },
+      { type: 'bidPassed', seat: 2, space: 8, reason: 'choice' },
+      { type: 'bidAsked', seat: 3 },
+      { type: 'bidPassed', seat: 3, space: 8, reason: 'choice' },
+      { type: 'auctionWon', seat: 1, space: 8, amount: 550_000 },
+    );
     await until(() => !store.playing);
-    expect(pace.botsTurn).toBe(true);
+    expect(said).toEqual(['bidPassed', 'auctionWon']);
   });
 });
 
@@ -257,6 +290,36 @@ describe('«Чекати на мене»', () => {
     }
     await until(() => !store.playing);
     expect(store.stopped).toBe(false);
+  });
+
+  it.each([
+    ['played', false],
+    ['hurried by a press', true],
+  ])("keeps the last message of a bot's turn that was %s until the person goes on", async (_, pressed) => {
+    const { store, playback, play, until } = page();
+    playback.choose(USUAL, true);
+    play(...buys(1, 2), ...strolls(2, 3));
+    if (pressed) playback.hurryTurn();
+    await until(() => store.stopped);
+    await pass(60_000);
+    expect(store.toast?.title).toContain('Пампушка купує');
+    playback.hurryTurn();
+    await pass(0);
+    expect([store.stopped, store.toast]).toEqual([false, null]);
+  });
+
+  it('takes the message of a card away when the piece walks on', async () => {
+    const { store, playback, play, until, heard } = page();
+    playback.choose(USUAL, true);
+    play(
+      { type: 'cardDrawn', seat: 1, space: 2, card: 'to-start' },
+      { type: 'moved', seat: 1, from: 2, to: 0 },
+      { type: 'turnStarted', seat: 2, round: 1 },
+    );
+    await pass(100);
+    expect(store.toast).not.toBeNull();
+    await until(() => heard.length === 2);
+    expect(store.toast).toBeNull();
   });
 
   it("does not stop after the person's own turn", async () => {
