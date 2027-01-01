@@ -3,10 +3,27 @@ import { evolve, type GameEvent, type GameState } from '@game/rules';
 import type { Store } from './store.svelte.js';
 import { type Subscriber, tell } from './subscribers.js';
 
-// The look's step «Звичайно»: the factor of pauses, the walking speed of a piece and the reading time of a letter.
-// The person's turn, the own one or a friend's, has one pace of its own. The other steps come with the settings.
-const BOTS = { pause: 1.8, walk: 1.65, letter: 45 };
-const PEOPLE_WALK = 1.15;
+interface Step {
+  // The factor of pauses.
+  pause: number;
+  // The time a letter is read, in ms.
+  letter: number;
+  // The walking speed of a piece.
+  walk: number;
+}
+// The look's four speeds of the bots: «Спокійно», «Звичайно», «Швидко», «Миттєво». Of the last only the results of
+// auctions are seen, all else is hurried.
+const BOTS: readonly Step[] = [
+  { pause: 3, letter: 75, walk: 0.8 },
+  { pause: 1.8, letter: 45, walk: 1.65 },
+  { pause: 1, letter: 15, walk: 2.4 },
+  { pause: 1, letter: 0, walk: 2.4 },
+];
+const USUAL = 1;
+const QUICK = 2;
+const AT_ONCE = 3;
+// A person's turn, the own one or a friend's, has one pace.
+const PEOPLE: Step = { pause: 1, letter: 0, walk: 1.15 };
 // A bot thinks before its bid or pass: 0.9 s at «Звичайно» (design-spec.md section 8).
 const THINKS = 500;
 
@@ -15,41 +32,88 @@ const answering = (event: GameEvent, { seats }: GameState) =>
   (event.type === 'bidPlaced' || (event.type === 'bidPassed' && event.reason === 'choice')) &&
   seats[event.seat]?.kind === 'bot';
 
+interface Sleeper {
+  wake(): void;
+  // Measures the pause anew, from its beginning.
+  aim(): void;
+}
+
 export class Pace {
   hurried = false;
+  // What is being shown was decided by a bot: its turn, or its bid in anybody's.
   botsTurn = false;
   // One person plays, so a window that is only read can make the bots wait for it.
   alone = true;
-  #sleepers = new Set<() => void>();
+  #speed = USUAL;
+  #wait = false;
+  #sleepers = new Set<Sleeper>();
   #holds = new Set<{ all: boolean }>();
   #waiting: (() => void)[] = [];
 
+  // The speed and «Чекати на мене», as the person has them now. A pause that runs gets its new length at once.
+  choose(speed: number, wait: boolean) {
+    this.#speed = speed;
+    this.#wait = wait;
+    for (const sleeper of this.#sleepers) sleeper.aim();
+  }
+
+  get #step(): Step {
+    return this.botsTurn ? (BOTS[this.#speed] as Step) : PEOPLE;
+  }
+
   // Every pause of the page goes through here.
-  sleep(ms: number): Promise<void> {
+  #pause(length: () => number): Promise<void> {
     if (this.hurried) return Promise.resolve();
     return new Promise((resolve) => {
-      const wake = () => {
-        clearTimeout(timer);
-        this.#sleepers.delete(wake);
-        resolve();
+      const since = performance.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const sleeper = {
+        wake: () => {
+          clearTimeout(timer);
+          this.#sleepers.delete(sleeper);
+          resolve();
+        },
+        aim() {
+          clearTimeout(timer);
+          timer = setTimeout(sleeper.wake, length() - (performance.now() - since));
+        },
       };
-      const timer = setTimeout(wake, ms * (this.botsTurn ? BOTS.pause : 1));
-      this.#sleepers.add(wake);
+      this.#sleepers.add(sleeper);
+      sleeper.aim();
     });
+  }
+
+  sleep(ms: number): Promise<void> {
+    return this.#pause(() => ms * this.#step.pause);
   }
 
   // A pause in which a message is read: on a bot's turn a longer text makes a longer pause.
   read(ms: number, text: string): Promise<void> {
-    return this.sleep(this.botsTurn ? Math.max(ms, (text.length * BOTS.letter) / BOTS.pause) : ms);
+    return this.#pause(() => Math.max(ms * this.#step.pause, text.length * this.#step.letter));
   }
 
   get walk() {
-    return this.botsTurn ? BOTS.walk : PEOPLE_WALK;
+    return this.#step.walk;
+  }
+
+  // «Швидко» or «Миттєво»: the dice of a bot fly shorter and its sounds thin out.
+  get quick() {
+    return this.botsTurn && this.#speed >= QUICK;
+  }
+
+  // «Миттєво».
+  get atOnce() {
+    return this.#speed === AT_ONCE;
+  }
+
+  // Playback stops after each bot's turn. Friends are not kept waiting, and at «Миттєво» there is nothing to wait after.
+  get stops() {
+    return this.#wait && this.alone && !this.atOnce;
   }
 
   hurry() {
     this.hurried = true;
-    for (const wake of [...this.#sleepers]) wake();
+    for (const sleeper of [...this.#sleepers]) sleeper.wake();
   }
 
   // The gate of a window: playback stands still before its next event until the returned function is called, however
@@ -74,6 +138,16 @@ export class Pace {
 
 const tabHidden = () => typeof document !== 'undefined' && document.hidden;
 
+// Seen at «Миттєво» too: the person was asked in that auction.
+const RESULTS: readonly GameEvent['type'][] = ['auctionWon', 'auctionUnsold'];
+
+const isBot = (state: GameState, seat: number) => state.seats[seat]?.kind === 'bot';
+
+// Who decided what the event shows: a bid is its seat's, all else belongs to the seat in turn.
+function decider(event: GameEvent, { turn }: GameState) {
+  return event.type === 'bidAsked' || event.type === 'bidPlaced' || event.type === 'bidPassed' ? event.seat : turn;
+}
+
 // `resync` asks the room for a snapshot.
 export function createPlayback(
   store: Store,
@@ -89,18 +163,33 @@ export function createPlayback(
   let skipping = false;
   // A press on the board: the turn that is being played goes without pauses.
   let rushing = false;
+  let showing: GameEvent['type'] | null = null;
+  // «Чекати на мене»: playback stands after a bot's turn until this is called.
+  let go: (() => void) | null = null;
 
   // Nothing is paced while a newer batch waits, the tab is hidden, or no person is left in the game.
-  const inHurry = (shown: GameState) =>
+  const unwatched = (shown: GameState) =>
     skipping ||
-    rushing ||
     store.queue.length > 1 ||
     hidden() ||
     !shown.seats.some((seat) => seat.kind === 'human' && !seat.bankrupt);
+  const inHurry = (shown: GameState) =>
+    unwatched(shown) || (pace.botsTurn && (rushing || (pace.atOnce && !(showing && RESULTS.includes(showing)))));
 
   function hurry() {
+    go?.();
     pace.hurry();
     finish();
+  }
+
+  function stop() {
+    const release = pace.hold();
+    store.stopped = true;
+    go = () => {
+      go = null;
+      store.stopped = false;
+      release();
+    };
   }
 
   // What moves now ends at once.
@@ -129,20 +218,20 @@ export function createPlayback(
           resync();
           return;
         }
-        // A bot bids at its own pace in a person's turn too.
-        const bids = answering(event, after);
-        pace.botsTurn = bids || after.seats[after.turn]?.kind === 'bot';
+        showing = event.type;
+        pace.botsTurn = isBot(after, decider(event, after));
         pace.alone = shown.seats.filter((seat) => seat.kind === 'human').length === 1;
+        const turnEnds = event.type === 'turnStarted' || event.type === 'gameFinished';
+        if (turnEnds && isBot(shown, shown.turn) && pace.stops && store.yourSeat !== null && !unwatched(shown)) stop();
         // Waited for here and not inside a subscriber, whose promise is given up after 10 s.
         if (pace.held) {
           await pace.passed();
           if (epoch !== store.epoch) return;
         }
-        // In a person's turn the bids are hurried, their result is news and is read whole.
-        if (event.type === 'turnStarted' || (!pace.botsTurn && !after.auction)) rushing = false;
+        if (event.type === 'turnStarted') rushing = false;
         if (inHurry(shown)) hurry();
         else pace.hurried = false;
-        if (bids) {
+        if (answering(event, after)) {
           await pace.sleep(THINKS);
           if (epoch !== store.epoch) return;
         }
@@ -184,8 +273,16 @@ export function createPlayback(
       skipping = true;
       hurry();
     },
-    // The one turn that is being played. In a person's turn only what moves ends: its news are read whole.
+    // What the person chose in the settings, at once.
+    choose(speed: number, wait: boolean) {
+      pace.choose(speed, wait);
+      if (!pace.stops) go?.();
+      this.update();
+    },
+    // The one turn that is being played, or on to the next one when playback has stopped. In a person's turn only what
+    // moves ends: its news are read whole.
     hurryTurn() {
+      if (go) return go();
       if (store.queue.length === 0) return;
       if (!pace.botsTurn) return finish();
       rushing = true;

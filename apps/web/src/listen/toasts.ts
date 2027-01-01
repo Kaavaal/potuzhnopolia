@@ -54,6 +54,8 @@ const AT: Partial<Record<GameEvent['type'], Toast['at']>> = {
   auctionWon: 'auction',
   auctionUnsold: 'auction',
 };
+// The sum of a bot's throw at «Швидко», where the dice themselves are quick.
+const QUICK_SUM = 80;
 // Between one turn and the next.
 const BREATH = 200;
 // How long a refusal is read. It is no event, so it has no pace and a hurry does not take it away.
@@ -172,7 +174,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
     // The sum stays over the dice while the piece walks.
-    if (type === 'rolled') return pace.sleep(ms);
+    if (type === 'rolled') return pace.sleep(pace.quick ? QUICK_SUM : ms);
     return pace.read(ms, `${said.title} ${said.note ?? ''}`).then(() => {
       if (store.toast === toast) store.toast = null;
     });

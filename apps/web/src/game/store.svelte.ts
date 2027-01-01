@@ -23,6 +23,8 @@ export class Store implements GameView, BoardView {
   connection = $state.raw<ConnectionState>('connecting');
   // The batches not yet shown, the one being shown first.
   queue = $state.raw<GameEvent[][]>([]);
+  // «Чекати на мене»: a bot's turn is over and the next one waits for the person.
+  stopped = $state.raw(false);
   // An action is on its way.
   waiting = $state.raw(false);
   gathering = $state.raw<GameView['gathering']>(null);

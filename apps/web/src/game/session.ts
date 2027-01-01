@@ -63,6 +63,8 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
     // What components, and over/ with the scene, are given.
     view: store as GameView & BoardView,
     pace,
+    // The speed of the bots and «Чекати на мене».
+    choose: playback.choose.bind(playback),
     wake: () => connection.wake(),
     // The tab was hidden or seen again.
     visibility() {

@@ -52,6 +52,19 @@ describe('the scene', () => {
     expect(said('move')).toEqual([[1, [38, 39, 0, 1, 2], pace.walk]]);
   });
 
+  it('throws the dice of a bot shorter at the two quick speeds, never those of the person', async () => {
+    const { hear, said, pace } = page();
+    const quick = [];
+    for (const speed of [0, 1, 2, 3]) {
+      pace.choose(speed, false);
+      for (pace.botsTurn of [false, true]) {
+        await hear({ type: 'rolled', seat: 1, dice: [1, 2] });
+        quick.push(said('roll')[0]?.[1]);
+      }
+    }
+    expect(quick).toEqual([false, false, false, false, false, true, false, true]);
+  });
+
   it('gives the gesture of the payer, a flag to a new owner and the pound to a towed piece', async () => {
     const { hear, said, calls } = page();
     await hear({ type: 'rentPaid', seat: 1, to: 2, space: 3, amount: 10 });
