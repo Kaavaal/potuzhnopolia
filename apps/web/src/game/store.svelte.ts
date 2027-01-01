@@ -70,7 +70,7 @@ export class Store implements GameView, BoardView {
   recent: GameEvent[] = [];
   // Until when the room waits for a seat, by the `performance.now()` of this page.
   deadline: { seat: SeatId; until: number } | null = null;
-  // The stand-in has decided for this person since their last own action.
+  // The stand-in has decided for this person since they last began a turn themselves.
   missed = false;
   // The last action of this page and the version it was sent at.
   #acted: { version: number; type: Action['type'] } | null = null;
@@ -173,9 +173,9 @@ export class Store implements GameView, BoardView {
   }
 
   act(action: Action) {
-    const { version } = this;
+    const { version, shown } = this;
     if (version === null || !this.ready || !this.choices().some((choice) => choice.type === action.type)) return;
-    this.missed = false;
+    if (shown?.turn === this.yourSeat && shown.phase === 'roll') this.missed = false;
     this.#acted = { version, type: action.type };
     this.waiting = this.send({ type: 'act', version, action });
   }
