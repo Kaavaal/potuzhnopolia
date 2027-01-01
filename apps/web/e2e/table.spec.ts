@@ -8,6 +8,8 @@ import { FakeRoom, recording } from '../test/helpers/room.js';
 test.describe.configure({ mode: 'parallel' });
 
 const GAME = '00000000-0000-4000-8000-000000000000';
+// The start screen's button of the long game.
+const LONG = '.go[value="long"]';
 
 // The room of `?recorded`: any action of the person brings the next batch.
 async function serve(page: Page, room = new FakeRoom()) {
@@ -806,7 +808,7 @@ test('«Back» leaves the game for the start screen, where the next one can be c
   await serve(page);
   await page.goto('/');
   await page.waitForTimeout(500);
-  await page.locator('.go').click();
+  await page.locator(LONG).click();
   await expect(page.locator('.players')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL('/');
@@ -815,7 +817,7 @@ test('«Back» leaves the game for the start screen, where the next one can be c
   await expect(page.locator('.players')).toBeVisible();
   await page.goBack();
   await page.waitForTimeout(500);
-  await page.locator('.go').click();
+  await page.locator(LONG).click();
   await expect(page).toHaveURL(`/g/${GAME}`);
   await expect(page.locator('.players')).toBeVisible();
 });
@@ -841,20 +843,20 @@ test('a game asked for by a start screen that was left does not open over the ne
   await serve(page);
   await page.goto('/');
   await page.waitForTimeout(500);
-  await page.locator('.go').click();
+  await page.locator(LONG).click();
   await expect(page.locator('.players')).toBeVisible();
   await page.goBack();
   const answer = await slowly(page);
   await page.waitForTimeout(500);
-  await page.locator('.go').click();
-  await expect(page.locator('.go')).toBeDisabled();
+  await page.locator(LONG).click();
+  await expect(page.locator(LONG)).toBeDisabled();
   await page.goForward();
   await expect(page.locator('.players')).toBeVisible();
   await page.goBack();
-  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator(LONG)).toBeEnabled();
   await answer();
   await expect(page).toHaveURL('/');
-  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator(LONG)).toBeEnabled();
 });
 
 test('a game asked for by a result that was left does not open over the start screen', async ({ page }) => {
@@ -870,10 +872,10 @@ test('a game asked for by a result that was left does not open over the start sc
   await page.getByRole('menuitem', { name: 'Нова гра' }).click();
   await page.waitForTimeout(500);
   await page.locator('.list .sure').click();
-  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator(LONG)).toBeEnabled();
   await answer();
   await expect(page).toHaveURL('/');
-  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator(LONG)).toBeEnabled();
 });
 
 for (const [who, seat, whole] of [
@@ -904,7 +906,7 @@ test('the recorded game is left for the start screen', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Нова гра' }).click();
   await page.waitForTimeout(500);
   await page.locator('.list .sure').click();
-  await expect(page.locator('.go')).toBeEnabled();
+  await expect(page.locator(LONG)).toBeEnabled();
   await expect(page.locator('.table')).toHaveCount(0);
 });
 
@@ -920,7 +922,7 @@ test('a bot speaks in the game and is silent when it is left', async ({ page }) 
   await page.clock.install();
   await page.goto('/');
   await page.clock.runFor(700);
-  await page.locator('.go').click();
+  await page.locator(LONG).click();
   await expect(page.locator('.stage.ready')).toBeVisible();
   // The first batch: «Бублик», seat 1, buys a place.
   const bubble = page.locator('.over-say');
@@ -932,7 +934,7 @@ test('a bot speaks in the game and is silent when it is left', async ({ page }) 
   await expect(bubble.locator('.over-name')).toHaveText('Бублик');
   await expect(page.locator('.over-said')).toHaveText(/^Бублик: ./);
   await page.goBack();
-  await expect(page.locator('.go')).toBeVisible();
+  await expect(page.locator(LONG)).toBeVisible();
   // The answer of another bot was still to come.
   await page.clock.runFor(10_000);
   await expect(page.locator('.over-say, .over-said')).toHaveCount(0);
