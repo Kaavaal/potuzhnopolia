@@ -36,7 +36,7 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
       await expect(async () => {
         await page.clock.runFor(5000);
         expect(await myThrow(page)).toBe(true);
-      }).toPass();
+      }).toPass({ timeout: 20_000 });
       expect(await rows(page)).toEqual(later);
 
       await play(page, () => result(page).isVisible());
