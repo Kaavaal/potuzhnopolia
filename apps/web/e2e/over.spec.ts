@@ -513,6 +513,30 @@ test('a window that asks has no bubble over it, the line is still said', async (
   await expect(page.locator('.over-say')).toBeVisible();
 });
 
+test('what comes to stand on the bubble moves it, and with no place left it is not seen', async ({ page }) => {
+  await open(page, '?page', SIZES[2]);
+  await page.evaluate(() => dev.say(1, 'Перший.'));
+  const bubble = page.locator('.over-say');
+  const before = (await bubble.boundingBox()) as { x: number; y: number; width: number; height: number };
+  // A button where the bubble stands, then one over the whole page.
+  const put = (box: { x: number; y: number; width: number; height: number }) =>
+    page.evaluate(({ x, y, width, height }) => {
+      const button = document.createElement('button');
+      button.className = 'put';
+      button.style.cssText = `position:fixed;opacity:0;left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
+      document.body.append(button);
+    }, box);
+  await put(before);
+  await expect.poll(async () => JSON.stringify(await bubble.boundingBox())).not.toBe(JSON.stringify(before));
+  await expect(bubble).toBeVisible();
+  await put({ x: 0, y: 0, width: 390, height: 844 });
+  await expect(bubble).toBeHidden();
+  await page.evaluate(() => {
+    for (const button of document.querySelectorAll('.put')) button.remove();
+  });
+  await expect(bubble).toBeVisible();
+});
+
 test('the name of a speaker with a tag is text', async ({ page }) => {
   await open(page);
   await page.evaluate(() => dev.say(1, 'Перший.', '<b id=x>'));
