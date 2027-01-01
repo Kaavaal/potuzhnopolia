@@ -132,10 +132,10 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound, the table and its windows in Chromium: `pnpm --filter @game/web test:browser`,
-                                not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, both lengths, a reload,
-                                a room killed and started again, an auction won, no internet, no sound, ten games left, a lost graphics
-                                card
+  e2e/                          the scene, the layer, the sound, the table and its windows in Chromium:
+                                `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
+                                both shells, both lengths, the windows of the menu, a reload, a room killed and started again, an auction
+                                won, no internet, no sound, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
