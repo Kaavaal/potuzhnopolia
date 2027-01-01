@@ -499,6 +499,28 @@ test('one bubble at a time, no press is caught, and hush takes it away', async (
   await expect(bubble).toBeHidden();
 });
 
+test('the line of a bot that went bankrupt goes from its piece to its row', async ({ page }) => {
+  await open(page, '?page', SIZES[0]);
+  await page.evaluate(() => dev.say(1, 'Перший.'));
+  const fromRow = () =>
+    page.evaluate(() => {
+      const bubble = document.querySelector('.over-say')?.getBoundingClientRect() as DOMRect;
+      const row = document.querySelector('.table li[data-seat="1"]')?.getBoundingClientRect() as DOMRect;
+      const across = Math.max(bubble.left - row.right, row.left - bubble.right, 0);
+      const down = Math.max(bubble.top - row.bottom, row.top - bubble.bottom, 0);
+      return Math.hypot(across, down);
+    });
+  expect(await fromRow()).toBeGreaterThan(40);
+  await page.evaluate(() => {
+    const seats = dev.state.seats.map((seat) => (seat.id === 1 ? { ...seat, bankrupt: true } : seat));
+    const after = { ...dev.state, seats };
+    dev.scene?.sync(after);
+    dev.over.show(after, 0);
+  });
+  await expect.poll(fromRow).toBeLessThan(40);
+  await expect(page.locator('.over-say')).toBeVisible();
+});
+
 test('under a modal window a line is neither shown nor in the accessibility tree', async ({ page }) => {
   await open(page, '?page');
   const cdp = await page.context().newCDPSession(page);
