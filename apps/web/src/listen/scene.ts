@@ -1,7 +1,7 @@
 // What the scene does with each event (the table of docs/architecture.md section 8). Every event has its row, so a new
 // one does not compile without a decision. What a space on sale needs from the camera is drawn from the state on the
 // screen, like a window, so it is not here.
-import { BOARD, type GameEvent, type GameState, JAIL_SPACE, ROUND_LIMIT } from '@game/rules';
+import { BOARD, type GameEvent, type GameState, ROUND_LIMIT } from '@game/rules';
 import type { Pace } from '../game/playback.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { Scene } from '../scene/index.js';
@@ -45,7 +45,8 @@ const ROWS: { [T in GameEvent['type']]: Row<T> } = {
   auctionWon: (scene, { space }, after) => scene.raiseFlag(space, after),
   auctionUnsold: nothing,
   cardDrawn: nothing,
-  sentToJail: (scene, { seat }, _, walk) => scene.jump(seat, JAIL_SPACE, walk),
+  // The tow truck, from the space «Евакуатор» and from wherever the card was drawn.
+  sentToJail: (scene, { seat }, _, walk) => scene.tow(seat, walk),
   jailWaited: nothing,
   buildStarted: nothing,
   floorBuilt: (scene, _, after) => scene.sync(after),

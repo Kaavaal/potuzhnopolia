@@ -75,9 +75,17 @@ describe('the scene', () => {
     await hear(bought);
     expect(said('raiseFlag')).toEqual([[3, evolve(start, bought)]]);
     await hear({ type: 'sentToJail', seat: 1 }, at(1, 30));
-    expect(said('jump')[0]?.slice(0, 2)).toEqual([1, 10]);
+    expect(said('tow')[0]?.[0]).toBe(1);
     await hear({ type: 'salaryPaid', seat: 1, amount: 10 });
     expect(calls.map(([name]) => name)).toEqual(['setFast', 'setFast']);
+  });
+
+  it('tows a piece to the pound from a card space too, not only from «Евакуатор»', async () => {
+    const { hear, said, pace } = page();
+    pace.botsTurn = true;
+    await hear({ type: 'sentToJail', seat: 2 }, at(2, 7));
+    expect(said('tow')).toEqual([[2, pace.walk]]);
+    expect(said('jump')).toEqual([]);
   });
 
   it('goes from morning to evening with the rounds and marks the last one', async () => {

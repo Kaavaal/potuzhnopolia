@@ -412,12 +412,12 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
       await anim(200, (t) => tokens.forEach((q, id) => { q.position.lerpVectors(others[id][0], slot(id, q.userData.tile), ease(t)); q.scale.setScalar(others[id][1] + (sizeOf(id) - others[id][1]) * ease(t)); }));
       settle();
     },
-    // the tow truck takes a piece from the space 30 to the pound; the promise is kept when the piece stands there
+    // the tow truck takes a piece to the pound; the promise is kept when the piece stands there
     async tow(who, speed = 1) {
       if (fast) return api.jump(who, 10);
-      const o = tokens[who], from = o.position.clone(); o.userData.tile = o.userData.step = 10; const to = slot(who, 10);
+      const o = tokens[who], from = o.position.clone(), start = o.userData.tile; o.userData.tile = o.userData.step = 10; const to = slot(who, 10);
       if (who === me) { at = 10; if (mode === 'follow') { visit = null; user.dx = user.dz = 0; tellZoom(); flyTo(goal(), 3200 / speed); } else api.leave(); }
-      dirty(); await troupe.tow(o.userData.piece, [from, ...towRoute(from, to).slice(1)], { pace: 2.2 * speed, yaw: heading(10) }); settle(); dirty();
+      dirty(); await troupe.tow(o.userData.piece, [from, ...towRoute(from, to, start).slice(1)], { pace: 2.2 * speed, yaw: heading(10) }); settle(); dirty();
     },
     jump(who, i, speed) { if (i === 10 && tokens[who].userData.tile === 30 && !fast && !reduced()) return api.tow(who, speed); tokens[who].userData.tile = i; settle(); if (who === me) { at = i; if (mode === 'follow') { visit = null; user.dx = user.dz = 0; tellZoom(); flyTo(goal()); } else api.leave(); } dirty(); },
     highlight(i) { for (const k in marks) marks[k].visible = false; if (i !== null) { const p = tilePos(i), m = marks[i % 10 === 0 ? 'corner' : Math.floor(i / 10) % 2 ? 'side' : 'row']; m.position.set(p.x, TOP + 0.03, p.z); m.visible = true; } dirty(false); },
@@ -467,8 +467,8 @@ head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.positi
   const fx = addFx(api, { scene, renderer, camera, sun, tiles, players, colors, phone, reduced, tokens, dice, rest, faceUp, tilePos, modelAt, size, deckY, anim, dirty, ambient, garland: null, flags, TOP, lawn: null });
   // the town hears what happens in the game from the calls the scene gets anyway
   town.join(fx);
-  { const { raiseFlag, pay, jump, sync, setFast } = api; let floorsNow = null, was = {}, skip = false; const tell = (name, color, i) => { if (skip) return; wake(); if (name !== 'rent') api.worldEvent(name, i, color); const t = town.event(name, color); if (t && Math.random() < 0.6) onTown?.(t); };
-    api.raiseFlag = (i, S) => { tell('buy', colors[S.owner[i]], i); return raiseFlag(i, S); }; api.pay = (a, b, n) => { if (b !== null) tell('rent'); return pay(a, b, n); }; api.jump = (who, i, speed) => { if (i === 10 && tokens[who].userData.tile === 30) tell('tow', colors[who], 30); return jump(who, i, speed); };
+  { const { raiseFlag, pay, tow, sync, setFast } = api; let floorsNow = null, was = {}, skip = false; const tell = (name, color, i) => { if (skip) return; wake(); if (name !== 'rent') api.worldEvent(name, i, color); const t = town.event(name, color); if (t && Math.random() < 0.6) onTown?.(t); };
+    api.raiseFlag = (i, S) => { tell('buy', colors[S.owner[i]], i); return raiseFlag(i, S); }; api.pay = (a, b, n) => { if (b !== null) tell('rent'); return pay(a, b, n); }; api.tow = (who, speed) => { tell('tow', colors[who], 30); return tow(who, speed); };
     api.sync = (S) => { const n = Object.values(S.houses).reduce((a, b) => a + b, 0); if (floorsNow !== null && n > floorsNow) tell('floor', undefined, Object.keys(S.houses).find((i) => S.houses[i] > (was[i] || 0))); floorsNow = n; was = { ...S.houses }; return sync(S); }; api.setFast = (on) => { skip = on; return setFast(on); }; api.town = town; }
   addParty(api, { scene, tokens, anim, dirty, reduced, phone, TOP, deck: fx.deck, settle, dice, colors, camera, screen: () => [W0, H0], begin: (speed) => { flight++; if (speed && !reduced()) glide = speed; else { glide = 0; Object.assign(cam, goal()); if (api.party.on && !reduced()) glide = 3; } wake(); dirty(); } });
   world = createUkraine({ phone, reduced, renderer, scene }); scene.add(world.root); end.look.uDof.value = world.lens.dof ?? 0.7; light(); showDice([2, 5]); resize(); wake(); placeCam();
