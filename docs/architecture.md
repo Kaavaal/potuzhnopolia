@@ -117,9 +117,9 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
-                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction, result (.ts)
-                                are pure functions; gift.ts reads the gift off the first state and remembers that it was told;
-                                go.ts moves to another address without a load
+                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction,
+                                placesList, result (.ts) are pure functions; gift.ts reads the gift off the first state and remembers
+                                that it was told; go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts
@@ -132,7 +132,7 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound and the table in Chromium: `pnpm --filter @game/web test:browser`,
+  e2e/                          the scene, the layer, the sound, the table and its windows in Chromium: `pnpm --filter @game/web test:browser`,
                                 not in `pnpm check`. game/ holds the whole games of `pnpm test:game`: both shells, both lengths, a reload,
                                 a room killed and started again, an auction won, no internet, no sound, ten games left, a lost graphics
                                 card

@@ -52,7 +52,7 @@ drawn in their own files; nothing there is brighter than the ring. The time of d
 | `--color-action`, `--color-action-hover` | sun, sun-light | the main button, "buy", "raise" and the button of the usual game |
 | `--color-accent` | sun | the seat in turn, the selected space and row |
 | `--color-disabled`, `--color-divider`, `--color-hover` | mist, mist-line, mist | disabled button; list dividers; quiet hover |
-| `--color-tile` | tile | a piece to choose; mixed with paper, the panel of rents on a card |
+| `--color-tile` | tile | a piece to choose; the tray of a group in the places window; mixed with paper, the panel of rents on a card |
 | `--color-gain`, `--color-loss` | green, red-dark | a cash counter going up or down |
 | `--color-on-seat`, `--color-focus-ring` | white | text on a seat colour; the ring of the focus |
 | `--color-seat` (set per element) | seat 0..3 | the sign of a piece, rent tag, tile of an owned place, rent toast, stamp «Продано!» |
