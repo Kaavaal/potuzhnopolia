@@ -463,7 +463,6 @@ not exist in the mock-up at all.
 | a property that goes back to the bank: owner, floors and the thick bar disappear on `sync`; `apps/web/e2e` holds it | 1 |
 | what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
 | `tow` knew only the road from space 30: now it starts from any card space too, and the town hears of it from `tow`, not from `jump`; `apps/web/test/towRoute.test.ts` holds the road | 4 |
-| `paceOf` stopped at 1.45, so a card's walk of almost a whole lap could outlast the 10 s of playback (section 8): now a longer way is always walked faster; `apps/web/test/walk.test.ts` holds the time | 4 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4. The fifth floor is the fourth with a gold edge, so nothing of the scene changes | 3 |
 | the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
 
