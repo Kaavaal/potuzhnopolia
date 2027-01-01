@@ -23,7 +23,7 @@ export interface OverOptions {
   row?(seat: SeatId): Element | null;
   // The card open over the board: the sign of the turn gives way to it, the stamp falls on it.
   card?(): Element | null;
-  // Other plates over the board that a note must not cover: the recap, the open menu.
+  // Other plates over the board that a note must not cover: the recap, the open menu, the standings opened on a phone.
   plates?(): Element[];
 }
 
