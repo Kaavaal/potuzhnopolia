@@ -202,13 +202,13 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     });
     let last: unknown;
     $effect(() => {
-      const { pad, cover, zoom } = table.room();
+      const { pad, cover, bar, zoom } = table.room();
       if (!pad) return;
       document.body.style.setProperty('--z', String(zoom));
       safely('the room of the board', () => {
         over.setPad(pad);
-        // For a card alone the camera moves over softly.
-        scene?.setPad(scene.kind === '3d' ? { ...pad, ...cover } : pad, pad === last);
+        // For a card alone the camera moves over softly. The still board makes room for the bar of floors only.
+        scene?.setPad(scene.kind === '3d' ? { ...pad, ...cover } : { ...pad, ...bar }, pad === last);
       });
       last = scene && pad;
       // The space of the open card, of a purchase and of an auction: marked, and in sight of the room that is left.

@@ -116,10 +116,10 @@ apps/web/                       @game/web
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
   src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
-                                Places, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
-                                Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction,
-                                placesList, result (.ts) are pure functions; gift.ts reads the gift off the first state and remembers
-                                that it was told; go.ts moves to another address without a load
+                                Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
+                                CardDialog, Recap, Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings,
+                                card, build, auction, placesList, result (.ts) are pure functions; gift.ts reads the gift off the
+                                first state and remembers that it was told; go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts
@@ -333,7 +333,8 @@ last person's bankruptcy. Reduced motion does not skip: movements end at once, a
 | `taxPaid`, `cardPaid`, `finePaid` | `pay(seat, null)` | toast | coins out |
 | `cardDrawn` | | the card with its text: a window for me, a toast for others | |
 | `sentToJail` | `jump(seat, 10, speed)`: from space 30 it is the tow | toast | the tow truck |
-| `jailWaited`, `buildStarted` | | toast for others; the build controls for me | |
+| `jailWaited` | | toast for others | |
+| `buildStarted` | | the build bar and the live region for me; the floors of others have their own toasts | |
 | `floorBuilt` | `sync` | toast, label | purchase |
 | `floorSold`, `deedSold` | `sync` | collected into one toast: a window for me, a recap line for others | coins in |
 | `tradeProposed` | | the offer window for `trade.to`; for others a toast | a proposal |
@@ -460,7 +461,7 @@ not exist in the mock-up at all.
 | a move, jump or tow of the own piece ended a visit (`reveal`) but left the camera there in «Усе поле» and «Здалеку»: it comes back as on `leave` | 1 |
 | a property that goes back to the bank: owner, floors and the thick bar disappear on `sync`; `apps/web/e2e` holds it | 1 |
 | what the phone needs after the try-out of slice 1 (section 14) | 1, 10 |
-| floor 5 on every place at once: labels, neighbours and the far row were measured with 4 | 3 |
+| floor 5 on every place at once: labels, neighbours and the far row were measured with 4. The fifth floor is the fourth with a gold edge, so nothing of the scene changes | 3 |
 | the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
 
 ## 13. Carried over from `monopoly-online`
