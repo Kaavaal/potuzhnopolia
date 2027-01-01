@@ -8,6 +8,7 @@ let {
   onclose,
   wide = false,
   size,
+  beside = false,
   children,
 }: {
   labelledby: string;
@@ -15,6 +16,8 @@ let {
   wide?: boolean;
   // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen.
   size?: 'panel' | 'places';
+  // Leaves the podium of the finale in sight: at the right on a wide window, else below.
+  beside?: boolean;
   children: Snippet;
 } = $props();
 
@@ -54,7 +57,7 @@ function press(event: MouseEvent) {
 }
 </script>
 
-<dialog aria-labelledby={labelledby} class={[size, { wide, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
+<dialog aria-labelledby={labelledby} class={[size, { wide, beside, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
   {@render children()}
 </dialog>
 
@@ -109,7 +112,28 @@ function press(event: MouseEvent) {
       box-shadow: none;
     }
   }
+  dialog.beside {
+    width: min(560px, var(--room));
+    max-height: calc(68dvh / var(--zoom));
+    margin-bottom: 14px;
+  }
+  @media (min-width: 900px) and (min-aspect-ratio: 115/100) {
+    dialog.beside {
+      max-height: calc(100dvh / var(--zoom) - 24px);
+      margin: auto max(24px, 4vw) auto auto;
+    }
+  }
+  @media (min-width: 600px) and (max-height: 500px) {
+    dialog.beside {
+      width: min(430px, 54vw);
+      max-height: calc(100dvh - 18px - env(safe-area-inset-bottom));
+      margin: auto 8px auto auto;
+    }
+  }
   dialog::backdrop {
     background: color-mix(in srgb, var(--color-border) 55%, transparent);
+  }
+  :global(.finale) > dialog.beside::backdrop {
+    background: linear-gradient(transparent 40%, color-mix(in srgb, var(--color-border) 30%, transparent));
   }
 </style>

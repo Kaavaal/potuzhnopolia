@@ -944,7 +944,7 @@ test('a bot speaks in the game and is silent when it is left', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-test('the line of a bot that has won does not lie over the result', async ({ page }) => {
+test('the line of a bot that has won stands in the result, with no bubble over it', async ({ page }) => {
   await page.clock.install();
   const room = new FakeRoom();
   room.head = recording.batches.length - 1;
@@ -955,12 +955,13 @@ test('the line of a bot that has won does not lie over the result', async ({ pag
     await page.clock.runFor(200);
     await expect(page.locator('#result-title')).toBeVisible({ timeout: 1 });
   }).toPass();
-  await page.clock.runFor(100);
-  await expect(page.locator('.over-said')).toHaveText(/^Гречка: ./);
+  await expect(page.locator('#result-title')).toContainText('Гречка');
+  await expect(page.locator('dialog .said')).toHaveText(/^«.+»$/);
   for (let time = 0; time < 20; time++) {
     expect(await page.locator('.over-say').isVisible()).toBe(false);
     await page.clock.runFor(200);
   }
+  await expect(page.locator('.over-said')).toBeEmpty();
 });
 
 for (const space of [11, 19]) {

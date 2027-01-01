@@ -36,6 +36,9 @@ function page(showing: Partial<Showing> = {}) {
 function hearing(event: GameEvent, shown: GameState = START, after: GameState = evolve(shown, event), showing = {}) {
   const { heard, subscriber } = page(showing);
   expect(subscriber.hear(event, shown, after)).toBeUndefined();
+  // The end of a game waits for the podium.
+  if (event.type === 'gameFinished') expect(heard).toEqual([]);
+  subscriber.cheer('win', false);
   vi.runAllTimers();
   return heard;
 }
@@ -240,8 +243,27 @@ describe('silence', () => {
     expect(heard).toHaveLength(1);
     // The end of the game is heard after a play-out too.
     subscriber.hear({ type: 'gameFinished', reason: 'last_standing', winner: OTHER, standings: [] }, START, START);
+    subscriber.cheer('win', false);
     vi.runAllTimers();
     expect(heard.map(([name]) => name)).toEqual(['step', 'winBot', 'clap']);
+  });
+
+  it('tells the win once, the fireworks softer behind the result, and nothing of a win a snapshot came over', () => {
+    const { heard, subscriber } = page();
+    const won: GameEvent = { type: 'gameFinished', reason: 'round_limit', winner: ME, standings: [] };
+    subscriber.hear(won, START, START);
+    for (const cue of ['land', 'win', 'win', 'boom'] as const) subscriber.cheer(cue, false);
+    vi.runAllTimers();
+    subscriber.cheer('boom', true);
+    expect(heard.map(([name]) => name)).toEqual(['step', 'boom', 'win', 'clap', 'boom']);
+    const [first, second] = heard.filter(([name]) => name === 'boom').map(([, { v }]: [string, { v?: number }]) => v);
+    expect(second).toBeLessThan(first as number);
+
+    subscriber.hear(won, START, START);
+    subscriber.snapshot();
+    subscriber.cheer('win', false);
+    vi.runAllTimers();
+    expect(heard).toHaveLength(5);
   });
 
   it('keeps nothing of a hurried turn for the turn after it', () => {

@@ -6,6 +6,8 @@ import { tokenFor } from './api/client.js';
 import { createSession, type SessionOptions } from './game/session.js';
 import { settings } from './game/settings.svelte.js';
 import { auction } from './listen/auction.js';
+import { book } from './listen/book.js';
+import { finale } from './listen/finale.js';
 import { journal } from './listen/journal.js';
 import { sceneMoves } from './listen/scene.js';
 import { sound } from './listen/sound.js';
@@ -106,13 +108,26 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     const moves = sceneMoves(pace, { scene: () => scene, walks, dusk: (dusk) => page.around({ dusk }) });
     const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: pace.quick }));
     const voices = talk(store, pace, over);
+    const party = finale(store, { scene: () => scene, reduced: () => reduced.matches, cheer: sounds.cheer });
     return {
       table,
       over,
       moves,
       sounds,
       voices,
-      list: [moves, toasts(store, pace, moves.settled), auction(store, pace), journal(store), voices, sounds, over],
+      party,
+      // The finale after the sounds: a hurry drops those that wait, then it tells the win.
+      list: [
+        book(store),
+        moves,
+        toasts(store, pace, moves.settled),
+        auction(store, pace),
+        journal(store),
+        voices,
+        sounds,
+        over,
+        party,
+      ],
     };
   }
 
@@ -126,7 +141,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       return parts.list;
     },
   });
-  const { table, over, moves, sounds, voices } = parts as ReturnType<typeof assemble>;
+  const { table, over, moves, sounds, voices, party } = parts as ReturnType<typeof assemble>;
   const { store } = session;
   const stage = table.stage();
 
@@ -200,6 +215,15 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       safely('the hint', () => over.turn(name));
       if (scene) scene.armed = name !== null;
     });
+    $effect(() => {
+      document.body.classList.toggle('finale', store.finale);
+      if (!store.finale) safely('the end of the finale', party.stop);
+    });
+    $effect(() => {
+      const taken = table.beside();
+      if (taken && scene)
+        safely('the podium beside the result', () => Object.assign((scene as Scene).party, { pad: taken }));
+    });
     let last: unknown;
     $effect(() => {
       const { pad, cover, bar, zoom } = table.room();
@@ -238,6 +262,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       for (const end of [
         session.close,
         stopEffects,
+        party.stop,
         sounds.stop,
         page.stop,
         voices.stop,
@@ -249,6 +274,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       }
       scene = undefined;
       document.body.style.removeProperty('--z');
+      document.body.classList.remove('finale');
     },
   };
 }

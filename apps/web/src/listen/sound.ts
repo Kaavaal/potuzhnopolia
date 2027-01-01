@@ -12,6 +12,7 @@ import {
 import type { Pace } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
+import type { PartyCue } from '../scene/index.js';
 import type { SoundName, SoundOptions } from '../sound/kit.js';
 import type { PageSound } from '../sound/page.js';
 
@@ -24,7 +25,7 @@ export interface Cue {
   after?: number;
   // A sound of the town: its loudness goes with the camera.
   city?: true;
-  // The end of the game is no part of a hurried play-out: it is heard after one too, as in the look.
+  // The end of the game waits for the winner to stand on the podium: `cheer` plays it, after a hurried play-out too.
   end?: true;
   // The steps of a walk, for a page whose pieces do not tell their own.
   steps?: number;
@@ -137,6 +138,7 @@ export function sound(
   const lastAt = new Map<SoundName, number>();
   let lastOther = Number.NEGATIVE_INFINITY;
   let steps = 0;
+  let ending: Cue[] = [];
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   function play({ name, own, options, city }: Cue) {
@@ -175,8 +177,12 @@ export function sound(
     name: 'sound',
     hear(event, shown, after) {
       for (const cue of soundsOf(event, shown, after, store.yourSeat)) {
+        if (cue.end) {
+          ending.push(cue);
+          continue;
+        }
         // Nothing is heard of a turn that is played in a hurry.
-        if (pace.hurried && !cue.end) continue;
+        if (pace.hurried) continue;
         const { walks, quick } = showing();
         if (cue.steps !== undefined) {
           if (!walks) for (let k = 0; k < cue.steps; k++) later(cue, k * 75, stride);
@@ -192,8 +198,17 @@ export function sound(
       const piece = store.board?.seats[seat]?.piece;
       if (piece) stride({ name: 'step', own: seat === store.yourSeat, options: { kind: piece } });
     },
+    // For the finale: what the podium tells, softer behind the result. The win is heard once.
+    cheer(cue: PartyCue, soft: boolean) {
+      if (cue === 'boom') return play({ name: 'boom', own: true, options: { v: soft ? 0.3 : 0.8 } });
+      if (cue === 'land') return play({ name: 'step', own: true, options: { kind: 'melon', v: 0.8 } });
+      for (const one of ending.splice(0)) later(one, one.after ?? 0);
+    },
     hurry: drop,
-    snapshot: drop,
+    snapshot() {
+      drop();
+      ending = [];
+    },
     stop: drop,
   } satisfies Subscriber & Record<string, unknown>;
 }

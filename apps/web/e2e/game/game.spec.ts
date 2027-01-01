@@ -41,6 +41,9 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
 
       await play(page, () => result(page).isVisible());
       expect((await sameMoney(page)).status).toBe('finished');
+      // The podium was seen and stays beside the result. The page was opened in the middle: one fact is certain.
+      await expect(page.locator('body.finale')).toHaveCount(1);
+      await expect(page.locator('dialog dt')).toHaveText([uk.result.facts.richest]);
       expect(errors).toEqual([]);
     } finally {
       await server.stop();

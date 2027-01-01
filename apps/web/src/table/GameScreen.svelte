@@ -13,6 +13,7 @@ import { offers } from './build.js';
 import CardWindow from './CardWindow.svelte';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
+import Finale from './Finale.svelte';
 import Gift from './Gift.svelte';
 import { giftOf, giftTold, markGiftTold } from './gift.js';
 import { go } from './go.js';
@@ -126,6 +127,15 @@ $effect(() => {
   if (view.sale && view.sale.bankrupt !== null) bankruptRound = view.sale.bankrupt;
 });
 
+// The podium has the whole window, and the result leaves it a part.
+$effect(() => {
+  if (!view.finale) return;
+  select(null);
+  opened = null;
+});
+let taken = $state.raw<Partial<Pad>>({});
+export const beside = () => (view.finale ? taken : null);
+
 // The length that is being asked for.
 let creating = $state<Mode | null>(null);
 let failed = $state<string | null>(null);
@@ -157,6 +167,7 @@ const windows = $derived([
   { open: buying !== null, show: purchase },
   { open: lot !== null, show: bidding },
   { open: refusable, show: refusal },
+  { open: view.finale && view.playing, show: parade },
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
@@ -290,6 +301,9 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
 {#snippet refusal()}
   <Refuse {view} />
 {/snippet}
+{#snippet parade()}
+  <Finale {view} />
+{/snippet}
 {#snippet result()}
   {#if shown}
     <Result
@@ -299,12 +313,16 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
       error={failed}
       busy={creating}
       onagain={again}
-      onclose={() => (dismissed = true)}
+      onplace={(pad) => (taken = pad)}
+      onclose={() => {
+        dismissed = true;
+        view.closeFinale();
+      }}
     />
   {/if}
 {/snippet}
 
-<div class={['table', { waitable }]} style:--zoom={zoom} bind:this={root}>
+<div class={['table', { waitable, finale: view.finale }]} style:--zoom={zoom} bind:this={root}>
   <!-- until the scene has come the picture of the board lies here, then it goes from under it -->
   <div
     class={['still', 'stage', { ready: picture }]}
@@ -365,7 +383,8 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
 
     {#if asking?.show === present}{@render present()}
     {:else if asking?.show === drawnCard}{@render drawnCard()}
-    {:else if asking?.show === sale}{@render sale()}{:else if asking?.show === result}{@render result()}{/if}
+    {:else if asking?.show === sale}{@render sale()}
+    {:else if asking?.show === parade}{@render parade()}{:else if asking?.show === result}{@render result()}{/if}
     {#if opened === 'places'}
       <Places {view} {shown} {from} marked={asked} onpick={pick} onclose={close} />
     {:else if opened === 'journal'}
@@ -392,6 +411,9 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   /* in the pound with too little cash: the line over the main button */
   .table:not(.waitable):has(:global(.pound)) {
     --foot: 142px;
+  }
+  .table.finale > :is(.ui, .controls, .middle) {
+    visibility: hidden;
   }
   .stage {
     --top: calc(114px + env(safe-area-inset-top));

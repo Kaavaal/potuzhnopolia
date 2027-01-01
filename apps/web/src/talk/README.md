@@ -27,8 +27,7 @@
    screen reader.
 10. **Under a modal window** a line is neither shown nor announced: the page behind the window is inert. That is accepted
     for a window the person has opened, and for the window of a forced sale, which opens by itself and may cut a line
-    short. One open point: the winner's own line belongs in the result window (design-spec.md section 12) and comes
-    with the finale, task 9.3.
+    short. The line of a winner has no bubble: it stands in the result window (`finale/line.ts`, design-spec.md section 12).
 
 ## Events and who speaks
 
@@ -45,7 +44,8 @@ the piece of the person at this screen. `place` comes with `buy`; `sum`, a whole
 | `tow`, `park` | `sentToJail`; stops on Парковка | the bot itself |
 | `cardPlus`, `cardMinus` | `cardCollected`, `cardPaid` | the bot itself |
 | `low` | cash falls below 1 млн ₴, again only after it was above 3 млн ₴ | the bot itself |
-| `bankrupt`, `win` | `wentBankrupt`, `gameFinished` | the bot itself |
+| `bankrupt` | `wentBankrupt` | the bot itself |
+| `win` | `gameFinished`, in the result window | the bot itself |
 | `youThink` | the purchase window is open for 15 s, once a turn | any bot in the game |
 | `youBold` | the person buys or builds and keeps less than 1 млн ₴ | any bot in the game |
 

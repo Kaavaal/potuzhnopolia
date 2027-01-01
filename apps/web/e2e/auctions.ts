@@ -12,6 +12,8 @@ export interface Shown {
   recent?: GameEvent[];
   yourSeat?: SeatId | null;
   deadline?: Deadline;
+  // Of the state; that of `recent` alone when the page is to know the whole game.
+  version?: number;
 }
 
 export const ME: SeatId = 0;
@@ -115,10 +117,9 @@ export const ENDS: Record<string, { from: GameState; events: GameEvent[]; said: 
 export const GAME = '00000000-0000-4000-8000-000000000000';
 
 // Draws a state; `after` lets more events come. What the page sends is kept in `acts`.
-export async function open(page: Page, { state, recent = [], yourSeat = ME, deadline }: Shown) {
+export async function open(page: Page, { state, recent = [], yourSeat = ME, deadline, version = 1 }: Shown) {
   const acts: string[] = [];
   let send = (_: object) => {};
-  let version = 1;
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
     send = (message) => ws.send(JSON.stringify(message));
     ws.onMessage((text) => {

@@ -82,8 +82,8 @@ test('a short game goes to its last round and offers both lengths', async ({ pag
       if (state.seats[seat]?.bankrupt) continue;
       for (const part of [uk.result.cash, uk.result.places, uk.result.floors]) await expect(row).toContainText(part);
     }
-    await expect(dialog.locator('.primary')).toHaveText(uk.result.again.short);
-    await expect(dialog.locator('.quiet')).toHaveText(uk.result.otherLength.long(40));
+    await expect(dialog.locator('.again .primary')).toHaveText(uk.result.again.short);
+    await expect(dialog.locator('.again .quiet')).toHaveText(uk.result.otherLength.long(40));
     expect(errors).toEqual([]);
 
     // Closed, the main button repeats the length; back at the result, the other button starts the long one.
