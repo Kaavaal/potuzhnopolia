@@ -58,6 +58,8 @@ export interface GameView {
   readonly deadline: { seat: SeatId; until: number } | null;
   // Events are still being shown.
   readonly playing: boolean;
+  // Playback stands after a bot's turn until `hurry` (the setting «Чекати на мене»).
+  readonly stopped: boolean;
 
   // What this person has to decide on the state on the screen. A window that asks opens by this, and by
   // `shown.auction` and `shown.trade`, never by `shown.phase`: a finished game keeps its last one.
@@ -73,7 +75,7 @@ export interface GameView {
   hold(all?: boolean): () => void;
   // Plays what is still to be shown without pauses.
   skip(): void;
-  // Ends the pauses of the one turn that is being shown.
+  // Ends the pauses of the one turn that is being shown, or goes on when playback has stopped after a bot's turn.
   hurry(): void;
 
   readonly toast: Toast | null;

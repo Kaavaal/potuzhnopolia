@@ -11,12 +11,13 @@ type Row<T extends GameEvent['type']> = (
   event: Extract<GameEvent, { type: T }>,
   after: GameState,
   walk: number,
+  quick: boolean,
 ) => unknown;
 
 const nothing = () => {};
 
 const ROWS: { [T in GameEvent['type']]: Row<T> } = {
-  rolled: (scene, { dice }) => scene.roll(dice),
+  rolled: (scene, { dice }, _after, _walk, quick) => scene.roll(dice, quick),
   moved(scene, { seat, from, to }, _, walk) {
     const steps = (to - from + BOARD.length) % BOARD.length;
     const path = Array.from({ length: steps }, (_, k) => (from + k + 1) % BOARD.length);
@@ -57,8 +58,8 @@ const ROWS: { [T in GameEvent['type']]: Row<T> } = {
   gameFinished: (scene) => scene.turn(-1),
 };
 
-const act = (scene: Scene, event: GameEvent, after: GameState, walk: number) =>
-  (ROWS[event.type] as Row<GameEvent['type']>)(scene, event as never, after, walk);
+const act = (scene: Scene, event: GameEvent, after: GameState, { walk, quick }: Pace) =>
+  (ROWS[event.type] as Row<GameEvent['type']>)(scene, event as never, after, walk, quick);
 
 // 0 in the morning of the first round, 1 in the evening of the last one.
 const timeOf = ({ round, mode }: GameState) => Math.min(1, (round - 1) / (ROUND_LIMIT[mode] - 1));
@@ -103,7 +104,7 @@ export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
         void board.day(timeOf(after), DAWN);
         if (event.round === ROUND_LIMIT[after.mode]) board.worldEvent('last');
       }
-      await act(board, event, after, pace.walk);
+      await act(board, event, after, pace);
     } catch (error) {
       // The rules are already applied: every piece goes where they have put it.
       if (running === mine) put(after);

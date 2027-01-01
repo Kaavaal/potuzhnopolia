@@ -114,7 +114,7 @@ apps/web/                       @game/web
   src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
-  src/game/settings.svelte.ts   speed, wait, silence, time of day, world events, sound, tour seen, name and piece
+  src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, TradeWindow, OfferWindow, CardDialog, Recap,
                                 Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton, standings, card, auction,
@@ -302,8 +302,8 @@ friend's, has one pace. In an auction a bot answers at the bots' pace in every t
 
 | Control | Effect |
 | --- | --- |
-| «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, applied from the next pause |
-| «Миттєво» | the bots' events are applied without animation; the recap says what happened |
+| «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, their bids in a person's turn too; at once, also for the pause that runs; a walk that has begun keeps its speed |
+| «Миттєво» | the bots' events are applied without animation, but `auctionWon` and `auctionUnsold` are shown: a person was asked in that auction; the recap says what happened |
 | «Чекати на мене» | playback stops after each bot's turn until «Далі». No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |

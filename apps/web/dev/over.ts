@@ -86,6 +86,7 @@ if (query.has('page')) {
     table: null,
     deadline: null,
     playing: false,
+    stopped: false,
     choices: () => (buying ? [{ type: 'buy' }, { type: 'decline' }] : [{ type: 'roll' }]),
     ready: true,
     act() {},
