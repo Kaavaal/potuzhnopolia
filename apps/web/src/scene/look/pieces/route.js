@@ -19,7 +19,14 @@ export function boardRoute({ from, start, path, slot, busy = () => false }) {
   });
   return { points, tileAt: (n) => tile[n] };
 }
-/** From the space "Евакуатор" (30) to the pound (10): the inner walk, where nothing hides the truck. */
-export const towRoute = (from, to) => [V(from.x, from.z), V(-X + 0.3, -Z + 0.5), V(X - 0.62, -Z + 0.62), V(X - 0.62, Z - 0.75), V(X + 0.05, Z + 0.3), V(X + 0.1, Z + 1.2), V(X + 0.3, Z + 1.85), V(to.x, to.z)];
+/** From the space `start` to the pound (10): the inner walk, where nothing hides the truck. From "Евакуатор" (30), or from
+ * the card space where the card "to the pound" was drawn: never across the town. */
+export function towRoute(from, to, start = 30) {
+  // in the near row the pound is just ahead: the truck goes in the way a piece walks
+  const way = start < 10 ? gap(1).reverse() : [
+    ...(start >= 30 ? [[-X + 0.3, -Z + 0.5]] : []), ...(start > 20 ? [[X - 0.62, -Z + 0.62]] : []),
+    [X - 0.62, Z - 0.75], [X + 0.05, Z + 0.3], [X + 0.1, Z + 1.2], [X + 0.3, Z + 1.85]];
+  return [V(from.x, from.z), ...way.map((p) => V(...p)), V(to.x, to.z)];
+}
 /** Long ways go a little faster, so that twelve spaces do not make anybody wait. */
 export const paceOf = (n) => Math.min(1.45, Math.max(1, 0.86 + n * 0.05));
