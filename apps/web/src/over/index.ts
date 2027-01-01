@@ -69,7 +69,7 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
   // After the notes: the bubble gives way to them.
   const bubble = createBubble(document.body, {
     around,
-    head: (seat) => (labels.placed() ? (scene()?.head(seat) ?? null) : null),
+    head: (seat) => (labels.placed() && !state?.seats[seat]?.bankrupt ? (scene()?.head(seat) ?? null) : null),
     row: (seat) => row?.(seat) ?? null,
   });
 
