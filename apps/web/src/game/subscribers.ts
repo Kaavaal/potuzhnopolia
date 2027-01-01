@@ -1,5 +1,5 @@
 // Who hears the events (docs/architecture.md section 8). Nobody knows the others, playback knows only the list.
-import type { RefusalCode } from '@game/protocol';
+import type { RefusalCode, TableSeat } from '@game/protocol';
 import type { GameEvent, GameState } from '@game/rules';
 
 export interface Subscriber {
@@ -11,6 +11,10 @@ export interface Subscriber {
   // Playback is in a hurry: end what moves now.
   hurry?(): void;
   refused?(code: RefusalCode): void;
+  // Who is here, when that may have changed.
+  table?(seats: TableSeat[], before: TableSeat[]): void;
+  // The person of this browser has the last seconds left.
+  soon?(): void;
 }
 
 const LONGEST = 10_000;

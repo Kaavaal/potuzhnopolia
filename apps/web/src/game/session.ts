@@ -14,6 +14,7 @@ export interface SessionOptions extends Pick<ConnectionOptions, 'url' | 'open' |
 }
 
 const RELOADED = 'reloadedForRules';
+const COUNT_EVERY = 250;
 
 // The room has newer rules than this page. One reload for one version of the page: when that did not bring the new
 // code, the page stays and says so.
@@ -38,6 +39,17 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
   };
   const playback = createPlayback(store, list, pace, resync, hidden);
 
+  let counting: ReturnType<typeof setInterval> | undefined;
+  function count() {
+    const before = store.left;
+    store.count();
+    const { left } = store;
+    if (!left?.soon || left.seat !== store.yourSeat || (before?.soon && before.seat === left.seat)) return;
+    for (const subscriber of list) subscriber.soon?.();
+    // What is still being shown must not cost the person their turn.
+    if (store.playing) playback.skip();
+  }
+
   const connection = connect({
     url,
     ...(open && { open }),
@@ -48,13 +60,24 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
       if (state === 'outdated') reloadOnce(reload ?? (() => location.reload()));
     },
     message(message) {
+      const before = store.table?.seats;
       if (store.receive(message) === 'gap') return connection.reconnect();
       if (message.type === 'refused') for (const subscriber of list) subscriber.refused?.(message.code);
+      if (message.type === 'table') {
+        if (before) for (const subscriber of list) subscriber.table?.(message.seats, before);
+        clearInterval(counting);
+        count();
+        if (store.deadline) counting = setInterval(count, COUNT_EVERY);
+      }
       playback.update();
     },
   });
   store.send = connection.send;
   store.hold = (all) => pace.hold(all);
+  store.sat = () => {
+    connection.reconnect();
+    connection.wake();
+  };
   store.skip = playback.skip;
   store.hurry = playback.hurryTurn;
 
@@ -74,6 +97,7 @@ export function createSession({ url, open, status, token, subscribers, hidden, r
     // The game is left: nothing of it is played any more and no pause is waited out.
     close() {
       connection.close();
+      clearInterval(counting);
       store.epoch++;
       store.queue = [];
       pace.hurry();

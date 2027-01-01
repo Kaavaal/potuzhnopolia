@@ -1,4 +1,4 @@
-<!-- The bar of a lost connection or of a viewer (design-spec.md section 13). It takes the place of `children`, the main
+<!-- The bar of a lost connection, of a viewer or of a person a bot has played for (design-spec.md section 13). It takes the place of `children`, the main
      button: the one spot that every layout keeps free, and there is nothing to press then. While the queue is played
      and after the end the button works without the line, so a lost one is not said. -->
 <script lang="ts">
@@ -36,6 +36,11 @@ $effect(() => {
   <div class="bar plate">
     <p>{uk.connection.viewer}</p>
     <button class="quiet" type="button" onclick={() => go('/')}>{uk.connection.ownGame}</button>
+  </div>
+{:else if view.away}
+  <div class="bar plate" role="status">
+    <p>{uk.friends.standIn}</p>
+    <button class="quiet" type="button" onclick={() => view.back()}>{uk.friends.imHere}</button>
   </div>
 {:else}
   {@render children()}

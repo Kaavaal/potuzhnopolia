@@ -114,13 +114,15 @@ apps/web/                       @game/web
   src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
   src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
-  src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try
+  src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try; who came and left, the last seconds
   src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
                                 CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
-                                mainButton, standings, card, build, auction, placesList (.ts) are pure functions; gift.ts reads the
-                                gift off the first state and remembers that it was told; go.ts moves to another address without a load
+                                mainButton, standings, card, build, auction, placesList (.ts) are pure functions; Person is the name
+                                and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
+                                gift.ts reads the gift off the first state and remembers that it was told; go.ts moves to another
+                                address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
@@ -316,6 +318,7 @@ window and the live region come together.
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
 | an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
+| 15 s are left to the person | the queue is played to its end, so that they see what they decide. `session.ts` counts four times a second from the `leftMs` of `table`, by the clock of this page |
 
 A `snapshot` is shown at once without playback; so is everything that came while the page was hidden, and the play-out after the
 last person's bankruptcy. The finale is still shown after that play-out, at «Миттєво» and after «До мого ходу». Reduced motion

@@ -49,7 +49,7 @@ Windows larger than 1600x900 in landscape: everything on the page grows evenly, 
 
 **The main button** stands at the bottom in the middle, on a phone over the width the menu leaves. It names the one next thing: «Кинути
 кубики», «Сплатити 600 тис ₴ і кинути», «Завершити хід», «Далі» (playback waits), «Зіграти ще раз». In the bots' turns it is dark,
-«До мого ходу»; in a friend's turn grey, «Ходить {Name}». The dice can also be thrown by a press on them, by Space or by Enter. For 0.45 s
+«До мого ходу»; in a friend's turn grey, «Ходить {Name}»: a long name is cut, the time after it (section 18) never. The dice can also be thrown by a press on them, by Space or by Enter. For 0.45 s
 after the button has changed a press does nothing, so a double click buys nothing. For as long after a window has opened Esc and a
 press beside it do not close it, and the buttons of the result do nothing: a double press past the podium neither closes the
 result nor saves the picture.
@@ -65,7 +65,8 @@ moment, never a name or a price.
 
 **Standings.** Four rows of one height in the order of net worth: place (a crown instead of 1), the sign of the piece, the name
 and net worth, below them «4 місця» and cash; a ★ for every whole district. Marks: «хід» for the seat in turn, «штраф» in the
-pound, «грає бот» for a person who is away, «банкрут» on a grey row. In an auction «хід» stays with the seat in turn; who is asked
+pound, «грає бот» for a person who is away, «не на зв’язку» for a lost friend, «банкрут» on a grey row; of several one is shown:
+«банкрут», «хід», «грає бот», «не на зв’язку», «штраф». In an auction «хід» stays with the seat in turn; who is asked
 is shown in the auction window. The person's row has a pale ground and a stripe at the left, wherever it stands; for 6 seconds it
 shows what they have just got or paid. Hovering tells «до лідера 7,5 млн» and the names of the places. A press on a row opens the
 places of that player.
@@ -437,13 +438,16 @@ in the bot's voice. A refusal: «{Name} відмовляється», «Нова
 ## 18. Friends (new)
 
 **The gathering table.** «Покликати друзів» on the start screen takes the name and the piece chosen there, asks for the length by
-the same two buttons and opens a window over the board:
+the same two buttons («Стіл для друзів. Яку гру відкриваємо?», «Грати з ботами» is the way back) and opens a window over the
+board:
 
 1. «Стіл для друзів», «Звичайна гра, 40 кіл» or «Швидка гра, 20 кіл»
-2. the link with «Скопіювати» («Скопійовано»), on a phone «Надіслати» where the browser can share
+2. the link with «Скопіювати» («Скопійовано»), on a phone «Надіслати» where the browser can share. Where nothing may be copied
+   the link is selected: «Посилання виділено, скопіюйте його самі»
 3. four seats: the piece, the name, «ви», «господар столу» or «за столом»; a free one says «вільно, сяде бот»; a lost one «не на
    зв’язку»
 4. for the host **«Почати гру»**, always on, with «Вільні місця займуть боти» under it; for a guest «Чекаємо, поки {Name} почне»
+5. «На головну»: the seat stays, the same link leads back to it
 
 **A guest** who opens the link sees the same window with the name field, the pieces that are left and **«Сісти за стіл»**.
 
@@ -453,16 +457,28 @@ the same two buttons and opens a window over the board:
 | the piece was taken a moment ago | «Цю фішку щойно взяли», the next free one is chosen |
 | four people sit already | «За столом уже четверо. Можна подивитися.» with «Дивитися» |
 | the game has started | the game as a viewer |
+| the request failed | «Не вдалося сісти за стіл. Спробуйте ще раз.», the name and the piece stay |
 | too many requests (429) | a plate «Забагато спроб поспіль. Спробуйте за хвилину.», the name and the piece the guest chose stay |
 
 **In the game.** Colours belong to seats, so everybody sees the same red, blue, magenta and black. In the row of the one who must
-decide and on the main button stands the time that is left, «Ходить Оля · 0:32»; the last 15 seconds are bold. A lost friend: «не
+decide and on the main button stands the time that is left, «Ходить Оля · 0:32»; the last 15 seconds are bold. Under the person's
+own button the time has a line of its own where it does not fit beside the words; in a purchase and an auction it is on the yellow
+button, in the gift and the sale a line «Ваш хід · 0:32». A lost friend: «не
 на зв’язку»; after a missed deadline «грає бот» and the toast «{Name}: далі грає бот, доки гравець не повернеться». Back: «{Name}
 знову за столом».
 
 - a friend's turn is shown at one pace, bots' turns at the speed each person has chosen for themselves
 - if somebody acts while an older turn is still being shown, the older one is finished at once
-- windows do not stop the others; an open window closes when the person must decide, except the one that asks
+- windows do not stop the others; an open window closes when the person must decide, except the one that asks. Opened in the own
+  turn it stays
+- the gift, the sale and a drawn card hold only this page: the room's time goes on. When it has ended they close, and the page shows
+  what the room did
+- with 15 seconds left whatever is still being shown is finished at once, and the live region says «Лишилося 15 секунд»
+- a person a bot has played for sees «Поки вас не було, за вас грав бот.» with «Я тут» in place of the main button; opening the
+  page again does the same by itself
+- a bankrupt friend watches on; their button in the bots' turns is «Пропустити»
+- «Зіграти ще раз» opens a new table of the same length; the others need its link
+- «Чекати на мене» is off
 
 ## 19. Tour
 

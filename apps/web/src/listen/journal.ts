@@ -11,7 +11,12 @@ import { uk } from '../i18n/uk.js';
 import { CARD_TEXT } from '../talk/places.js';
 import { placeAcc, placeName } from './board.js';
 
-export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId | null): string | null {
+export function journalLine(
+  event: GameEvent,
+  state: GameState,
+  yourSeat: SeatId | null,
+  sum: (amount: number) => string = inFull,
+): string | null {
   const by = (seat: SeatId) => who(state.seats[seat] as GameState['seats'][number], yourSeat);
   switch (event.type) {
     case 'rolled':
@@ -19,42 +24,42 @@ export function journalLine(event: GameEvent, state: GameState, yourSeat: SeatId
     case 'moved':
       return uk.journal.moved(by(event.seat), placeAcc(event.to));
     case 'salaryPaid':
-      return uk.journal.salary(by(event.seat), inFull(event.amount));
+      return uk.journal.salary(by(event.seat), sum(event.amount));
     case 'purchaseOffered':
-      return uk.journal.offered(by(event.seat), placeAcc(event.space), inFull(event.price));
+      return uk.journal.offered(by(event.seat), placeAcc(event.space), sum(event.price));
     case 'cannotAfford':
       return uk.journal.cannotAfford(by(event.seat), placeAcc(event.space));
     case 'purchaseDeclined':
       return uk.journal.declined(by(event.seat), placeAcc(event.space));
     case 'deedBought':
-      return uk.journal.bought(by(event.seat), placeAcc(event.space), inFull(event.price));
+      return uk.journal.bought(by(event.seat), placeAcc(event.space), sum(event.price));
     case 'auctionWon':
-      return uk.journal.won(by(event.seat), placeAcc(event.space), inFull(event.amount));
+      return uk.journal.won(by(event.seat), placeAcc(event.space), sum(event.amount));
     case 'auctionUnsold':
       return uk.journal.unsold(placeName(event.space));
     case 'cardDrawn':
       return uk.journal.card(by(event.seat), CARD_TEXT[event.card]);
     case 'cardCollected':
-      return uk.journal.cardCollected(by(event.seat), inFull(event.amount));
+      return uk.journal.cardCollected(by(event.seat), sum(event.amount));
     case 'cardPaid':
-      return uk.journal.cardPaid(by(event.seat), inFull(event.amount));
+      return uk.journal.cardPaid(by(event.seat), sum(event.amount));
     case 'sentToJail':
       return uk.journal.jail(by(event.seat));
     case 'finePaid':
-      return uk.journal.fine(by(event.seat), inFull(event.amount));
+      return uk.journal.fine(by(event.seat), sum(event.amount));
     case 'jailWaited':
       return uk.journal.waited(by(event.seat));
     case 'rentPaid':
-      return uk.journal.rent(by(event.seat), by(event.to), inFull(event.amount), placeAcc(event.space));
+      return uk.journal.rent(by(event.seat), by(event.to), sum(event.amount), placeAcc(event.space));
     case 'taxPaid':
-      return uk.journal.tax(by(event.seat), placeName(event.space), inFull(event.amount));
+      return uk.journal.tax(by(event.seat), placeName(event.space), sum(event.amount));
     case 'deedSold':
-      return uk.journal.sold(by(event.seat), placeAcc(event.space), inFull(event.amount));
+      return uk.journal.sold(by(event.seat), placeAcc(event.space), sum(event.amount));
     // Without the number of the floor: after a reload the state no longer tells what it was.
     case 'floorBuilt':
-      return uk.journal.built(by(event.seat), placeName(event.space), inFull(event.cost));
+      return uk.journal.built(by(event.seat), placeName(event.space), sum(event.cost));
     case 'floorSold':
-      return uk.journal.floorSold(by(event.seat), placeName(event.space), inFull(event.amount));
+      return uk.journal.floorSold(by(event.seat), placeName(event.space), sum(event.amount));
     case 'wentBankrupt':
       return uk.journal.bankrupt(by(event.seat));
     case 'turnStarted':
@@ -92,6 +97,18 @@ const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): 
   live: text(inFull),
 });
 
+// What the stand-in did for the person that they have to know when they are back.
+const STAND_IN: readonly GameEvent['type'][] = [
+  'deedBought',
+  'auctionWon',
+  'rentPaid',
+  'taxPaid',
+  'cardCollected',
+  'cardPaid',
+  'sentToJail',
+  'deedSold',
+];
+
 export function journal(store: Store): Subscriber {
   let rows: Line[] = [];
   // The forced sales of one seat come in a row and make one line of the recap.
@@ -105,10 +122,14 @@ export function journal(store: Store): Subscriber {
     if (event.type !== 'deedSold' && event.type !== 'floorSold') sales = null;
     if (seat === me) {
       if (event.type === 'rolled' || event.type === 'jailWaited') {
+        // What the stand-in does is no answer to what was told.
+        if (store.missed) return;
         rows = [];
         store.recap = null;
       } else if (event.type === 'turnStarted') {
         announce(after);
+      } else if (STAND_IN.includes(event.type)) {
+        rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
       }
       return;
     }
@@ -156,9 +177,11 @@ export function journal(store: Store): Subscriber {
   // The turn is the person's again: the recap opens, and the live region says it with the sums in full.
   function announce(after: GameState) {
     const name = after.seats[store.yourSeat as SeatId]?.name ?? '';
-    store.recap = rows.map(({ row }) => row);
-    store.heard = [uk.recap.yourTurn(name), ...rows.map(({ live }) => `${live}.`)].join(' ');
-    rows = [];
+    // The person knows what they did themselves.
+    const told = store.missed ? rows : rows.filter(({ row }) => row.seat !== store.yourSeat);
+    store.recap = told.map(({ row }) => row);
+    if (!store.away) store.heard = [uk.recap.yourTurn(name), ...told.map(({ live }) => `${live}.`)].join(' ');
+    if (!store.missed) rows = [];
   }
 
   return {

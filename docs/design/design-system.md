@@ -94,7 +94,7 @@ In the look, to be moved with their styles:
 | Menu | `#menu`, `#list` | closed, open; item, item with a reason why it is closed, asking again |
 | Window | `#panel` | places, journal, settings, rules; full screen on a phone |
 | Settings | `#set` | choice of two or three, slider, switch |
-| Standings | `#players`, `#seats` | table; one line; open on a phone; leader, own, in turn, pound, away, bankrupt; just paid or got |
+| Standings | `#players`, `#seats` | table; one line; open on a phone; leader, own, in turn with the time left, pound, away, lost, bankrupt; just paid or got |
 | Space label | `.lab` | free, owned, whole district, fee, selected; from near to afar without a threshold |
 | Places | `#all`, `.set`, `.row` | filters; free, owned, own, floors, selected; empty |
 | Place card | `#card` | reading; buying with two buttons; five floors; transport, connection, other spaces |
@@ -103,7 +103,7 @@ In the look, to be moved with their styles:
 | Speech bubble | `#say`, `#town` | over the piece; at the row in the standings; a line of the town |
 | Toast | `#toast` | neutral; rent in the owner's colour; over the dice |
 | Journal | `#log` | list; empty |
-| Start screen | `#start` | name, four pieces; one length, two lengths; creating, failed |
+| Start screen | `#start` | name, four pieces; one length, two lengths, a table for friends; creating, failed |
 | Tour | `#tour`, `#step` | five steps, the lit hole, the two-finger gesture |
 | Finale | `#party`, `#end` | podium in 3D and flat; the result with facts, the picture saved or not |
 | Trade window | `trade/`, `#trade` | two columns, two tabs on a phone; the states of design-spec section 17 |

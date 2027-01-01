@@ -12,6 +12,7 @@ import { floorCard } from './build.js';
 import { cardFacts } from './card.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
 let {
@@ -245,7 +246,7 @@ function key(event: KeyboardEvent) {
           if (!document.querySelector('dialog[open]')) button.focus({ preventScroll: true });
         }}
       >
-        {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}</small>
+        {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
       </button>
       <button class="quiet" type="button" disabled={!view.ready || sold} onclick={() => view.act({ type: 'decline' })}>
         {uk.card.decline}

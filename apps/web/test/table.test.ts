@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resultRows } from '../src/finale/result.js';
 import { bare, money } from '../src/i18n/money.js';
 import { cardFacts } from '../src/table/card.js';
-import { mainButton, type Playback } from '../src/table/mainButton.js';
+import { clock, mainButton, type Playback } from '../src/table/mainButton.js';
 import { markOf, standingRows } from '../src/table/standings.js';
 import { zoomOf } from '../src/table/zoom.js';
 import { recording } from './helpers/room.js';
@@ -36,6 +36,7 @@ describe('the main button', () => {
       label: 'Кинути кубики',
       action: { type: 'roll' },
       off: false,
+      seat: ME,
     });
   });
 
@@ -87,7 +88,7 @@ describe('the main button', () => {
     const bots = state((draft) => {
       draft.turn = 0;
     });
-    expect(mainButton(bots, ME, playing)).toEqual({ kind: 'skip', label: 'До мого ходу', off: false });
+    expect(mainButton(bots, ME, playing)).toEqual({ kind: 'skip', label: 'До мого ходу', off: false, seat: ME });
     expect(mainButton(bots, ME, still)?.off).toBe(true);
     const bidding = state((draft) => {
       draft.phase = 'auction';
@@ -100,9 +101,18 @@ describe('the main button', () => {
     expect(label(bidding, playing)).toBe('До мого ходу');
   });
 
-  it('says whose turn a friend has, with the time they have left', () => {
-    expect(mainButton(state(friend), ME, still)).toEqual({ kind: 'friend', label: 'Ходить Ігор', off: true });
-    expect(label(state(friend), { ...still, left: 32 })).toBe('Ходить Ігор · 0:32');
+  it('says whose turn a friend has, and whose time stands on it', () => {
+    expect(mainButton(state(friend), ME, still)).toEqual({ kind: 'friend', label: 'Ходить Ігор', off: true, seat: 0 });
+    expect(mainButton(state(), ME, still)?.seat).toBe(ME);
+    expect([45, 69, 5, 0].map(clock)).toEqual(['0:45', '1:09', '0:05', '0:00']);
+  });
+
+  it('leads a bankrupt person past the bots, for no turn of theirs will come', () => {
+    const watching = state((draft) => {
+      draft.turn = 0;
+      seat(draft, ME).bankrupt = true;
+    });
+    expect(mainButton(watching, ME, playing)).toMatchObject({ kind: 'skip', label: 'Пропустити', off: false });
   });
 
   it('waits for the answer to the own offer', () => {
@@ -128,6 +138,8 @@ describe('the main button', () => {
 });
 
 describe('the standings', () => {
+  const here = { online: true, away: false };
+
   it('mark the seat in turn, the pound, a person who is away and a bankrupt one', () => {
     const marked = state((draft) => {
       seat(draft, 0).inJail = true;
@@ -135,13 +147,20 @@ describe('the standings', () => {
       seat(draft, 3).inJail = true;
       draft.turn = 3;
     });
-    expect([0, 1, 2, 3].map((id) => markOf(marked, id as SeatId, id === 2))).toEqual([
+    expect([0, 1, 2, 3].map((id) => markOf(marked, id as SeatId, { ...here, away: id === 2 }))).toEqual([
       'jail',
       'bankrupt',
       'away',
       'turn',
     ]);
-    expect(markOf(recording.end, recording.end.turn, false)).not.toBe('turn');
+    expect(markOf(recording.end, recording.end.turn, here)).not.toBe('turn');
+  });
+
+  it('mark a friend whose line is lost until a bot plays for them, and nobody after the end', () => {
+    const gone = { online: false, away: false };
+    expect(markOf(state(), 0, gone)).toBe('offline');
+    expect(markOf(state(), 0, { ...gone, away: true })).toBe('away');
+    expect(markOf(recording.end, 0, gone)).toBeNull();
   });
 
   it('give equal worth one number and no crown', () => {

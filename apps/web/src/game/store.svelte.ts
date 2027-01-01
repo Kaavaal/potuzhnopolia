@@ -4,6 +4,23 @@ import type { ClientMessage, ServerMessage } from '@game/protocol';
 import { type Action, type GameEvent, type GameState, legalActions, type SeatId } from '@game/rules';
 import type { Bids, BoardView, ConnectionState, Drawn, GameView, RecapRow, Sale, Toast } from './view.js';
 
+// The last seconds of a decision are said and shown bold.
+const SOON = 15;
+
+// What only the person of a seat, or the stand-in for them, brings about.
+const DECISIONS: readonly GameEvent['type'][] = [
+  'rolled',
+  'finePaid',
+  'jailWaited',
+  'deedBought',
+  'purchaseDeclined',
+  'bidPlaced',
+];
+const decidedBy = (event: GameEvent, seat: SeatId | null) =>
+  'seat' in event &&
+  event.seat === seat &&
+  (DECISIONS.includes(event.type) || (event.type === 'bidPassed' && event.reason === 'choice'));
+
 export class Store implements GameView, BoardView {
   #shown = $state.raw<GameState | null>(null);
   // The same value outside the rune, for over/ and the scene.
@@ -29,10 +46,11 @@ export class Store implements GameView, BoardView {
   waiting = $state.raw(false);
   gathering = $state.raw<GameView['gathering']>(null);
   table = $state.raw<GameView['table']>(null);
-  deadline = $state.raw<GameView['deadline']>(null);
+  left = $state.raw<GameView['left']>(null);
 
   // Written by listen/.
   toast = $state.raw<Toast | null>(null);
+  notice = $state.raw<Toast | null>(null);
   heard = $state.raw('');
   journal = $state.raw<string[]>([]);
   recap = $state.raw<RecapRow[] | null>(null);
@@ -47,10 +65,21 @@ export class Store implements GameView, BoardView {
   // Grows with every snapshot: what was being played is dropped.
   epoch = 0;
   recent: GameEvent[] = [];
+  // Until when the room waits for a seat, by the `performance.now()` of this page.
+  deadline: { seat: SeatId; until: number } | null = null;
+  // The stand-in has decided for this person since their last own action.
+  missed = false;
+  // The version the last action of this page was sent at.
+  #acted: number | null = null;
+  // The batches after a `hello`: who was away in them is not told.
+  #catching = false;
+  // A batch has a decision of this seat that this page did not send: the next `table` tells whose it was.
+  #unasked = false;
   // Given by the session; false when there is no line.
   send: (message: ClientMessage) => boolean = () => false;
   // Given by the session: the gate of the playback.
   hold: GameView['hold'] = () => () => {};
+  sat: () => void = () => {};
   skip: () => void = () => {};
   hurry: () => void = () => {};
 
@@ -73,6 +102,10 @@ export class Store implements GameView, BoardView {
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
+        if (message.from !== this.#acted && message.events.some((event) => decidedBy(event, this.yourSeat))) {
+          if (this.#catching || this.away) this.missed = true;
+          else this.#unasked = true;
+        }
         return;
       case 'gathering':
         this.gathering = message;
@@ -85,6 +118,8 @@ export class Store implements GameView, BoardView {
           seat: message.deadline.seat,
           until: performance.now() + message.deadline.leftMs,
         };
+        if (this.#unasked && this.away) this.missed = true;
+        this.#catching = this.#unasked = false;
         return;
       case 'refused':
         this.waiting = false;
@@ -94,7 +129,28 @@ export class Store implements GameView, BoardView {
   setConnection(state: ConnectionState) {
     this.connection = state;
     // What was sent over a lost line is shown by the batches of the next hello.
-    if (state !== 'live') this.waiting = false;
+    if (state === 'live') this.#catching = true;
+    else this.waiting = false;
+  }
+
+  // Whole seconds, rounded up.
+  count() {
+    const { deadline, left } = this;
+    if (!deadline) {
+      this.left = null;
+      return;
+    }
+    const { seat, until } = deadline;
+    const seconds = Math.max(0, Math.ceil((until - performance.now()) / 1000));
+    if (left?.seat !== seat || left.seconds !== seconds) this.left = { seat, seconds, soon: seconds <= SOON };
+  }
+
+  get away() {
+    return this.yourSeat !== null && (this.table?.seats[this.yourSeat]?.away ?? false);
+  }
+
+  get friends() {
+    return (this.shown?.seats.filter((seat) => seat.kind === 'human').length ?? 0) > 1;
   }
 
   get playing() {
@@ -113,11 +169,13 @@ export class Store implements GameView, BoardView {
   act(action: Action) {
     const { version } = this;
     if (version === null || !this.ready || !this.choices().some((choice) => choice.type === action.type)) return;
+    this.missed = false;
+    this.#acted = version;
     this.waiting = this.send({ type: 'act', version, action });
   }
 
   start() {
-    this.send({ type: 'start' });
+    this.waiting = this.send({ type: 'start' });
   }
 
   back() {

@@ -206,7 +206,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       page.set({ on, fx, city });
     });
     // What an auction came to is read in its window; with «Чекати на мене» it outlives the window, over the board.
-    const note = $derived(store.toast?.at === 'auction' && store.shown?.auction ? null : store.toast);
+    const note = $derived(store.notice ?? (store.toast?.at === 'auction' && store.shown?.auction ? null : store.toast));
     $effect(() => safely('a toast', () => over.toast(note)));
     $effect(() => over.heard(store.heard));
     // The one place that arms the dice.

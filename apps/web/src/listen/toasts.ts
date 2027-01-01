@@ -62,6 +62,8 @@ const QUICK_SUM = 80;
 const BREATH = 200;
 // How long a refusal is read. It is no event, so it has no pace and a hurry does not take it away.
 const REFUSAL = 1200;
+// The same for who has gone or come back, a longer text.
+const NOTICE = 3000;
 
 // Said once, by the purchase that makes the district whole.
 const wholeLine = (own: boolean, space: number) =>
@@ -280,6 +282,25 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
       store.heard = '';
       store.sale = null;
       store.drawn = null;
+    },
+    table(seats, before) {
+      const said = seats.flatMap(({ away }, seat) => {
+        const person = store.shown?.seats[seat];
+        if (!person || seat === store.yourSeat || away === before[seat]?.away) return [];
+        return away ? uk.friends.left(person.name) : uk.friends.back(person.name);
+      });
+      // At the end nobody is away any more, and nobody has come.
+      const ends = store.queue.flat().some((event) => event.type === 'gameFinished');
+      if (said.length === 0 || ends || store.shown?.status !== 'active') return;
+      const notice: Toast = { title: said.join('. '), at: 'board' };
+      store.notice = notice;
+      store.heard = notice.title;
+      setTimeout(() => {
+        if (store.notice === notice) store.notice = null;
+      }, NOTICE);
+    },
+    soon() {
+      store.heard = uk.friends.soon;
     },
     refused(code) {
       if (code !== 'conflict') return;
