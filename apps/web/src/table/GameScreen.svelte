@@ -27,19 +27,24 @@ import Refuse from './Refuse.svelte';
 import Result from './Result.svelte';
 import Rules from './Rules.svelte';
 import SaleWindow from './SaleWindow.svelte';
+import Settings from './Settings.svelte';
+import SoundButton from './SoundButton.svelte';
 import Standings from './Standings.svelte';
+import type { Switches } from './switches.js';
 import { zoomOf } from './zoom.js';
 
 let {
   view,
   picture,
   gameId,
+  switches,
 }: {
   view: GameView;
   gameId: string;
   // Draws a building into the canvas of its card, and stops when the returned function is called. Not there before the
   // scene is.
   picture: ((canvas: HTMLCanvasElement, space: number, floors: number) => () => void) | undefined;
+  switches: Switches;
 } = $props();
 
 const shown = $derived(view.shown);
@@ -156,12 +161,15 @@ $effect(() => {
   if (holds) return view.hold();
 });
 
-const main = $derived(mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready }));
+const main = $derived(
+  mainButton(shown, view.yourSeat, { playing: view.playing, ready: view.ready, waits: view.stopped }),
+);
 
 function press() {
   selected = null;
   if (main?.kind === 'move' && main.action) view.act(main.action);
   else if (main?.kind === 'skip') view.skip();
+  else if (main?.kind === 'next') view.hurry();
   else if (main?.kind === 'again') void again();
 }
 
@@ -169,13 +177,14 @@ let root: HTMLElement;
 let board: HTMLElement;
 let controls = $state<HTMLElement>();
 const pressMain = () => controls?.querySelector<HTMLButtonElement>('.roll')?.click();
-// Space makes the person's move too, and Enter, while nothing else has the focus. In any other turn they hurry it.
+// Space makes the person's move too, and Enter, while nothing else has the focus. In any other turn they hurry it,
+// and go on to the next one when the button says so.
 function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
   if ((!space && !enter) || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;
-  if (main?.kind === 'move' && !main.off) pressMain();
+  if (main?.kind === 'next' || (main?.kind === 'move' && !main.off)) pressMain();
   else view.hurry();
 }
 
@@ -295,6 +304,7 @@ export const room = () => ({ pad, cover, zoom });
         <p class={['round', { last }]}>
           {last ? uk.head.lastRound : uk.head.round(shown.round, ROUND_LIMIT[shown.mode])}
         </p>
+        <SoundButton {switches} />
       </header>
       <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} onplaces={(seat) => openPlaces({ filter: seat, seat })} /></div>
       <div class="menu-area"><Menu
@@ -349,6 +359,8 @@ export const room = () => ({ pad, cover, zoom });
       <Journal {view} onclose={close} />
     {:else if opened === 'rules'}
       <Rules {view} mode={shown.mode} onclose={close} />
+    {:else if opened === 'settings'}
+      <Settings {view} {switches} onclose={close} />
     {/if}
   {/if}
   <ConnectionPlate {view} />
@@ -503,10 +515,12 @@ export const room = () => ({ pad, cover, zoom });
     }
     .head {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: 2px;
       padding: 7px 12px;
     }
     h1 {
+      grid-column: 1 / -1;
       font-size: 17px;
     }
     .round {
@@ -539,11 +553,13 @@ export const room = () => ({ pad, cover, zoom });
       top: calc(6px + env(safe-area-inset-top));
     }
     .head {
+      gap: 8px;
       min-height: 34px;
       padding: 0 12px;
     }
+    /* «Останнє коло!» and the sound stand beside it on the narrowest phone too */
     h1 {
-      font-size: 17px;
+      font-size: min(17px, 4.3vw);
     }
     /* what asks or tells stands over the button, under the thumb */
     .middle {
