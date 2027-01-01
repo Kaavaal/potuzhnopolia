@@ -2,7 +2,7 @@
 // for the components (docs/architecture.md section 8). Components see it as view.ts says.
 import type { ClientMessage, ServerMessage } from '@game/protocol';
 import { type Action, type GameEvent, type GameState, legalActions, type SeatId } from '@game/rules';
-import type { BoardView, ConnectionState, GameView, RecapRow, Sale, Toast } from './view.js';
+import type { Bids, BoardView, ConnectionState, GameView, RecapRow, Sale, Toast } from './view.js';
 
 export class Store implements GameView, BoardView {
   #shown = $state.raw<GameState | null>(null);
@@ -34,6 +34,7 @@ export class Store implements GameView, BoardView {
   journal = $state.raw<string[]>([]);
   recap = $state.raw<RecapRow[] | null>(null);
   sale = $state.raw<Sale | null>(null);
+  bids = $state.raw<Bids>({});
 
   // The version at the end of the queue, what this browser has; null asks the next hello for a snapshot.
   version: number | null = null;

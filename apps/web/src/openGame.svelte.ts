@@ -4,6 +4,7 @@ import { BOARD, type GameState } from '@game/rules';
 import { flushSync, mount, unmount } from 'svelte';
 import { tokenFor } from './api/client.js';
 import { createSession, type SessionOptions } from './game/session.js';
+import { auction } from './listen/auction.js';
 import { journal } from './listen/journal.js';
 import { sceneMoves } from './listen/scene.js';
 import { sound } from './listen/sound.js';
@@ -98,7 +99,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       moves,
       sounds,
       voices,
-      list: [moves, toasts(store, pace, moves.settled), journal(store), voices, sounds, over],
+      list: [moves, toasts(store, pace, moves.settled), auction(store, pace), journal(store), voices, sounds, over],
     };
   }
 

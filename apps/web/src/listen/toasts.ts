@@ -49,6 +49,11 @@ const TIMES: Record<GameEvent['type'], [number, number]> = {
   tradeAccepted: SILENT,
   tradeDeclined: SILENT,
 };
+const AT: Partial<Record<GameEvent['type'], Toast['at']>> = {
+  rolled: 'dice',
+  auctionWon: 'auction',
+  auctionUnsold: 'auction',
+};
 // Between one turn and the next.
 const BREATH = 200;
 // How long a refusal is read. It is no event, so it has no pace and a hurry does not take it away.
@@ -159,7 +164,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
     // The play-out is not announced, the recap says what happened.
     if (pace.hurried) return;
-    const toast: Toast = { ...said, at: type === 'rolled' ? 'dice' : 'board' };
+    const toast: Toast = { ...said, at: AT[type] ?? 'board' };
     if (!refusal) {
       store.toast = toast;
       store.heard = live.note ? `${live.title}. ${live.note}` : live.title;

@@ -1,0 +1,145 @@
+// What the auction window says and what its subscriber writes, for the person in seat 2 of the recorded game.
+import { BOARD, evolve, type GameEvent, type GameState, type SeatId, type Space } from '@game/rules';
+import { describe, expect, it } from 'vitest';
+import { Store } from '../src/game/store.svelte.js';
+import type { Bids } from '../src/game/view.js';
+import { auction } from '../src/listen/auction.js';
+import { bidderState, biddingOrder, opening, rentOfWhole } from '../src/table/auction.js';
+import { recording } from './helpers/room.js';
+
+const ME = recording.yourSeat;
+const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+type Lot = NonNullable<GameState['auction']>;
+
+function bidding(lot: Partial<Lot>, { turn = 1 as SeatId, cash = 15_000_000, mine = 15_000_000 } = {}): GameState {
+  const seats = recording.start.seats.map((seat) => ({
+    ...seat,
+    cash: seat.id === turn ? cash : seat.id === ME ? mine : 15_000_000,
+  }));
+  const auction = { space: 5, price: 0, leader: null, seat: ME, in: [ME, 3, 0, 1] as SeatId[], ...lot };
+  return { ...recording.start, turn, phase: 'auction', seats, auction };
+}
+
+describe('the four seats', () => {
+  it('stand in the order they are asked, the one in turn last', () => {
+    expect(biddingOrder(bidding({}, { turn: 1 })).map((seat) => seat.id)).toEqual([2, 3, 0, 1]);
+    expect(biddingOrder(bidding({}, { turn: 3 })).map((seat) => seat.id)).toEqual([0, 1, 2, 3]);
+  });
+
+  it.each<[string, Partial<Lot>, Bids, SeatId, string]>([
+    ['thinks', { seat: 3 }, {}, 3, 'думає'],
+    ['is the person, who is asked', {}, {}, ME, 'ваша черга'],
+    ['was not asked yet', {}, {}, 0, 'чекає'],
+    ['holds the bid', { price: 1_200_000, leader: 3 }, {}, 3, 'ставка 1,2 млн'],
+    // Until the next one is asked the seat that has just bid is still the asked one.
+    ['has just bid', { price: 1_200_000, leader: 3, seat: 3 }, {}, 3, 'ставка 1,2 млн'],
+    ['was outbid', { price: 1_200_000, leader: 3 }, { 0: 1_000_000, 3: 1_200_000 }, 0, 'ставка 1 млн'],
+    ['is asked again', { price: 1_200_000, leader: 3, seat: 0 }, { 0: 1_000_000 }, 0, 'думає'],
+    ['passed', { in: [ME] }, { 0: 'choice' }, 0, 'пас'],
+    ['had not enough', { in: [ME] }, { 0: 'cash' }, 0, 'бракує грошей'],
+    ['passed, and nobody knows why', { in: [ME] }, {}, 0, 'пас'],
+  ])('say when a seat %s', (_what, lot, bids, seat, said) => {
+    expect(plain(bidderState(bidding(lot), bids, seat, ME))).toBe(said);
+  });
+
+  it('say who is bankrupt, and how long a friend has', () => {
+    const state = bidding({ seat: 3, in: [ME, 3] });
+    const out = { ...state, seats: state.seats.map((seat) => ({ ...seat, bankrupt: seat.id === 0 })) };
+    expect(bidderState(out, {}, 0, ME)).toBe('банкрут');
+    expect(bidderState(out, {}, 3, ME, '0:14')).toBe('думає, 0:14');
+  });
+});
+
+describe('the lines of the window', () => {
+  const space = BOARD[5] as Space;
+
+  it.each<[string, SeatId, number, string]>([
+    ['the person declined', ME, 15_000_000, 'Ви відмовились. Тепер торгуються всі, ви теж.'],
+    ['a bot declined', 1, 15_000_000, 'Бублик не бере. Хто дасть більше?'],
+    ['the person is short', ME, 1_500_000, 'Вам бракує 500 тис ₴ до ціни банку. Може, вдасться дешевше.'],
+    ['a bot is short', 1, 1_500_000, 'Бублик не має стільки грошей.'],
+  ])('say that %s', (_why, turn, cash, said) => {
+    expect(plain(opening(bidding({}, { turn, cash, mine: cash }), space, ME))).toBe(said);
+  });
+
+  it('take the rent of a whole group from the engine', () => {
+    const state = bidding({});
+    // A street, a transport place and a connection place.
+    expect([39, 5, 12].map((i) => rentOfWhole(state, i, ME))).toEqual([
+      2 * (BOARD[39]?.rent?.[0] ?? 0),
+      BOARD[5]?.rent?.at(-1),
+      BOARD[12]?.rent?.at(-1),
+    ]);
+  });
+});
+
+describe('the subscriber', () => {
+  const events: GameEvent[] = [
+    { type: 'auctionStarted', space: 5, in: [3, 0, 1, ME] },
+    { type: 'bidAsked', seat: 3 },
+    { type: 'bidPlaced', seat: 3, space: 5, amount: 1_000_000 },
+    { type: 'bidPassed', seat: 0, space: 5, reason: 'cash' },
+    { type: 'bidAsked', seat: 1 },
+    { type: 'bidPassed', seat: 1, space: 5, reason: 'choice' },
+    { type: 'bidAsked', seat: ME },
+  ];
+
+  function play(list: GameEvent[], { hurried = false, mine = 15_000_000 } = {}) {
+    const store = new Store();
+    store.yourSeat = ME;
+    const subscriber = auction(store, { hurried });
+    const said: string[] = [];
+    let state: GameState = { ...bidding({}, { turn: ME, cash: mine }), phase: 'buy', auction: null };
+    for (const event of list) {
+      const after = evolve(state, event);
+      store.heard = '';
+      subscriber.hear(event, state, after);
+      if (store.heard) said.push(plain(store.heard));
+      state = after;
+    }
+    return { store, subscriber, state, said };
+  }
+
+  it('says every bid and every pass in full sums, and the person’s turn with the bid before it', () => {
+    expect(play(events).said).toEqual([
+      'Калач ставить 1 000 000 гривень',
+      'Гречка пасує',
+      'Бублик пасує',
+      'Калач ставить 1 000 000 гривень. Ваша черга: підняти до 1 200 000 гривень або пас',
+    ]);
+  });
+
+  it('says only the person’s turn when the bids are hurried', () => {
+    const { said } = play(events, { hurried: true });
+    expect(said).toEqual(['Калач ставить 1 000 000 гривень. Ваша черга: підняти до 1 200 000 гривень або пас']);
+  });
+
+  it('says the first bid, the person’s own bid, pass and lack of cash', () => {
+    const [start, , bid] = events as [GameEvent, GameEvent, GameEvent];
+    const asked: GameEvent = { type: 'bidAsked', seat: ME };
+    const own = { type: 'bidPlaced', seat: ME, space: 5, amount: 1_000_000 } as const;
+    expect(play([start, asked, own]).said).toEqual([
+      'Ваша черга: поставити 1 000 000 гривень або пас',
+      'Ваша ставка найвища',
+    ]);
+    const pass = (reason: 'choice' | 'cash'): GameEvent => ({ type: 'bidPassed', seat: ME, space: 5, reason });
+    expect(play([start, bid, pass('choice')]).said.at(-1)).toBe('Ви спасували');
+    expect(play([start, bid, pass('cash')], { mine: 900_000 }).said.at(-1)).toBe(
+      'На наступну ставку бракує 300 000 гривень',
+    );
+  });
+
+  // AC-22 on the screen: the same states from the last events as from hearing them.
+  it('knows after a reload what each seat did last, and forgets it with the next auction', () => {
+    const { store, subscriber, state } = play(events);
+    const { bids } = store;
+    expect(bids).toEqual({ 0: 'cash', 1: 'choice', 3: 1_000_000 });
+    store.bids = {};
+    const before: GameEvent[] = [
+      { type: 'auctionStarted', space: 3, in: [0, 1, ME, 3] },
+      { type: 'bidPlaced', seat: ME, space: 3, amount: 400_000 },
+    ];
+    subscriber.snapshot?.(state, [...before, ...events]);
+    expect(store.bids).toEqual(bids);
+  });
+});

@@ -10,5 +10,8 @@ export function money(amount: number, full = false): string {
 
 export const inFull = (amount: number) => money(amount, true);
 
+// For a screen reader where it has to be a word: «1 150 000 гривень». Every sum of the game is round, so one form does.
+export const inWords = (amount: number) => inFull(amount).replace('₴', 'гривень');
+
 // Where the sign ₴ stands in a heading, or has no room (design-spec.md section 2).
 export const bare = (amount: number) => money(amount).replace(/\u00a0₴$/, '');

@@ -11,8 +11,12 @@ export interface Toast {
   note?: string;
   // Whose colour it takes.
   seat?: SeatId;
-  at: 'board' | 'dice';
+  // 'auction': in its window, which is open then.
+  at: 'board' | 'dice' | 'auction';
 }
+
+// The last thing each seat did in the auction that is open: the sum it bid, or why it passed.
+export type Bids = Partial<Record<SeatId, number | 'choice' | 'cash'>>;
 
 // What happened to the others since the person's turn. `sum` is what it was to the person: got, lost or 0.
 export interface RecapRow {
@@ -79,6 +83,7 @@ export interface GameView {
   // `closeRecap`.
   readonly recap: RecapRow[] | null;
   readonly sale: Sale | null;
+  readonly bids: Bids;
   closeRecap(): void;
   closeSale(): void;
 }

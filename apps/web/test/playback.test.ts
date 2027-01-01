@@ -1,11 +1,12 @@
 // Playback with a fake clock, fake subscribers and a room that follows protocol.md.
 import type { ClientMessage, ServerMessage } from '@game/protocol';
-import { evolve, type GameEvent, type GameState, standings } from '@game/rules';
+import { evolve, type GameEvent, type GameState, type SeatId, standings } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlayback, Pace } from '../src/game/playback.js';
 import { createSession } from '../src/game/session.js';
 import { Store } from '../src/game/store.svelte.js';
 import type { Subscriber } from '../src/game/subscribers.js';
+import { toasts } from '../src/listen/toasts.js';
 import { FakeRoom, recording } from './helpers/room.js';
 
 beforeEach(() => {
@@ -465,5 +466,120 @@ describe('pace', () => {
     expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(done).toHaveBeenCalled();
+  });
+});
+
+// Seat 0 is a bot, the person sits in seat 2; `turn` declines and the others are asked after it.
+describe('an auction', () => {
+  const bid = (seat: SeatId, amount: number): GameEvent => ({ type: 'bidPlaced', seat, space: 5, amount });
+  const ask = (seat: SeatId): GameEvent => ({ type: 'bidAsked', seat });
+  const pass = (seat: SeatId, reason: 'choice' | 'cash' = 'choice'): GameEvent => ({
+    type: 'bidPassed',
+    seat,
+    space: 5,
+    reason,
+  });
+  const PERSON = recording.yourSeat;
+  const opens: GameEvent[] = [{ type: 'auctionStarted', space: 5, in: [3, 0, 1, PERSON] }, ask(3)];
+
+  // Nobody else takes time: what is measured is the pace of the bids and of the toasts.
+  function table(list: GameEvent[], turn: SeatId = PERSON) {
+    const store = new Store();
+    const state = { ...recording.start, turn, phase: 'buy' as const };
+    store.receive({ type: 'snapshot', yourSeat: PERSON, host: PERSON, version: 0, state, recent: [] });
+    const pace = new Pace();
+    const heard: string[] = [];
+    const ear = { name: 'ear', hear: (event: GameEvent) => void heard.push(event.type) };
+    const playback = createPlayback(
+      store,
+      [toasts(store, pace), ear],
+      pace,
+      () => {},
+      () => false,
+    );
+    playback.update();
+    store.receive({ type: 'events', from: 0, version: list.length, events: list });
+    playback.update();
+    return { store, pace, heard, playback };
+  }
+
+  it.each<[string, SeatId]>([
+    ['the person’s own turn', PERSON],
+    ['a bot’s turn', 1],
+  ])('gives a bot 0.9 s for its answer in %s, and a seat without the cash none', async (_whose, turn) => {
+    const { store, heard } = table([...opens, bid(3, 1_000_000), pass(0, 'cash'), ask(1), pass(1), ask(PERSON)], turn);
+    await vi.advanceTimersByTimeAsync(899);
+    expect(heard).toEqual(['auctionStarted', 'bidAsked']);
+    expect(store.shown?.auction).toMatchObject({ seat: 3, leader: null });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(heard.slice(2)).toEqual(['bidPlaced', 'bidPassed', 'bidAsked']);
+    expect(store.shown?.auction).toMatchObject({ price: 1_000_000, leader: 3, seat: 1, in: [3, 1, PERSON] });
+    await vi.advanceTimersByTimeAsync(899);
+    expect(store.choices()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.choices()).toEqual([{ type: 'bid' }, { type: 'pass' }]);
+  });
+
+  it('shows the person’s own answer at once', async () => {
+    const { store, playback } = table([...opens, bid(3, 1_000_000), ask(PERSON)]);
+    await vi.advanceTimersByTimeAsync(900);
+    store.receive({ type: 'events', from: 4, version: 6, events: [bid(PERSON, 1_200_000), ask(0)] });
+    playback.update();
+    await flush();
+    expect(store.shown?.auction).toMatchObject({ price: 1_200_000, leader: PERSON, seat: 0 });
+  });
+
+  it.each(['skip', 'hurryTurn'] as const)('%s plays the bids up to the person and never past them', async (how) => {
+    const { store, playback } = table([
+      ...opens,
+      bid(3, 1_000_000),
+      ask(0),
+      bid(0, 1_200_000),
+      ask(1),
+      pass(1),
+      ask(PERSON),
+    ]);
+    await vi.advanceTimersByTimeAsync(100);
+    playback[how]();
+    await flush();
+    expect(store.playing).toBe(false);
+    expect(store.shown?.auction).toMatchObject({ price: 1_200_000, leader: 0, seat: PERSON });
+    expect(store.choices()).toHaveLength(2);
+  });
+
+  it('reads the result whole when the bids of the person’s own turn were hurried', async () => {
+    const won: GameEvent = { type: 'auctionWon', seat: 3, space: 5, amount: 1_000_000 };
+    const list = [...opens, bid(3, 1_000_000), pass(0, 'cash'), ask(1), pass(1), pass(PERSON, 'cash'), won];
+    const { store, playback } = table(list);
+    await vi.advanceTimersByTimeAsync(100);
+    playback.hurryTurn();
+    await flush();
+    expect(store.toast?.at).toBe('auction');
+    await vi.advanceTimersByTimeAsync(1099);
+    expect(store.toast).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.toast).toBeNull();
+    expect(store.shown?.deeds[5]?.owner).toBe(3);
+  });
+
+  it('drops a bid that a bot was thinking of when a snapshot comes', async () => {
+    const { store, heard, playback } = table([...opens, bid(3, 1_000_000)]);
+    await vi.advanceTimersByTimeAsync(500);
+    const state = { ...recording.start, turn: PERSON };
+    store.receive({ type: 'snapshot', yourSeat: PERSON, host: PERSON, version: 9, state, recent: [] });
+    playback.update();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(heard).not.toContain('bidPlaced');
+    expect(store.shown).toBe(state);
+  });
+
+  it('waits with the bots’ bids for a window that is read, in the person’s own turn too', async () => {
+    const { heard, pace } = table([...opens, bid(3, 1_000_000)]);
+    const release = pace.hold(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    const before = [...heard];
+    release();
+    await vi.advanceTimersByTimeAsync(900);
+    expect([before.includes('bidPlaced'), heard.includes('bidPlaced')]).toEqual([false, true]);
   });
 });
