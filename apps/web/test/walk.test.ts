@@ -2,7 +2,6 @@
 // of the way, so the longest way a card can send it, almost a whole lap, has to end well before that.
 import { PIECES } from '@game/protocol';
 import { BOARD } from '@game/rules';
-import { Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Pace } from '../src/game/playback.js';
 import { boardRoute, createTroupe, paceOf } from '../src/scene/look/pieces/pieces.js';
@@ -13,11 +12,12 @@ const cards = BOARD.flatMap(({ type }, i) => (type === 'cashback' || type === 'n
 const ways = cards.flatMap((from) => [0, 5].map((to) => ({ from, steps: (to - from + 40) % 40 })));
 
 function seconds(kind: string, from: number, steps: number) {
-  const troupe = createTroupe(new Scene());
-  const piece = troupe.add(kind, '#dc321a');
+  const troupe = createTroupe({ add() {} });
+  // `size` is set through `Object.assign`, which the types do not see.
+  const piece = troupe.add(kind, '#dc321a') as ReturnType<typeof troupe.add> & { size: number };
   piece.object.scale.setScalar(piece.size);
   const { x, z } = lane(from);
-  piece.place(new Vector3(x, 0, z));
+  piece.place({ x, y: 0, z });
   const path = Array.from({ length: steps }, (_, n) => (from + n + 1) % 40);
   const { points } = boardRoute({ from: { x, z }, start: from, path, slot: lane });
   void piece.move(points, { pace: paceOf(steps) * new Pace().walk });
