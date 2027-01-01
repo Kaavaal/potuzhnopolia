@@ -7,6 +7,7 @@ import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import { type Pad, PHONE } from '../scene/index.js';
 import '../scene/still.css';
+import Auction from './Auction.svelte';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
 import Gift from './Gift.svelte';
@@ -58,9 +59,11 @@ const offered = $derived(
 );
 const sold = $derived(pressed !== null && view.playing && !shown?.deeds[pressed] ? pressed : null);
 const buying = $derived(offered ?? sold);
-// A purchase takes the place of the card that was read, and leaves none behind.
+// The auction, drawn from the state on the screen: a new value with each bid.
+const lot = $derived(shown?.auction ?? null);
+// A purchase or an auction takes the place of the card that was read, and leaves none behind.
 $effect(() => {
-  void buying;
+  void [buying, lot];
   selected = null;
 });
 // Nothing came of the press: it was refused.
@@ -68,7 +71,7 @@ $effect(() => {
   if (view.ready && !view.playing) pressed = null;
 });
 
-const refusable = $derived(view.choices().some((c) => c.type === 'pass' || c.type === 'declineTrade'));
+const refusable = $derived(view.choices().some((c) => c.type === 'declineTrade'));
 const waitable = $derived.by(() => {
   const choices = view.choices();
   return choices.some((c) => c.type === 'payFine') && choices.some((c) => c.type === 'wait');
@@ -109,6 +112,7 @@ const windows = $derived([
   { open: gift !== null && !told, show: present, holds: true },
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
+  { open: lot !== null, show: bidding },
   { open: refusable, show: refusal },
   { open: finished && !dismissed, show: result },
 ]);
@@ -147,7 +151,7 @@ export const thrower = () => (throws && view.yourSeat !== null ? (shown?.seats[v
 export const toss = pressMain;
 
 // The space that is asked about: marked on the board and brought into sight.
-const asked = $derived(selected ?? buying ?? shown?.auction?.space ?? null);
+const asked = $derived(selected ?? buying ?? lot?.space ?? null);
 export const marked = () => asked;
 
 // The scene goes in here, under everything else.
@@ -184,8 +188,9 @@ $effect(() => {
 // On a phone the board makes room for an open card, so that the piece stays in sight.
 let cover = $state.raw<Partial<Pad>>({});
 let middle = $state<HTMLElement>();
+let middleHeight = $state(0);
 $effect(() => {
-  void [pad, buying, selected];
+  void [pad, buying, selected, middleHeight];
   const at = root.querySelector('.card') && matchMedia(PHONE).matches && middle?.getBoundingClientRect();
   if (!at) cover = {};
   else cover = height <= 500 ? { right: innerWidth - at.left + 6 } : { bottom: innerHeight - at.top + 6 };
@@ -211,6 +216,11 @@ export const room = () => ({ pad, cover, zoom });
     {#key buying}
       <PlaceCard {view} {shown} {picture} space={buying} buying sold={sold !== null} onbuy={() => (pressed = buying)} />
     {/key}
+  {/if}
+{/snippet}
+{#snippet bidding()}
+  {#if lot && shown}
+    {#key lot.space}<Auction {view} {shown} {picture} {lot} />{/key}
   {/if}
 {/snippet}
 {#snippet refusal()}
@@ -262,7 +272,7 @@ export const room = () => ({ pad, cover, zoom });
       <ConnectionBar {view}>
         {#if asking?.show === refusal}
           {@render refusal()}
-        {:else if !asking && main}
+        {:else if (!asking || asking.show === bidding) && main}
           {#if waitable}
             <button
               class="quiet"
@@ -282,9 +292,11 @@ export const room = () => ({ pad, cover, zoom });
 
   {#if shown}
     <div class="middle">
-      <div bind:this={middle}>
+      <div bind:this={middle} bind:clientHeight={middleHeight}>
         {#if asking?.show === purchase}
           {@render purchase()}
+        {:else if asking?.show === bidding}
+          {@render bidding()}
         {:else if selected !== null}
           <PlaceCard {view} {shown} {picture} space={selected} onclose={() => (selected = null)} />
         {:else if !asking && view.recap}

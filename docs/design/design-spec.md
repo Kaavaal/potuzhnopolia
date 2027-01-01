@@ -173,8 +173,10 @@ What it holds, top to bottom:
 1. «Аукціон», the picture, the group with «у вас 1 з 3», the name, «ціна в банку 1 900 000 ₴»
 2. **the standing bid**, the largest thing: «Ставка 1 150 000 ₴» and the sign and name of who holds it; before the first bid
    «Ставок ще немає, початок від 950 000 ₴»
-3. the four players in bidding order, each with one state in words: «думає», «ставка 950 тис», «пас», «бракує грошей», «банкрут»
-4. «Оренда 150 тис ₴, з цілим районом 300 тис ₴», on a phone behind a press on the name
+3. the four players in bidding order, each with one state in words: «чекає» before they were asked, «думає», for the person «ваша
+   черга», «ставка 950 тис» with their last bid, «пас», «бракує грошей», «банкрут»
+4. «Оренда 150 тис ₴, з цілим районом 300 тис ₴» (transport and connection: «з усіма місцями»), on a phone in the place of the line
+   under the title after a press on the name
 5. two buttons and what is left: **«Підняти до 1,35 млн ₴»** (yellow; the first bid: «Поставити 950 тис ₴»), «Пас» (quiet),
    «Залишиться у вас 9 700 000 ₴»
 
@@ -188,20 +190,20 @@ What it holds, top to bottom:
 | a friend is asked | their state is «думає, 0:14» |
 | the person holds the bid | «Ваша ставка найвища», the buttons are disabled |
 | the person has passed | «Ви спасували»; the rest is played on at the bot speed |
-| the person has too little cash | «На наступну ставку бракує {sum}»; no buttons |
-| the person wins | stamp «Продано!» in their colour, «{place} ваше за {sum}» |
+| the person has too little cash | «На наступну ставку бракує {sum}»; no buttons. Before they are asked it stands in place of «Залишиться у вас», the buttons are disabled |
+| the person wins | stamp «Продано!» in their colour, «{place} ваше за {sum}» in the place of the line and the bid, on the same colour |
 | a bot wins | the stamp in its colour, «{Name} забирає {place} за {sum}» |
-| nobody bids | «Ніхто не взяв. {place} лишається в банку» |
+| nobody bids | «Ніхто не взяв. {place} лишається в банку» in the same place |
 | read-only or a reload | the window as the state says; without the token no buttons |
 
 - **bot speed**: a bot's bid takes about 1.5 s at Спокійно, 0.9 at Звичайно, 0.5 at Швидко, nothing at Миттєво (then only the
   person's decision and the result are seen). These numbers are proposals. The result stays as long as any toast of its length
 - **«Чекати на мене»** does not stop after each bid. It stops once, after the bot's turn, with the result still on the screen
 - **«До мого ходу»** plays the bids at once, up to the person's own decision
-- **keyboard**: focus goes to the title of the window, Tab to «Підняти», then «Пас», and stays inside. Esc does not pass. A press
+- **keyboard**: each time the person is asked focus goes to the title of the window, Tab to «Підняти», then «Пас», and stays inside. Esc does not pass. A press
   in the first 0.3 s after the buttons wake up does nothing, so a key held from the turn before cannot bid
 - **screen reader**: a dialog named «Аукціон, {place}»; the live region says «{Name} ставить 1 150 000 гривень», «{Name} пасує», «Ваша
-  черга: підняти до 1 350 000 гривень або пас»
+  черга: підняти до 1 350 000 гривень або пас», before the first bid «Ваша черга: поставити 950 000 гривень або пас»
 - the journal gets one line for the result; the recap too when the person was not in at the end
 
 ## 9. Building (new)

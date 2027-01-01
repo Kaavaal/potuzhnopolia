@@ -132,8 +132,7 @@ export const uk = {
     endTurn: 'Завершити хід',
     next: 'Далі',
     awaiting: 'Чекаємо на відповідь',
-    // Until the auction and the offer have their windows.
-    pass: 'Пас',
+    // Until the offer has its window.
     declineOffer: 'Ні, дякую',
   },
 

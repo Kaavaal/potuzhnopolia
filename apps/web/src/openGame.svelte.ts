@@ -169,7 +169,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       loading = true;
       bring(shown).catch((error) => console.error('the board did not load', error));
     });
-    $effect(() => safely('a toast', () => over.toast(store.toast)));
+    $effect(() => safely('a toast', () => over.toast(store.toast?.at === 'auction' ? null : store.toast)));
     $effect(() => over.heard(store.heard));
     // The one place that arms the dice.
     $effect(() => {

@@ -34,7 +34,8 @@ export async function play(page: Page, there: () => Promise<boolean>) {
     if (await there()) return;
     for (const target of answers(page)) {
       if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
-      await target.click();
+      // The clock of the page runs on meanwhile: in an auction «До мого ходу» may go just before the press.
+      await target.click({ timeout: 2000 }).catch(() => {});
       break;
     }
   }

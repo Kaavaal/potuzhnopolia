@@ -1,7 +1,8 @@
-<!-- One card for reading a space and for buying it (design-spec.md section 3). While it asks, Tab stays in it and Esc
-     does not refuse. -->
+<!-- One card for reading a space and for buying it (design-spec.md section 3); an auction puts its own lower half into it.
+     While it asks, Tab stays in it and Esc does not refuse. -->
 <script lang="ts">
 import { type GameState, SALARY } from '@game/rules';
+import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { bare, money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
@@ -18,6 +19,9 @@ let {
   space,
   buying = false,
   sold = false,
+  lower,
+  more = null,
+  onmore,
   onbuy,
   onclose,
 }: {
@@ -27,11 +31,17 @@ let {
   space: number;
   buying?: boolean;
   sold?: boolean;
+  lower?: Snippet;
+  // A press on the name tells more, where the lower half has no room for it; null: there is room.
+  more?: boolean | null;
+  onmore?: () => void;
   onbuy?: () => void;
   onclose?: () => void;
 } = $props();
 
-const facts = $derived(cardFacts(shown, space, buying ? view.yourSeat : null));
+const asks = $derived(buying || lower !== undefined);
+const buyer = $derived(asks ? view.yourSeat : null);
+const facts = $derived(cardFacts(shown, space, buyer));
 const { type, id, price, fee, floorCost } = $derived(facts.space);
 const owner = $derived(facts.owner === null ? undefined : shown.seats[facts.owner]);
 const name = $derived(placeName(space));
@@ -52,8 +62,10 @@ const about = $derived.by(() => {
 const whose = $derived.by(() => {
   const { group, held } = facts;
   if (!group) return '';
-  if (!buying)
+  if (buyer === null)
     return owner ? (owner.id === view.yourSeat ? uk.card.yours(held, group.size) : owner.name) : uk.card.free;
+  // At an auction nobody knows yet whose it will be.
+  if (lower) return uk.card.haveOfGroup(held - 1, group.size);
   if (held === 1) return uk.card.firstOfGroup;
   const have = uk.card.haveOfGroup(held - 1, group.size);
   return held === group.size ? `${have}, ${uk.card.lastOfGroup}` : have;
@@ -86,10 +98,11 @@ const fit = (_name: string) => (title: HTMLElement) => {
 let card = $state<HTMLElement>();
 
 function key(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !buying && !event.defaultPrevented) return onclose?.();
-  if (event.key !== 'Tab' || !buying || document.querySelector('dialog[open]')) return;
-  const buttons = [...(card?.querySelectorAll<HTMLButtonElement>('.act button:enabled') ?? [])];
-  if (buttons.length === 0) return;
+  if (event.key === 'Escape' && !asks && !event.defaultPrevented) return onclose?.();
+  if (event.key !== 'Tab' || !asks || document.querySelector('dialog[open]')) return;
+  // With nothing to answer now the rest of the page is free.
+  if (!card?.querySelector('.act button:enabled')) return;
+  const buttons = [...card.querySelectorAll<HTMLButtonElement>('button:enabled')];
   event.preventDefault();
   const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
   buttons[(at + (event.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
@@ -111,9 +124,10 @@ function key(event: KeyboardEvent) {
 
 <section
   bind:this={card}
-  class={['card', 'plate', { place: price, deal: buying }]}
-  role={buying ? 'dialog' : 'region'}
-  aria-labelledby="card-title"
+  class={['card', 'plate', { place: price, deal: asks, lot: lower }]}
+  role={asks ? 'dialog' : 'region'}
+  aria-label={lower && uk.auction.label(name)}
+  aria-labelledby={lower ? undefined : 'card-title'}
   data-group={facts.group?.key}
 >
   <div class="show">
@@ -121,20 +135,26 @@ function key(event: KeyboardEvent) {
     {#if picture}<canvas {@attach (canvas) => picture(canvas, space, floors)}></canvas>{/if}
   </div>
   <div class="cap">
+    {#if lower}<p class="kind">{uk.auction.title}</p>{/if}
     {#if facts.group}
       <p class="meta">
         <span class="district"><i></i>{uk.groups[facts.group.id]}</span>
         <span class="whose">
-          {#if !buying && owner}<span class="sign"><Token seat={owner.id} piece={owner.piece} /></span>{/if}{whose}
+          {#if buyer === null && owner}<span class="sign"><Token seat={owner.id} piece={owner.piece} /></span>{/if}{whose}
         </span>
       </p>
     {/if}
-    <h2 id="card-title" {@attach fit(name)}>{name}</h2>
+    <h2 id="card-title" {@attach fit(name)}>
+      {#if more === null}{name}{:else}<button type="button" aria-expanded={more} onclick={onmore}>{name}</button>{/if}
+    </h2>
+    {#if lower}<p class="about">{uk.auction.listPrice(money(price ?? 0, true))}</p>{/if}
     {#if about}<p class="about">{about}</p>{/if}
     <p class="about line">{PLACE_TEXT[id as keyof typeof PLACE_TEXT]}</p>
     {#if facts.group}<p class="about line">{uk.card.inGroup}: {holders}</p>{/if}
   </div>
-  {#if price}
+  {#if lower}
+    {@render lower()}
+  {:else if price}
     <dl class="big">
       <div>
         <dt>{uk.card.price}</dt>
@@ -183,7 +203,7 @@ function key(event: KeyboardEvent) {
         {uk.card.decline}
       </button>
     </div>
-  {:else}
+  {:else if !lower}
     <button class="close" type="button" aria-label={uk.card.close} onclick={onclose}>✕</button>
   {/if}
 </section>
@@ -252,6 +272,42 @@ function key(event: KeyboardEvent) {
       800 25px/1.12 var(--font-display);
     letter-spacing: -0.045em;
     white-space: nowrap;
+  }
+  /* the whole height of a finger around one line */
+  h2:has(button) {
+    margin-block: -10px;
+    overflow: visible;
+  }
+  h2 button {
+    min-height: 45px;
+    margin-inline: -8px;
+    padding-inline: 8px;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  h2 button:focus-visible {
+    outline-offset: -7px;
+    box-shadow: none;
+  }
+  h2 button::after {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 5px 9px;
+    border: solid;
+    border-width: 0 2.5px 2.5px 0;
+    rotate: 45deg;
+  }
+  h2 button[aria-expanded="true"]::after {
+    margin-bottom: 0;
+    rotate: -135deg;
+  }
+  .kind {
+    margin-bottom: 3px;
+    font:
+      700 15px/1.2 var(--font-display);
+    letter-spacing: -0.02em;
   }
   .about {
     margin-top: 5px;
@@ -489,6 +545,10 @@ function key(event: KeyboardEvent) {
     .act {
       padding-block: 9px 14px;
     }
+    .card.lot .cap {
+      min-height: 112px;
+      padding-block: 10px 4px;
+    }
   }
   @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
     .card {
@@ -497,6 +557,14 @@ function key(event: KeyboardEvent) {
     .card.place .cap {
       min-height: 112px;
       padding: 12px 8px 8px 16px;
+    }
+    /* the sums of an auction stand in one line */
+    .card.lot {
+      grid-template-columns: minmax(0, 1fr) 40%;
+    }
+    .card.lot .cap {
+      min-height: 96px;
+      padding-block: 9px 4px;
     }
     h2 {
       font-size: 22px;
@@ -550,6 +618,9 @@ function key(event: KeyboardEvent) {
     }
   }
   @media (max-width: 380px) {
+    .card.lot {
+      grid-template-columns: minmax(0, 1fr) 33%;
+    }
     .big {
       padding-inline: 12px;
     }
@@ -568,6 +639,9 @@ function key(event: KeyboardEvent) {
     .card.place .cap {
       min-height: 84px;
       padding: 8px 8px 6px 14px;
+    }
+    .card.lot {
+      grid-template-columns: minmax(0, 1fr) 36%;
     }
     h2 {
       font-size: 20px;
