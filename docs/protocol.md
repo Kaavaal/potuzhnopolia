@@ -43,7 +43,7 @@ waking the room; the page sends it every 30 s and reconnects when no answer come
 | `table` | `seats`: 4 of `{ online, away }`, `deadline: { seat, leftMs } \| null` | after every `snapshot`, after the missed batches of a `hello`, and when something in it changes |
 | `refused` | `code`, `message` | to the sender only. Codes: `invalid`, `unauthorized`, `conflict`, `outdated` |
 
-- `recent` holds the last 40 events, oldest first, for the journal. They are not played
+- `recent` holds the last 40 events, oldest first, for the journal and the last bids of an open auction. They are not played
 - `online` and `away` are `true` and `false` for a bot
 - `leftMs` is a duration and not a time of day: the clocks of two devices differ
 - a wrong token gets `refused` with `unauthorized` and the socket goes on as a viewer
