@@ -1,6 +1,7 @@
 <!-- The end of a game (design-spec.md section 12). Esc closes it to look at the board. -->
 <script lang="ts">
-import { type GameState, ROUND_LIMIT } from '@game/rules';
+import { MODES } from '@game/protocol';
+import { type GameState, type Mode, ROUND_LIMIT } from '@game/rules';
 import type { GameView } from '../game/view.js';
 import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
@@ -23,8 +24,9 @@ let {
   // Known only when this page saw the bankruptcy.
   bankruptRound: number | null;
   error: string | null;
-  busy: boolean;
-  onagain: () => void;
+  // The length that is being asked for.
+  busy: Mode | null;
+  onagain: (mode: Mode) => void;
   onclose: () => void;
 } = $props();
 
@@ -35,6 +37,8 @@ const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
 // A viewer sees the winner's.
 const large = $derived(mine ?? rows[0]);
 const top = $derived(rows[0]?.netWorth ?? 0);
+
+const lengths = $derived([shown.mode, ...MODES.filter((mode) => mode !== shown.mode)]);
 
 const title = $derived.by(() => {
   if (first.length > 1) return uk.result.draw(first.map((row) => seat(row.seat).name));
@@ -91,9 +95,31 @@ const line = $derived.by(() => {
       {/each}
     </ol>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button class="primary" type="button" data-focus disabled={busy} onclick={onagain} {@attach settling()}>
-      {busy ? uk.start.creating : view.yourSeat === null ? uk.connection.ownGame : uk.result.again}
-    </button>
+    <div class="again">
+      {#if view.yourSeat === null}
+        <button class="primary" type="button" data-focus onclick={() => onagain(shown.mode)} {@attach settling()}>
+          {uk.connection.ownGame}
+        </button>
+      {:else}
+        <!-- The length just played comes first. -->
+        {#each lengths as mode (mode)}
+          <button
+            class={mode === shown.mode ? 'primary' : 'quiet'}
+            type="button"
+            data-focus={mode === shown.mode || undefined}
+            disabled={busy !== null}
+            onclick={() => onagain(mode)}
+            {@attach settling()}
+          >
+            {#if busy === mode}
+              {uk.start.creating}
+            {:else}
+              {mode === shown.mode ? uk.result.again[mode] : uk.result.otherLength[mode](ROUND_LIMIT[mode])}
+            {/if}
+          </button>
+        {/each}
+      {/if}
+    </div>
   </div>
 </Window>
 
@@ -198,7 +224,9 @@ const line = $derived.by(() => {
     border-radius: 10px;
     color: var(--color-loss);
   }
-  .primary {
+  .again {
+    display: grid;
+    gap: 10px;
     margin-top: 4px;
   }
   @media (max-width: 599.98px) {

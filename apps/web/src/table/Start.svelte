@@ -1,7 +1,8 @@
-<!-- The start screen: a name, a piece and one button for the long game (design-spec.md section 7). -->
+<!-- The start screen: a name, a piece and a button for each length of the game (design-spec.md section 7). -->
 <script lang="ts">
 import { cleanName, PIECES } from '@game/protocol';
-import { type Piece, ROUND_LIMIT } from '@game/rules';
+import { type Mode, type Piece, ROUND_LIMIT } from '@game/rules';
+import { tick } from 'svelte';
 import { uk } from '../i18n/uk.js';
 import '../scene/still.css';
 import { newGame } from './newGame.js';
@@ -27,7 +28,8 @@ function remembered(): { name: string; piece: Piece } {
 const last = remembered();
 let name = $state(last.name);
 let piece = $state<Piece>(last.piece);
-let busy = $state(false);
+// The length that is being asked for.
+let busy = $state<Mode | null>(null);
 let error = $state<string | null>(null);
 const nameless = $derived(cleanName(name) === null);
 
@@ -42,15 +44,20 @@ async function start(event: SubmitEvent) {
   event.preventDefault();
   const clean = cleanName(name);
   if (clean === null || busy) return;
-  busy = true;
+  // Enter in the name field presses the first button.
+  const button = event.submitter as HTMLButtonElement;
+  busy = button.value as Mode;
   error = null;
   try {
     localStorage.setItem(REMEMBERED, JSON.stringify({ name: clean, piece }));
   } catch {
     // Not remembered, the game starts all the same.
   }
-  error = await newGame({ name: clean, piece });
-  busy = error === null;
+  error = await newGame({ name: clean, piece }, busy);
+  if (error === null) return;
+  busy = null;
+  await tick();
+  button.focus();
 }
 
 let width = $state(0);
@@ -90,15 +97,23 @@ let height = $state(0);
       {/each}
     </fieldset>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <button
-      class="primary go"
-      type="submit"
-      disabled={nameless || busy}
-      {@attach (button: HTMLElement) => button.focus({ preventScroll: true })}
-    >
-      {busy ? uk.start.creating : uk.start.long}
-      <small>{uk.start.longAbout(ROUND_LIMIT.long)}</small>
-    </button>
+    <div class="modes">
+      <button
+        class="primary go"
+        type="submit"
+        value="long"
+        disabled={nameless || busy !== null}
+        {@attach (button: HTMLElement) => button.focus({ preventScroll: true })}
+      >
+        {busy === 'long' ? uk.start.creating : uk.start.long}
+        <small>{uk.start.longAbout(ROUND_LIMIT.long)}</small>
+      </button>
+      <button class="quiet go" type="submit" value="short" disabled={nameless || busy !== null}>
+        {busy === 'short' ? uk.start.creating : uk.start.short}
+        <small>{uk.start.shortAbout(ROUND_LIMIT.short)}</small>
+        <small>{uk.start.shortGift}</small>
+      </button>
+    </div>
   </form>
 </main>
 
@@ -253,21 +268,32 @@ let height = $state(0);
     color: var(--color-loss);
     font-weight: 600;
   }
+  /* the two lengths are equal: the same size, side by side */
+  .modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
   .go {
-    width: min(330px, 100%);
     min-height: 64px;
+    padding-block: 10px;
     border-radius: 16px;
-    font-size: 21px;
-    font-weight: 800;
+    font:
+      800 21px/1.1 var(--font-display);
     letter-spacing: -0.03em;
     box-shadow: 0 5px 0 var(--color-border);
   }
   .go small {
     display: block;
-    margin-top: 2px;
+    margin-top: 4px;
     font:
       600 14px/1.25 var(--font-text);
     letter-spacing: 0;
+  }
+  @media (max-width: 760.98px) {
+    .modes {
+      grid-template-columns: 1fr;
+    }
   }
   @media (max-width: 560px) {
     .start {
@@ -306,7 +332,7 @@ let height = $state(0);
       grid-column: 1;
     }
     fieldset {
-      grid-area: 1 / 2 / 7 / 3;
+      grid-area: 1 / 2 / 6 / 3;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin: 0;
@@ -322,9 +348,15 @@ let height = $state(0);
     .nick {
       margin-top: 10px;
     }
+    .modes {
+      grid-area: 6 / 1 / 7 / 3;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 10px;
+    }
     .go {
-      grid-row: 6;
       min-height: 54px;
+      padding-block: 6px;
+      font-size: 18px;
     }
   }
 </style>

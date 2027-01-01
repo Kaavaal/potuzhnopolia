@@ -1,6 +1,6 @@
 // The texts of the page by id (design-spec.md); the lines of cards and fees are in talk/places.js. Sums come in already
 // written by money.ts, numbers of the game from @game/rules: none stands here.
-import type { Piece } from '@game/rules';
+import type { Mode, Piece } from '@game/rules';
 import type { Who } from './names.js';
 
 export function plural(n: number, one: string, few: string, many: string): string {
@@ -108,6 +108,16 @@ export const uk = {
     creating: 'Створюємо гру…',
     failed: 'Не вдалося створити гру. Спробуйте ще раз.',
     tooMany: 'Забагато нових ігор поспіль. Спробуйте за хвилину.',
+    short: 'Швидка гра',
+    shortAbout: (limit: number) => `${rounds(limit)}, близько 12 хвилин`,
+    shortGift: 'Два місця одного району на старті в подарунок',
+  },
+
+  gift: {
+    title: (district: string) => `Ваш подарунок: район «${district}»`,
+    third: (place: string) => `Третє місце, ${place}, ще вільне. Зберіть район, і зможете добудовувати поверхи.`,
+    other: (name: string, places: string[]) => `${name}: ${places.join(', ')}`,
+    go: 'До гри',
   },
 
   head: { round: (n: number, limit: number) => `Коло ${n} з ${limit}`, lastRound: 'Останнє коло!' },
@@ -297,8 +307,12 @@ export const uk = {
     floors: 'поверхи',
     bankruptRow: 'банкрут',
     bankruptRowAt: (round: number) => `банкрут на колі ${round}`,
-    again: 'Ще одна звичайна гра',
+    again: { long: 'Ще одна звичайна гра', short: 'Ще одна швидка гра' } satisfies Record<Mode, string>,
     lost: 'Ви збанкрутували',
+    otherLength: {
+      long: (limit: number) => `Звичайна гра, ${rounds(limit)}`,
+      short: (limit: number) => `Швидка гра, ${rounds(limit)}`,
+    } satisfies Record<Mode, (limit: number) => string>,
   },
 
   menu: {

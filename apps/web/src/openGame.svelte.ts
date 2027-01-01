@@ -73,6 +73,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
   function assemble(...[store, pace]: Parameters<SessionOptions['subscribers']>) {
     const props = {
       view: store,
+      gameId,
       get picture() {
         return scene && picture;
       },
