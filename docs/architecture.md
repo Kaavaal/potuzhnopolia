@@ -283,7 +283,7 @@ event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they kee
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
-| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a bot's message, when the next event is shown), the live region | only its reading time |
+| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes or the person goes on), the live region | only its reading time |
 | `listen/auction.ts` | the last answer of each seat for the auction window, the live region | no |
 | `listen/journal.ts` | one line in the journal, the recap | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |

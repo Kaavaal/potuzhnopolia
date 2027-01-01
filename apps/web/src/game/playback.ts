@@ -145,6 +145,12 @@ const RESULTS: readonly GameEvent['type'][] = ['auctionWon', 'auctionUnsold'];
 
 const isBot = (state: GameState, seat: number) => state.seats[seat]?.kind === 'bot';
 
+export const endsTurn = ({ type }: GameEvent) => type === 'turnStarted' || type === 'gameFinished';
+
+// «Чекати на мене»: when the turn on the screen is over, the person is waited for.
+export const waitsAfterTurn = ({ shown, yourSeat }: Store, pace: Pace) =>
+  pace.stops && yourSeat !== null && shown !== null && isBot(shown, shown.turn);
+
 // Who decided what the event shows: a bid is its seat's, all else belongs to the seat in turn.
 function decider(event: GameEvent, { turn }: GameState) {
   return event.type === 'bidAsked' || event.type === 'bidPlaced' || event.type === 'bidPassed' ? event.seat : turn;
@@ -221,8 +227,7 @@ export function createPlayback(
         showing = event.type;
         pace.botsTurn = isBot(after, decider(event, after));
         pace.alone = shown.seats.filter((seat) => seat.kind === 'human').length === 1;
-        const turnEnds = event.type === 'turnStarted' || event.type === 'gameFinished';
-        if (turnEnds && isBot(shown, shown.turn) && pace.stops && store.yourSeat !== null && !unwatched(shown)) stop();
+        if (endsTurn(event) && waitsAfterTurn(store, pace) && !unwatched(shown)) stop();
         // Waited for here and not inside a subscriber, whose promise is given up after 10 s.
         if (pace.held) {
           await pace.passed();
