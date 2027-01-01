@@ -15,7 +15,7 @@ const pictures = process.env.PICTURES;
 // A room that says `first` to every hello. Gives back what else it says, and what it has heard.
 async function room(page: Page, ...first: ServerMessage[]) {
   let line: WebSocketRoute | undefined;
-  const heard: { type: string; token?: string | null }[] = [];
+  const heard: { type: string; token?: string | null; after?: number | null }[] = [];
   const answers = { now: first };
   const say = (...messages: ServerMessage[]) => {
     for (const message of messages) line?.send(JSON.stringify(message));
@@ -206,16 +206,24 @@ test.describe('the link', () => {
 });
 
 test.describe('a guest', () => {
-  // The answers of `POST .../seats`, one for each press.
-  async function seats(page: Page, ...answers: [number, string][]) {
+  // The answers of `POST .../seats`, one for each press; a promise keeps the page waiting for it.
+  type Answer = [number, string];
+  async function seats(page: Page, ...answers: (Answer | Promise<Answer>)[]) {
     const bodies: { name: string; piece: string }[] = [];
     await page.route('**/seats', async (route) => {
       bodies.push(route.request().postDataJSON());
-      const [status, code] = answers.shift() ?? [201, ''];
+      const [status, code] = (await answers.shift()) ?? [201, ''];
       const json = code ? { error: { code, message: '' } } : { gameId: GAME, seat: 2, playerToken: TOKEN };
       await route.fulfill({ status, json });
     });
     return bodies;
+  }
+  function later() {
+    let resolve!: (answer: Answer) => void;
+    const promise = new Promise<Answer>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
   }
   const sit = (page: Page) => page.getByRole('button', { name: uk.friends.sit });
 
@@ -272,6 +280,65 @@ test.describe('a guest', () => {
       ['hello', TOKEN],
     ]);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  });
+
+  for (const people of [2, 3] as const) {
+    test(`is not told that their own seat is somebody else's, with ${people} before them`, async ({ page }) => {
+      const answer = later();
+      const bodies = await seats(page, answer.promise);
+      const { say, heard, answers } = await room(page, gathering(null, people));
+      await page.getByLabel(uk.start.nameLabel).fill(NAMES[people]);
+      await sit(page).click();
+      await expect.poll(() => bodies.length).toBe(1);
+      const waits = async () => {
+        await expect(page.getByRole('button', { name: uk.friends.sitting })).toBeDisabled();
+        await expect(page.locator(`input[value="${bodies[0]?.piece}"]`)).toBeChecked();
+        for (const text of [uk.friends.nameTaken(NAMES[people]), uk.friends.pieceTaken, uk.friends.full])
+          await expect(page.getByText(text)).toHaveCount(0);
+      };
+      // The room tells everybody of the new seat before it answers the one who took it.
+      say(gathering(null, people + 1));
+      await expect(page.locator(`li[data-seat="${people}"]`)).toContainText(NAMES[people]);
+      await waits();
+      answers.now = [];
+      answer.resolve([201, '']);
+      await expect.poll(() => heard.length).toBe(2);
+      await waits();
+      say(gathering(people, people + 1));
+      await expect(page.getByText(uk.friends.waiting(NAMES[0]))).toBeVisible();
+    });
+  }
+
+  test('who was second to a piece gets the next free one', async ({ page }) => {
+    const answer = later();
+    const bodies = await seats(page, answer.promise);
+    const { say } = await room(page, gathering(null, 1));
+    await page.getByLabel(uk.start.nameLabel).fill('Ігор');
+    await sit(page).click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0]?.piece).toBe('melon');
+    say(gathering(null, 2));
+    await expect(page.locator('li[data-seat="1"]')).toContainText(NAMES[1]);
+    answer.resolve([409, 'piece_taken']);
+    await expect(page.getByText(uk.friends.pieceTaken)).toBeVisible();
+    await expect(page.locator('input[value="mug"]')).toBeChecked();
+    await expect(page.locator('input[value="mug"]')).toBeEnabled();
+    await expect(sit(page)).toBeEnabled();
+  });
+
+  test('plays from their seat when the game starts while they sit down', async ({ page }) => {
+    const answer = later();
+    const bodies = await seats(page, answer.promise);
+    const { say, heard, answers } = await room(page, gathering(null, 1));
+    await page.getByLabel(uk.start.nameLabel).fill(NAMES[1]);
+    await sit(page).click();
+    await expect.poll(() => bodies.length).toBe(1);
+    say(gathering(null, 2), snapshot(game(), null, 0), table([0, 45]));
+    await expect(page.locator('.gathering')).toHaveCount(0);
+    answers.now = [snapshot(game(), 1, 0), table([0, 45])];
+    answer.resolve([201, '']);
+    await expect(page.locator('.seat.me')).toContainText(NAMES[1]);
+    expect(heard.at(-1)).toMatchObject({ type: 'hello', token: TOKEN, after: null });
   });
 });
 

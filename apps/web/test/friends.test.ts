@@ -212,11 +212,28 @@ describe('the recap after a stand-in', () => {
     await played();
     expect(store.recap).toEqual([]);
   });
+
+  it('has what the bot did when the press of the person came too late', async () => {
+    const { room, store, table, events, played } = page();
+    table({ seat: ME, leftMs: 100 });
+    store.act({ type: 'roll' });
+    events(...BOUGHT, { type: 'turnStarted', seat: FRIEND, round: 1 });
+    table(null, { [ME]: { online: true, away: true } });
+    room.socket.receive({ type: 'refused', code: 'conflict', message: '' });
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
 });
 
-it('a seat taken at the gathering table is a new hello at once', () => {
-  const { room, store } = page();
+it('a seat taken at the gathering table is a new hello at once, for a snapshot that names the seat', () => {
+  const { room, store, hello } = page();
+  // The host has started before this page knew its seat.
+  const state = store.shown as GameState;
+  room.socket.receive({ type: 'snapshot', yourSeat: null, host: FRIEND, version: 0, state, recent: [] });
   store.sat();
   expect(room.sockets).toHaveLength(2);
   expect(room.sockets[0]?.closed).toBe(true);
+  hello();
+  expect(JSON.parse(room.socket.sent[0] ?? '')).toMatchObject({ type: 'hello', token: 'secret', after: null });
 });

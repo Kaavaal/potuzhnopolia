@@ -73,8 +73,8 @@ export class Store implements GameView, BoardView {
   #acted: number | null = null;
   // The batches after a `hello`: who was away in them is not told.
   #catching = false;
-  // A batch has a decision of this seat that this page did not send: the next `table` tells whose it was.
-  #unasked = false;
+  // A batch has a decision of this seat: the next `table` tells whose it was.
+  #decided = false;
   // Given by the session; false when there is no line.
   send: (message: ClientMessage) => boolean = () => false;
   // Given by the session: the gate of the playback.
@@ -102,9 +102,9 @@ export class Store implements GameView, BoardView {
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
-        if (message.from !== this.#acted && message.events.some((event) => decidedBy(event, this.yourSeat))) {
-          if (this.#catching || this.away) this.missed = true;
-          else this.#unasked = true;
+        if (message.events.some((event) => decidedBy(event, this.yourSeat))) {
+          if (message.from !== this.#acted && (this.#catching || this.away)) this.missed = true;
+          else this.#decided = true;
         }
         return;
       case 'gathering':
@@ -118,8 +118,8 @@ export class Store implements GameView, BoardView {
           seat: message.deadline.seat,
           until: performance.now() + message.deadline.leftMs,
         };
-        if (this.#unasked && this.away) this.missed = true;
-        this.#catching = this.#unasked = false;
+        if (this.#decided && this.away) this.missed = true;
+        this.#catching = this.#decided = false;
         return;
       case 'refused':
         this.waiting = false;

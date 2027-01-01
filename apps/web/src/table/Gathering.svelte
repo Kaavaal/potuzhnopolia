@@ -20,7 +20,14 @@ let { view, table, gameId }: { view: GameView; table: NonNullable<GameView['gath
 const people = $derived(table.seats.filter((seat) => seat !== null));
 const host = $derived(table.seats[table.host]?.name ?? '');
 const seated = $derived(table.yourSeat !== null);
-const full = $derived(people.length === table.seats.length);
+// From the press until the room has named the seat or refused it: who sat here before, as this person may already be
+// among `people`.
+let sitting = $state.raw<typeof people | null>(null);
+$effect(() => {
+  if (seated) sitting = null;
+});
+const others = $derived(sitting ?? people);
+const full = $derived(others.length === table.seats.length);
 
 function noteOf(seat: number): string {
   const person = table.seats[seat];
@@ -54,7 +61,7 @@ const share = () => navigator.share({ title: uk.title, url: link }).catch(() => 
 const me = $state(remembered());
 // What the room refused before this page heard who sat down.
 let refused = $state<{ name?: string; piece?: Piece }>({});
-const taken = $derived([...people.map((person) => person.piece), ...(refused.piece ? [refused.piece] : [])]);
+const taken = $derived([...others.map((person) => person.piece), ...(refused.piece ? [refused.piece] : [])]);
 let moved = $state(false);
 function nextPiece(first: boolean) {
   if (!taken.includes(me.piece)) return;
@@ -69,11 +76,10 @@ $effect(() => {
 const wrong = $derived.by(() => {
   const name = cleanName(me.name);
   if (name === null) return uk.start.nameless;
-  const same = people.find((person) => sameName(person.name, name))?.name ?? refused.name;
+  const same = others.find((person) => sameName(person.name, name))?.name ?? refused.name;
   return same && sameName(same, name) ? uk.friends.nameTaken(same) : null;
 });
 
-let busy = $state(false);
 let error = $state<string | null>(null);
 let watching = $state(false);
 // The seat may have been taken in another tab of this browser: then it is the same person.
@@ -83,9 +89,9 @@ const elsewhere = () => !seated && tokenFor(gameId) !== before;
 async function sit(event: SubmitEvent) {
   event.preventDefault();
   const name = cleanName(me.name);
-  if (name === null || wrong || busy) return;
+  if (name === null || wrong || sitting) return;
   if (elsewhere()) return view.sat();
-  busy = true;
+  sitting = people;
   error = null;
   const person = { name, piece: me.piece };
   try {
@@ -93,14 +99,13 @@ async function sit(event: SubmitEvent) {
     remember(person);
     view.sat();
   } catch (failure) {
+    sitting = null;
     const code = failure instanceof ApiError ? failure.code : 'internal';
     if (code === 'name_taken') refused = { ...refused, name };
-    else if (code === 'piece_taken') refused = { ...refused, piece: me.piece };
+    else if (code === 'piece_taken') refused = { ...refused, piece: person.piece };
     // Of a full table and of a game that has started the room tells every page itself.
     else if (code !== 'full' && code !== 'started')
       error = uk.friends[code === 'too_many_requests' ? 'tooMany' : 'failed'];
-  } finally {
-    busy = false;
   }
 }
 
@@ -177,8 +182,8 @@ $effect(() => {
             moved={moved ? uk.friends.pieceTaken : null}
           />
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button class="primary" type="submit" data-focus disabled={busy || wrong !== null}>
-            {busy ? uk.friends.sitting : uk.friends.sit}
+          <button class="primary" type="submit" data-focus disabled={sitting !== null || wrong !== null}>
+            {sitting ? uk.friends.sitting : uk.friends.sit}
           </button>
         </form>
       {:else if part === 'full'}
