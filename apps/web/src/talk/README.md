@@ -9,10 +9,10 @@
 
 ## The rule
 
-1. **Not on every move.** An event is spoken about with a chance from `WHEN.chance` (a purchase 0.4, a win 1). After a
+1. **Not on every move.** An event is spoken about with a chance from `WHEN.chance` (a purchase 0.4, a bankruptcy 1). After a
    bubble there are 6 seconds of silence. In a rough model that is one bubble in about 3 to 4 bot turns.
-2. **Never two bubbles.** What happens during a bubble or the silence is dropped, not queued. A completed group, a
-   bankruptcy and a win do not wait: they replace the bubble on the table.
+2. **Never two bubbles.** What happens during a bubble or the silence is dropped, not queued. A completed group and a
+   bankruptcy do not wait: they replace the bubble on the table. The end of the game removes it.
 3. **An answer.** In 3 cases of 10 another bot still in the game answers, 0.4 s after the first bubble is gone.
 4. **No repeats.** A list is shuffled and used up before any line comes back, and never the same line twice in a row.
 5. **How long.** 1 s plus 0.05 s a character, from 1.8 to 3.5 s.

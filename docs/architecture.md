@@ -117,23 +117,24 @@ apps/web/                       @game/web
   src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
-                                CardWindow, Pound, Recap, Journal, Rules, Result, ConnectionBar, ConnectionPlate; mainButton,
-                                standings, card, build, auction, placesList, result (.ts) are pure functions; gift.ts reads the gift
-                                off the first state and remembers that it was told; go.ts moves to another address without a load
+                                CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
+                                mainButton, standings, card, build, auction, placesList (.ts) are pure functions; gift.ts reads the
+                                gift off the first state and remembers that it was told; go.ts moves to another address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
                                 finale.ts
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
-  src/finale/                   the facts of this game, the line of a bot that has won, the picture to save
+  src/finale/                   the rows of the result and who is first (two or more in a draw), the facts of this game, the line of
+                                a bot that has won, the picture to save
   src/scene/look/               the look's scene, models, town, effects, party, pieces and world (section 12)
   src/scene/index.ts            typed wrapper, loadScene() by dynamic import
   src/scene/lookInput.ts        the look's inputs from the board and the state, the map of space types
   src/scene/still.ts            the still board without WebGL; podium.ts is its finale
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound, the table and its windows in Chromium:
+  e2e/                          the scene, the layer, the sound, the table, its windows and the finale in Chromium:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
                                 both shells, both lengths, the windows of the menu, a reload, a room killed and started again, an auction
                                 won, a floor built, no internet, no sound, ten games left, a lost graphics card
@@ -279,8 +280,9 @@ The store keeps `shown` (the state on the screen) and a queue of batches not yet
 5. An event `evolve` does not know (the tab is older than the room) cannot be applied: the page logs it, forgets its version and
    says `hello` again, so a snapshot brings the state.
 
-**Subscribers.** Nobody knows the others, and playback knows only the list. The footsteps are the one sound that is not an
-event: the assembly hands the scene's `onStep` to `listen/sound.ts`, so they keep the time of the walk.
+**Subscribers.** Nobody knows the others, and playback knows only the list. Two kinds of sound are not events, the assembly hands
+them to `listen/sound.ts`: the footsteps, from the scene's `onStep`, so they keep the time of the walk, and what the podium tells
+(a landing, the win, a rocket), from `listen/finale.ts`.
 
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
@@ -383,7 +385,7 @@ effects, the sounds, the talk and the layer, unmounts the table and disposes the
 ## 9. Coming back
 
 - **reload or return by the link**: `hello { token, after: null, rules }` gives a `snapshot`: the state is shown without playback, the
-  journal and the last answers in an open auction are filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
+  journal, the last answers in an open auction and the book of the game are filled from `recent`. An open purchase, auction, trade, build or pound choice opens its window again
 - **the line broke for a moment**: `hello { token, after: version, rules }` gives the missed batches; they are played, the older ones at once
 - **no token** (another browser, cleared storage): `yourSeat` is `null`. While gathering the page offers a seat, after the start
   it is a viewer with a button to the start screen
@@ -424,7 +426,7 @@ so the list is checked against the folder first.
 | --- | --- |
 | `src/table-scene.js`, `src/table-models.js`, `src/table-card.js` | board, camera, dice, moves; the picture in a place's card |
 | `src/table-town.js`, `src/table-fx.js` | the town in the middle; dice and coins, reactions of the scene |
-| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera. Moved with the scene. Changed on the way: a bankrupt piece comes back for it, and the camera does not stop half way when the window changes |
+| `src/table-finale-scene.js` | the party on the square: podium, fireworks, the camera. Moved with the scene |
 | `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
 | `pieces/` | the four pieces, their walk, gestures and the tow truck |
 | `world/` | the world "Вся Україна", its light and events |
@@ -468,6 +470,8 @@ not exist in the mock-up at all.
 | the picture of a card was cut off when it was larger than the board's canvas, as on a phone with a low pixel density: now it is drawn smaller and stretched | 4 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4. The fifth floor is the fourth with a gold edge, so nothing of the scene changes | 3 |
 | the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
+| a bankrupt piece was missing at the party: it comes back for it and leaves the board again after it | 9 |
+| the camera of the party stopped half way when the window or its free room changed: it goes on while the party is on | 9 |
 
 ## 13. Carried over from `monopoly-online`
 
