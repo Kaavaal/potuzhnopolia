@@ -389,8 +389,8 @@ test.describe('an offer to the person', () => {
     await expect(page.getByRole('alert')).toContainText('Такої гри немає');
     await expect(offer(page)).toHaveCount(0);
     await page.getByRole('alert').getByRole('button', { name: 'На головну' }).click({ trial: true });
-    // The browser itself writes the 404 down.
-    expect(errors.get(page)).toEqual([expect.stringContaining('404')]);
+    // The browser itself writes the 404 down, Firefox a moment later.
+    await expect.poll(() => errors.get(page)).toEqual([expect.stringContaining('404')]);
     errors.set(page, []);
   });
 

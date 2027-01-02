@@ -15,6 +15,7 @@ test('a press in two tabs at once counts once, and one on a silent line is not l
     await start(page, server.url);
     const other = await page.context().newPage();
     await other.clock.install();
+    await other.addInitScript(() => sessionStorage.setItem('flown', '1'));
     await other.goto(page.url());
     await play(page, () => myThrow(page));
     await play(other, () => myThrow(other));
