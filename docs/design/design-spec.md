@@ -3,10 +3,9 @@
 The look is the playable mock-up, the trade windows are in its `trade/` (state of 2026-12-31): a cream
 board with 40 spaces round a small living town, standing in a model of Ukraine, seen from three quarters. Tokens and
 components are in [design-system.md](design-system.md), behaviour in [../PRD.md](../PRD.md), numbers in [../rules.md](../rules.md).
-Reference pictures are `join/shots/`; slice 1 copies them to `docs/design/screens/`.
-In its `table/` a picture of double width has the mock-up at the left and the page at the right; the others are the page alone.
-`cards/` shows only the page (section 11).
-Its `auction/` has every state of section 8 at four sizes, with the longest names and the largest sums.
+Reference pictures are `join/shots/`. Pictures of the page are in `docs/design/screens/`: `states/` has every state of sections 8
+and 13 at three sizes as `<screen>-<state>-<size>.webp`, with the longest names and the largest sums. `pnpm --filter @game/web walk`
+draws and measures them again. `table/` has the mock-up at the left and the page at the right, the other folders one screen each.
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
 text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
@@ -196,7 +195,8 @@ After a reload it does not come again.
 ## 8. Auction (new)
 
 The place card with another lower half, at the same spot: beside the board on a wide window, a low sheet above the main button on a
-phone. The space is marked on the board during the whole auction.
+phone. On a tablet it stands a little lower and closer set than the card, off the pieces on the near rows. The space is marked on the
+board during the whole auction.
 
 What it holds, top to bottom:
 
@@ -397,27 +397,28 @@ zoom, the safe area under the main button, memory after ten minutes, the pixel r
 
 A screen is done when each line is shown, not claimed.
 
-- [ ] screenshots at 1440x900, 868x1070 and 390x844 of every non-empty cell of section 13 and every state of section 8, in
-      `docs/design/screens/`
-- [ ] at 390 and 360 `document.scrollingElement.scrollWidth <= innerWidth`; the purchase, auction and card windows lie inside the
+- [x] screenshots at 1440x900, 868x1070 and 390x844 of every non-empty cell of section 13 and every state of section 8, in
+      `docs/design/screens/states/`
+- [x] at 390 and 360 `document.scrollingElement.scrollWidth <= innerWidth`; the purchase, auction and card windows lie inside the
   viewport
-- [ ] the auction window covers neither the person's piece nor the space that is sold at 1440, 868 and 390
-- [ ] measured contrast: 4.5:1 or more for text, 3:1 or more for text of 24px or bold 19px and larger, morning and evening
-- [ ] every control measures at least 44x44px on a phone
-- [ ] over three rounds the camera in «Усе поле» does not move, and in «За фішкою» moves only in the person's turn
-- [ ] nothing covers a letter of a name or a price at 1440, 868 and 390 with four pieces on one space and five floors on every
+- [x] the auction window covers neither the person's piece nor the space that is sold at 1440, 868 and 390
+- [x] measured contrast: 4.5:1 or more for text, 3:1 or more for text of 24px or bold 19px and larger, morning and evening;
+  the words of a disabled control are exempt, as in WCAG 1.4.3
+- [x] every control measures at least 44x44px on a phone
+- [x] over three rounds the camera in «Усе поле» does not move, and in «За фішкою» moves only in the person's turn
+- [x] nothing covers a letter of a name or a price at 1440, 868 and 390 with four pieces on one space and five floors on every
   place; the known rest of the mock-up is one overlap of 2x8 px at 390
-- [ ] neighbouring districts differ by 20 or more (CIEDE2000), also in simulated deuteranopia
-- [ ] over the whole range of the camera at 390, 868, 1440 and 2560: no space without its name, no name over another
-- [ ] the tour's card stays on the screen and never covers what it lights, at the same sizes
-- [ ] with 5, 12 and 20 deeds nothing in the places window or the standings is cut; the standings hold a name of 12 «Щ» and
+- [x] neighbouring districts differ by 20 or more (CIEDE2000), also in simulated deuteranopia
+- [x] over the whole range of the camera at 390, 868, 1440 and 2560: no space without its name, no name over another
+- [x] the tour's card stays on the screen and never covers what it lights, at the same sizes
+- [x] with 5, 12 and 20 deeds nothing in the places window or the standings is cut; the standings hold a name of 12 «Щ» and
   `112,34 млн ₴` at 360, 390, 768, 1024, 1280, 1440 and 1920
 - [ ] a game of each length is played to the result with the keyboard only
 - [ ] with reduced motion `document.getAnimations()` is empty during a turn
-- [ ] with WebGL off the still board shows the four pieces in the right places and the game is playable
-- [ ] colour values and Cyrillic literals are only where [architecture.md](../architecture.md) section 4 allows them
-- [ ] money goes through the one function
-- [ ] «дім» and «вулиця» do not occur in `i18n/` and `talk/` as words for a floor or a property
+- [x] with WebGL off the still board shows the four pieces in the right places and the game is playable
+- [x] colour values and Cyrillic literals are only where [architecture.md](../architecture.md) section 4 allows them
+- [x] money goes through the one function
+- [x] «дім» and «вулиця» do not occur in `i18n/` and `talk/` as words for a floor or a property
 
 ## 17. Trade
 

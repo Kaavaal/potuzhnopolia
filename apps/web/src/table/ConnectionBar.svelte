@@ -21,7 +21,8 @@ let {
 // After a minute the person may reload.
 let long = $state(false);
 const lost = $derived(view.connection === 'lost');
-const needed = $derived(!view.playing && view.shown?.status !== 'finished');
+// The gathering table says it in its own window.
+const needed = $derived(!view.playing && !view.gathering && view.shown?.status !== 'finished');
 $effect(() => {
   if (!lost) return;
   const timers = [setTimeout(() => (late = true), 2000), setTimeout(() => (long = true), 60_000)];

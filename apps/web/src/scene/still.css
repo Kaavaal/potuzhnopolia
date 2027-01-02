@@ -26,6 +26,8 @@
   mask-composite: intersect;
 }
 .still-piece {
+  --step: 16px;
+  --lift: 0px;
   position: absolute;
   box-sizing: border-box;
   display: grid;
@@ -76,6 +78,8 @@
 }
 @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
   .still-piece {
+    --step: 11px;
+    --lift: 3px;
     width: 16px;
     height: 16px;
     margin: -8px;

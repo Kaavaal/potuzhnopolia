@@ -719,6 +719,10 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     .middle > div {
       width: 450px;
     }
+    /* between the pieces of the far row and those of the near one */
+    .middle :global(.card.lot) {
+      translate: 0 32px;
+    }
   }
   /* a rail beside the board on a landscape window */
   @media (min-width: 961px) and (min-aspect-ratio: 115/100), (min-width: 600px) and (max-height: 500px) {

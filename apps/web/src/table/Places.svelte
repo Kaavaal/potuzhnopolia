@@ -252,6 +252,8 @@ function choose(next: PlacesFilter) {
     line-height: 1.25;
   }
   h3 {
+    /* the square stays beside the first word of a name of two lines */
+    display: flex;
     flex: 1 0 auto;
     max-width: 100%;
     font:
@@ -259,14 +261,13 @@ function choose(next: PlacesFilter) {
   }
   h3::before {
     content: "";
-    display: inline-block;
+    flex: none;
     width: 13px;
     height: 13px;
-    margin-right: 6px;
+    margin: 3px 6px 0 0;
     border-radius: 4px;
     background: var(--color-group);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border) 40%, transparent);
-    vertical-align: -1px;
   }
   .share,
   .whole {

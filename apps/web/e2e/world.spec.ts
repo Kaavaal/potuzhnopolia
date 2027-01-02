@@ -228,19 +228,35 @@ test.describe('on a phone', () => {
 });
 
 for (const mode of ['all', 'follow'] as const) {
-  test(`the turns of the bots leave the camera alone in «${mode}»`, async ({ page }) => {
+  test(`over three rounds only the turn of the person may move the camera in «${mode}»`, async ({ page }) => {
     await page.addInitScript((camera) => localStorage.setItem('settings', JSON.stringify({ camera, speed: 0 })), mode);
     await page.clock.install();
     await recorded(page, DESKTOP, 0);
-    const start = await camera(page);
-    const places = new Set<string>();
+    // Whose turn it was at each movement, looked at in every frame.
+    const moves = await page.evaluateHandle(() => {
+      const moves: (number | undefined)[] = [];
+      const look = () => {
+        const { az, tx, tz, zoom } = opened.scene.camera();
+        return [az, tx, tz, zoom].join();
+      };
+      let before = look();
+      requestAnimationFrame(function watch() {
+        const now = look();
+        if (now !== before) moves.push(opened.view.shown?.turn);
+        before = now;
+        requestAnimationFrame(watch);
+      });
+      return moves;
+    });
+    const press = page.getByRole('button', { name: /^(Кинути кубики|Пас|Зрозуміло)$/ });
     await expect(async () => {
       await page.clock.runFor(400);
-      expect(await camera(page)).toEqual(start);
-      places.add(await page.evaluate(() => [0, 1].map((seat) => opened.scene.tileOf(seat)).join()));
-      await expect(page.locator('.roll')).toHaveText('Кинути кубики', { timeout: 1 });
+      if (await press.isEnabled({ timeout: 1 }).catch(() => false)) await press.click();
+      expect(await page.evaluate(() => opened.view.shown?.round)).toBe(4);
     }).toPass({ intervals: [0] });
-    expect(places.size).toBeGreaterThan(1);
+    const me = await page.evaluate(() => opened.view.yourSeat);
+    expect(await moves.jsonValue()).toEqual(mode === 'all' ? [] : [me, me, me]);
+    expect(await page.evaluate(() => [0, 1, 2, 3].map((seat) => opened.scene.tileOf(seat)))).not.toContain(0);
   });
 }
 
