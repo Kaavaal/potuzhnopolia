@@ -24,11 +24,11 @@ window.icons = async (q = 0.92) => {
   }
   return out.toDataURL('image/webp', q);
 };
-// The four pieces of the start screen, on the red stand of the person: [webp of varenyk, melon, mug, corn], on a clear ground.
-window.faces = async (q = 0.9) => {
+// The four pieces in the colour of a seat, on its stand: [webp of varenyk, melon, mug, corn], on a clear ground.
+window.faces = async (color, q = 0.9) => {
   const W = 300, H = 330, SS = 3, r = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W * SS, H * SS); r.outputColorSpace = SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
   return ['varenyk', 'melon', 'mug', 'corn'].map((kind) => {
-    const sc = new Scene(), t = createTroupe(sc, {}), p = t.add(kind, '#dc321a'); p.yaw = p.yawTo = 0.32; p.finish(); p.update(0);
+    const sc = new Scene(), t = createTroupe(sc, {}), p = t.add(kind, color); p.yaw = p.yawTo = 0.32; p.finish(); p.update(0);
     const s = new DirectionalLight('#fff0d8', 2.45); s.position.set(-2.4, 5, 4.2); s.castShadow = true; s.shadow.mapSize.setScalar(2048); Object.assign(s.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 14 }); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.006;
     sc.add(s, new HemisphereLight('#f2f8ff', '#cfc4b0', 1.3), new AmbientLight('#ffffff', 0.24)); sc.updateMatrixWorld(true);
     const a = 0.3, e = new Vector3(0, Math.sin(a), Math.cos(a)), up = new Vector3(0, Math.cos(a), -Math.sin(a)); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;

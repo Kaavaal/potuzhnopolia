@@ -35,6 +35,9 @@ const BURSTS = [
   [60, 500, 80],
 ] as const;
 
+// The picture of a piece in the colour of its seat (dev/pictures.mjs).
+export const pieceImage = (piece: Piece, seat: SeatId) => `/img/piece-${piece}${seat ? `-${seat}` : ''}.webp`;
+
 const load = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
@@ -56,7 +59,7 @@ export async function draw({ seat, piece, name, place, line, netWorth, facts, or
   const words = [uk.title, name, line, netWorth, ...facts.flatMap((fact) => Object.values(fact))].join('');
   const [square, figure] = await Promise.all([
     load('/img/board.webp'),
-    load(`/img/piece-${piece}.webp`),
+    load(pieceImage(piece, seat)),
     // A font that does not come leaves the picture in the next one.
     ...['800 40px unbounded', '600 40px golos-text', '500 40px golos-text'].map((font) =>
       document.fonts.load(font, words).catch(() => []),

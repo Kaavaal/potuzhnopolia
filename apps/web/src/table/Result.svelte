@@ -4,7 +4,7 @@ import { MODES } from '@game/protocol';
 import { type GameState, type Mode, ROUND_LIMIT } from '@game/rules';
 import { factsOf } from '../finale/facts.js';
 import { winnersLine } from '../finale/line.js';
-import { canShare, draw, fileOf, keep } from '../finale/picture.js';
+import { canShare, draw, fileOf, keep, pieceImage } from '../finale/picture.js';
 import { firstSeats, resultRows } from '../finale/result.js';
 import type { GameView } from '../game/view.js';
 import { money } from '../i18n/money.js';
@@ -161,7 +161,7 @@ const place = (content: HTMLElement) => {
     </p>
     {#if large}
       <div class="large" data-seat={large.seat}>
-        <img src="/img/piece-{seat(large.seat).piece}.webp" alt="" width="300" height="330" />
+        <img src={pieceImage(seat(large.seat).piece, large.seat)} alt="" width="300" height="330" />
         <span>
           <b>{seat(large.seat).name}</b>
           <small>{uk.standings.rank(large.place)}, {uk.pieces[seat(large.seat).piece]}</small>

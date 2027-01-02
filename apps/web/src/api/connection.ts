@@ -49,7 +49,10 @@ export function connect(options: ConnectionOptions) {
     clearTimeout(retry);
     clearInterval(ping);
     clearTimeout(answer);
-    old?.close();
+    if (!old) return;
+    // The browser keeps a closing socket until the other side answers, and with its handlers the whole game.
+    old.onopen = old.onmessage = old.onclose = null;
+    old.close();
   }
 
   // Nothing will come of another try.
@@ -86,14 +89,12 @@ export function connect(options: ConnectionOptions) {
     let opened = false;
     socket = current;
     current.onopen = () => {
-      if (socket !== current) return;
       opened = true;
       const hello: ClientMessage = { type: 'hello', ...options.hello(), rules: RULES_VERSION };
       current.send(JSON.stringify(hello));
       ping = setInterval(sendPing, PING_EVERY);
     };
     current.onmessage = ({ data }) => {
-      if (socket !== current) return;
       clearTimeout(answer);
       if (data === 'pong') return;
       const message = JSON.parse(String(data)) as ServerMessage;
@@ -106,7 +107,6 @@ export function connect(options: ConnectionOptions) {
       options.message(message);
     };
     current.onclose = () => {
-      if (socket !== current) return;
       lost();
       if (!opened) void checkGone();
     };

@@ -45,7 +45,7 @@ export interface End extends Shown {
   last: GameEvent;
 }
 
-function end(table: Table, yourSeat: SeatId | null = ME, recent = STORY): End {
+export function end(table: Table, yourSeat: SeatId | null = ME, recent = STORY): End {
   const state = before(table);
   const list = standings(state);
   const last: GameEvent = {
