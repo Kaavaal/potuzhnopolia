@@ -7,12 +7,14 @@ import { SETTLES_IN } from './press.js';
 let {
   labelledby,
   onclose,
+  wide = false,
   size,
   beside = false,
   children,
 }: {
   labelledby: string;
   onclose?: () => void;
+  wide?: boolean;
   // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen.
   size?: 'panel' | 'places';
   // Leaves the podium of the finale in sight: at the right on a wide window, else below.
@@ -61,7 +63,7 @@ function press(event: MouseEvent) {
 }
 </script>
 
-<dialog aria-labelledby={labelledby} class={[size, { beside, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
+<dialog aria-labelledby={labelledby} class={[size, { wide, beside, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
   {@render children()}
 </dialog>
 
@@ -84,6 +86,9 @@ function press(event: MouseEvent) {
     color: var(--color-text);
     box-shadow: 0 7px 0 var(--color-border);
     animation: pop 0.25s var(--ease);
+  }
+  dialog.wide {
+    width: min(600px, var(--room));
   }
   dialog.menu[open] {
     display: flex;
