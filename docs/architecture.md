@@ -116,18 +116,18 @@ apps/web/                       @game/web
   src/game/deal.ts              what a deal does to the districts of both sides, for the window and the texts
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try; who came and left, the last seconds
-  src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
+  src/game/settings.svelte.ts   camera, time of day, world events, speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
                                 CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
                                 mainButton, standings, card, build, auction, trade, placesList (.ts) are pure functions; Person is the
                                 name and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
                                 gift.ts reads the gift off the first state and remembers that it was told; go.ts moves to another
-                                address without a load
+                                address without a load; CameraButtons and Flight draw what camera.ts describes and openGame does
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
-                                the stamp «Продано!»
+                                the line of the town, the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
-                                finale.ts
+                                finale.ts; town.ts picks the line of a pressed thing of the town
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the rows of the result and who is first (two or more in a draw), the facts of this game, the line of
@@ -142,7 +142,8 @@ apps/web/                       @game/web
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
                                 both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
-                                no sound, ten games left, a lost graphics card
+                                no sound, ten games left, a lost graphics card.
+                                world.spec.ts measures the words over the whole range of the camera
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -478,7 +479,8 @@ not exist in the mock-up at all.
 | `tow` knew only the road from space 30: now it starts from any card space too, and the town hears of it from `tow`, not from `jump`; `apps/web/test/towRoute.test.ts` holds the road | 4 |
 | the picture of a card was cut off when it was larger than the board's canvas, as on a phone with a low pixel density: now it is drawn smaller and stretched | 4 |
 | floor 5 on every place at once: labels, neighbours and the far row were measured with 4. The fifth floor is the fourth with a gold edge, so nothing of the scene changes | 3 |
-| the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
+| the scene never rested, the hop of the dice under the hint kept it awake: now a phone stops 30 s after the last touch or move, reduced motion at once, a hidden tab draws nothing. While it draws it still renews the shadows each frame, step 1 of section 14 | 7 |
+| the wrapper's `reset` jumped a piece that stood where the snapshot has it, which took the camera off the lot of an auction: only a piece that stands elsewhere jumps | 7 |
 | a bankrupt piece was missing at the party: it comes back for it and leaves the board again after it | 9 |
 | the camera of the party stopped half way when the window or its free room changed: it goes on while the party is on | 9 |
 | the pictures of the pieces were drawn on the red stand of seat 0 only: `faces` of `icons/icons.js` takes the colour of the seat | 9 |

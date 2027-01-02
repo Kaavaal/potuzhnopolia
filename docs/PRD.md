@@ -243,7 +243,7 @@ that closes each one is in tasks.md. Numbers are never reused.
 | frame while something moves, 1440x900 at 2x | 16.7 ms at p95 | 7.2 ms median, 8.1 ms p95 on an M4 Pro |
 | frame while something moves, 390 on a real phone of the middle class | 33 ms at p95 | not measured on a phone; 5.7 ms p95 on an M4 Pro |
 | ten minutes on a real phone | the tab is not reloaded by the system | not measured; one scene takes 180 to 225 MB of script memory |
-| nothing moves and nobody touches a phone for 30 s | the scene stops drawing | not so: it draws every frame, the world is always alive |
+| nothing moves and nobody touches a phone for 30 s | the scene stops drawing | so; with reduced motion at once; on a computer the town and the world stay alive |
 
 - the 3D script loads only on the game screen and only when WebGL works
 - a name is the only thing a person types. It lives in the room of that game; no address, no account. `/metrics` and logs carry no
