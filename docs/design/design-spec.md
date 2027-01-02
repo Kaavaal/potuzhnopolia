@@ -422,10 +422,10 @@ their sign: «бракує» and the sign. A press beside the window, Esc and th
 
 | State | Answer | Left button | Right button |
 | --- | --- | --- | --- |
-| nothing chosen | «Оберіть місце, яке хочете» | off | off |
+| nothing chosen | «Оберіть місце, яке хочете»; «Оберіть місце, яке продасте» when the other one has none to trade, «Міняти поки нічого» when neither has | off | off |
 | only money | «Додайте хоча б одне місце» | off | off |
 | too little | «Бублику замало, бракує 9,7 млн ₴» | **«Додати 9,7 млн ₴»** | «Усе одно запропонувати» |
-| too little and the cash is not enough | «Бублику замало, треба 9,7 млн ₴» | **«Додати ПриватБанк»**, an own place that helps | the same |
+| too little and the cash is not enough | «Бублику замало, треба 9,7 млн ₴» | **«Додати ПриватБанк»**, an own place that helps; off when none does | the same |
 | the bot was asked for too much | «Бублик дасть не більше ніж 5,8 млн ₴» | **«Просити 5,8 млн ₴»** | the same |
 | enough | «Бублик погодиться», «… вистачить і 9,7 млн ₴» | «Дати лише 9,7 млн ₴» | **«Запропонувати»** |
 | the other one is a friend | «{Name} побачить пропозицію й відповість» | off | **«Запропонувати»** |
@@ -480,8 +480,8 @@ board:
 
 **In the game.** Colours belong to seats, so everybody sees the same red, blue, magenta and black. In the row of the one who must
 decide and on the main button stands the time that is left, «Ходить Оля · 0:32»; the last 15 seconds are bold. Under the person's
-own button the time has a line of its own where it does not fit beside the words; in a purchase and an auction it is on the yellow
-button, in the gift, the sale, a drawn card and a window of the menu a line «Ваш хід · 0:32». A lost friend: «не
+own button the time has a line of its own where it does not fit beside the words; in a purchase, an auction and an offer it is on the
+yellow button, in the gift, the sale, a drawn card and a window of the menu a line «Ваш хід · 0:32». A lost friend: «не
 на зв’язку»; after a missed deadline «грає бот» and the toast «{Name}: далі грає бот, доки гравець не повернеться». Back: «{Name}
 знову за столом».
 

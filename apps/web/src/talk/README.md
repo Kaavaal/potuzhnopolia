@@ -26,8 +26,9 @@
    is drawn only where it reaches the piece or the row, and with no place at all the line is only said to the
    screen reader.
 10. **Under a modal window** a line is neither shown nor announced: the page behind the window is inert. That is accepted
-    for a window the person has opened, and for the window of a forced sale, which opens by itself and may cut a line
-    short. The line of a winner has no bubble: it stands in the result window (`finale/line.ts`, design-spec.md section 12).
+    for a window the person has opened, and for the windows of a forced sale and of an offer, which open by themselves and
+    may cut a line short. The line of a winner has no bubble: it stands in the result window (`finale/line.ts`,
+    design-spec.md section 12).
 
 ## Events and who speaks
 
