@@ -1,9 +1,9 @@
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { Scene } from '../src/scene/index.js';
-import { open, still } from './auctions.js';
+import { GAME, open, still } from './auctions.js';
 import { faults } from './faults.js';
-import { game } from './friends.states.js';
+import { game, TABLES } from './friends.states.js';
 import { misfits } from './misfits.js';
 import { moment, showing } from './windows.helpers.js';
 
@@ -103,4 +103,21 @@ test('the choice in the pound with the time on it lies on no price', async ({ pa
     await page.setViewportSize({ width, height });
     await expect.poll(() => misfits(page, false), `${width}x${height}`).toEqual([]);
   }
+});
+
+test('a lost connection is said once at the gathering table', async ({ page }) => {
+  let up = true;
+  let drop = async () => {};
+  await page.routeWebSocket(/\/socket$/, (ws) => {
+    if (!up) return void ws.close();
+    drop = () => ws.close();
+    ws.onMessage((text) => String(text).includes('"hello"') && ws.send(JSON.stringify(TABLES['host-alone'])));
+  });
+  await page.clock.install();
+  await page.goto(`/g/${GAME}`);
+  await expect(page.locator('.gathering')).toBeVisible();
+  up = false;
+  await drop();
+  await page.clock.runFor(3000);
+  await expect(page.getByText('З’єднання втрачено')).toHaveCount(1);
 });
