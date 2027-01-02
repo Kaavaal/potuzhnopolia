@@ -282,6 +282,8 @@ test('at a bankruptcy the camera stays, and the way back from the piece that is 
   const view = (await openSettings(page)).getByRole('group', { name: 'Камера' });
   await expect(view.getByRole('button')).toHaveText(['Усе поле', 'Здалеку']);
   await expect(view.getByRole('button', { name: 'Усе поле' })).toHaveAttribute('aria-pressed', 'true');
+  // A window is not closed by a key in its first moment.
+  await page.waitForTimeout(500);
   await page.keyboard.press('Escape');
   await page.keyboard.press('0');
   for (const space of [0, 10, 20, 30]) {

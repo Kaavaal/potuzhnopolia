@@ -353,7 +353,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     });
     $effect(() => {
       // With friends the clock of the person runs: the flight takes none of it, and ends when it begins to.
-      if (store.deadline && store.deadline.seat === store.yourSeat) {
+      if (store.left && store.left.seat === store.yourSeat) {
         due = false;
         land?.();
         return;
