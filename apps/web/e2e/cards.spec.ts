@@ -322,6 +322,24 @@ test('outside the pound the main button stands in the middle beside the rail', a
   expect(await middle('.roll')).toBeCloseTo(await middle('.controls'), 0);
 });
 
+// The 3D board draws the building in its own canvas, which at density 1 is narrower than the picture of the window.
+test('on a phone the picture of the card is whole when the board is drawn at density 1', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, game(), { three: true });
+  await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: uk.button.roll }).click();
+  const picture = window_(page).locator('canvas');
+  await expect(picture).toBeVisible({ timeout: 30_000 });
+  const corners = () =>
+    picture.evaluate((canvas: HTMLCanvasElement) => {
+      const { width, height } = canvas;
+      // Above 0 is drawn: a stretched picture may have a soft edge.
+      const drawn = (x: number, y: number) => (canvas.getContext('2d')?.getImageData(x, y, 1, 1).data[3] ?? 0) > 0;
+      return [drawn(0, 0), drawn(width - 1, 0), drawn(0, height - 1), drawn(width - 1, height - 1)];
+    });
+  await expect.poll(corners).toEqual([true, true, true, true]);
+});
+
 // The ride itself is drawn only by the 3D board. From «Евакуатор» and from a card space of the near row.
 for (const from of [30, 7]) {
   test(`the ride from space ${from} ends with the piece in the pound`, async ({ page }) => {
