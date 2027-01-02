@@ -280,13 +280,12 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     if (left) return made.dispose();
     scene = made;
     if (made.kind !== '3d') zoom = null;
-    const { shown, yourSeat } = store;
     mode = settings.now.camera ?? (matchMedia(PHONE).matches ? 'follow' : 'all');
     safely('the board', () => {
       void made.setMode(camera.mode);
       moves.arrived();
     });
-    due = made.kind === '3d' && !reduced.matches && !!shown && yourSeat !== null && !store.playing && flies(shown);
+    due = made.kind === '3d' && !reduced.matches && store.yourSeat !== null;
   }
 
   let loading = false;
@@ -313,18 +312,6 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     });
     $effect(() => {
       if (scene) scene.rare = RARE[settings.now.rare] ?? null;
-    });
-    $effect(() => {
-      // With friends the clock of the person runs: the flight takes none of it, and ends when it begins to.
-      if (store.deadline && store.deadline.seat === store.yourSeat) {
-        due = false;
-        land?.();
-        return;
-      }
-      if (!due || !scene || table.asks()) return;
-      due = false;
-      const board = scene;
-      untrack(() => fly(board).catch((error) => console.error('the flight failed', error)));
     });
     // What an auction came to is read in its window; with «Чекати на мене» it outlives the window, over the board.
     const note = $derived(store.notice ?? (store.toast?.at === 'auction' && store.shown?.auction ? null : store.toast));
@@ -363,6 +350,19 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         scene?.highlight(space);
         void (space === null ? scene?.leave() : scene?.reveal(space));
       });
+    });
+    $effect(() => {
+      // With friends the clock of the person runs: the flight takes none of it, and ends when it begins to.
+      if (store.deadline && store.deadline.seat === store.yourSeat) {
+        due = false;
+        land?.();
+        return;
+      }
+      if (!due || !scene || table.asks()) return;
+      due = false;
+      if (store.playing || !store.shown || !flies(store.shown)) return;
+      const board = scene;
+      untrack(() => fly(board).catch((error) => console.error('the flight failed', error)));
     });
   });
 

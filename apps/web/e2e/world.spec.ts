@@ -415,7 +415,8 @@ test('a press ends the flight, left alone it ends by itself', async ({ page, con
   await expect(other.locator('.roll')).toBeEnabled();
 });
 
-test('the flight waits for an open window of the menu', async ({ page }) => {
+// The settings are open when the 3D board comes.
+async function settingsFirst(page: Page, state: GameState) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize(DESKTOP);
   let arrive = () => {};
@@ -426,15 +427,88 @@ test('the flight waits for an open window of the menu', async ({ page }) => {
     await slow;
     await route.continue();
   });
-  await showing(page, fresh());
+  const say = await showing(page, state);
   const window = await openSettings(page);
   arrive();
   await expect(page.locator('.stage.ready canvas')).toBeAttached({ timeout: 30_000 });
   await page.waitForTimeout(500);
   await expect(flight(page)).toHaveCount(0);
-  await window.getByRole('button', { name: 'Закрити' }).click();
+  return { say, close: () => window.getByRole('button', { name: 'Закрити' }).click() };
+}
+
+test('the flight waits for an open window of the menu', async ({ page }) => {
+  const { close } = await settingsFirst(page, fresh());
+  await close();
   await expect(flight(page)).toBeFocused();
 });
+
+for (const [when, played] of [
+  ['has begun', true],
+  ['is being played', false],
+] as const) {
+  test(`there is no flight after a window of the menu behind which the game ${when}`, async ({ page }) => {
+    const { say, close } = await settingsFirst(page, fresh({ turn: 2 }));
+    say([
+      { type: 'rolled', seat: 2, dice: [4, 6] },
+      { type: 'moved', seat: 2, from: 0, to: 10 },
+      { type: 'turnStarted', seat: 3, round: 1 },
+    ]);
+    const turn = page.locator('li[data-seat="3"]', { hasText: 'хід' });
+    if (played) await expect(turn).toBeAttached({ timeout: 15_000 });
+    await close();
+    await page.waitForTimeout(500);
+    await expect(flight(page)).toHaveCount(0);
+    await expect(turn).toBeVisible({ timeout: 15_000 });
+    await expect(flight(page)).toHaveCount(0);
+  });
+}
+
+for (const [how, skipped] of [
+  ['left alone', false],
+  ['skipped', true],
+] as const) {
+  test(`the camera comes home from the flight in one movement, ${how}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize(DESKTOP);
+    await page.clock.install();
+    await showing(page, fresh());
+    await expect(flight(page)).toBeVisible({ timeout: 30_000 });
+    // From here on the time goes only with the test, so that no frame is lost.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    if (!skipped) await page.clock.runFor(3000);
+    // Where the corners of the board are, frame by frame.
+    const ways = page.evaluate(
+      () =>
+        new Promise<number[][]>((resolve) => {
+          const seen: number[][] = [];
+          const look = () => {
+            seen.push(
+              [0, 10, 20, 30].flatMap((space) => {
+                const label = document.querySelector(`.lab[data-space="${space}"]`) as HTMLElement;
+                const { e, f } = new DOMMatrix(label.style.transform);
+                return [e, f];
+              }),
+            );
+            if (seen.length < 150) requestAnimationFrame(look);
+            else resolve(seen);
+          };
+          look();
+        }),
+    );
+    if (skipped) await page.keyboard.press('m');
+    await page.clock.runFor(3000);
+    const seen = await ways;
+    const steps = seen
+      .slice(1)
+      .map((at, n) => Math.hypot(...at.map((value, k) => value - (seen[n]?.[k] as number))))
+      .filter((step) => step > 0)
+      .slice(-25);
+    const way = steps.reduce((sum, step) => sum + step, 0);
+    expect(way).toBeGreaterThan(20);
+    expect(Math.max(...steps) / way).toBeLessThan(0.25);
+    await expect(flight(page)).toHaveCount(0);
+  });
+}
 
 for (const [why, state, motion, hidden] of [
   ['in a game that has begun', moment({ round: 1 }), 'no-preference', false],
