@@ -507,7 +507,8 @@ test('a flight that fails leaves the screen open and the game going, and the con
   });
   // The turn is a bot's: what it does is shown only when the playback is let go.
   const say = await showing(page, fresh({ turn: 2 }));
-  expect((await said).text()).toContain('no wings');
+  // Of an error Firefox gives a test only the word for it, so the error itself is asked.
+  expect(await (await said).args()[1]?.evaluate((error) => (error as Error).message)).toBe('no wings');
   await expect(flight(page)).toHaveCount(0);
   await expect(page.locator('.head')).toBeVisible();
   say([
