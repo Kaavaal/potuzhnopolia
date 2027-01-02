@@ -85,7 +85,8 @@ const held = (by: 1 | -1) => (button: HTMLButtonElement) => {
     grid-template-columns: 52px minmax(0, 1fr) 52px;
     gap: 10px;
     align-items: center;
-    padding: 8px 4px 11px;
+    /* little room over and under: the slider is a finger high and has its own */
+    padding: 2px 4px 0;
     border-top: 1px solid var(--color-divider);
   }
   .quiet {
@@ -113,7 +114,7 @@ const held = (by: 1 | -1) => (button: HTMLButtonElement) => {
   input {
     display: block;
     width: 100%;
-    height: 27px;
+    height: 44px;
     margin: 0;
     accent-color: var(--color-border);
     cursor: pointer;

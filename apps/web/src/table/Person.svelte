@@ -122,6 +122,8 @@ function type(event: Event & { currentTarget: HTMLInputElement }) {
   }
   .face input {
     position: absolute;
+    /* over the picture, which a transform lifts */
+    z-index: 1;
     inset: 0;
     width: 100%;
     height: 100%;
