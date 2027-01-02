@@ -203,7 +203,9 @@ $effect(() => {
   told = true;
 });
 $effect(() => {
-  if (away && view.sale?.bankrupt === null) view.closeSale();
+  if (!away) return;
+  if (view.sale?.bankrupt === null) view.closeSale();
+  if (view.drawn) view.closeDrawn();
 });
 
 const main = $derived(

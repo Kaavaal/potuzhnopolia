@@ -89,6 +89,23 @@ export const MOMENTS: Record<string, Moment> = {
     say: [snapshot(game({}, { inJail: true, position: 10 })), table([0, 45])],
     text: /Сплатити.+і кинути\s*0:45/,
   },
+  'pound-poor': {
+    say: [snapshot(game({}, { inJail: true, position: 10, cash: 100_000 })), table([0, 45])],
+    text: /Щоб кинути зараз.+0:45/s,
+  },
+  card: {
+    say: [
+      snapshot(game()),
+      events(
+        1,
+        { type: 'cardDrawn', seat: 0, space: 7, card: 'to-post' },
+        { type: 'moved', seat: 0, from: 7, to: 39 },
+        { type: 'purchaseOffered', seat: 0, space: 39, price: 4_000_000 },
+      ),
+      table([0, 45]),
+    ],
+    text: /Ваш хід · 0:45/,
+  },
   purchase: { say: [snapshot(game({ phase: 'buy' })), table([0, 45])], text: /Купити.+· 0:45/ },
   'auction-own': {
     say: [snapshot(game({ phase: 'auction', turn: 2, auction: lot })), table([0, 20])],
