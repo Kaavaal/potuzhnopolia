@@ -1,6 +1,6 @@
 // Friends by a link in the published page against the real room, each in a browser of their own (docs/design/design-spec.md
 // section 18). What the room can only be made to say by hand is in ../friends.spec.ts.
-import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test, type WebSocket } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
 import { PAUSE, press, result, rows, sameMoney } from './play.js';
 import { SHELLS, type Shell, startServer } from './server.js';
@@ -10,8 +10,28 @@ test.describe.configure({ mode: 'parallel' });
 const gathering = (page: Page) => page.getByRole('dialog', { name: uk.friends.title });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+// The sockets on which the room has not answered yet.
+const unanswered = new WeakMap<Page, Set<WebSocket>>();
+
+// Lets the clock of a page run. It is faster than the real room, and the page drops a line that is silent for 10 s of
+// that clock: so it goes no further before the room has answered.
+async function pass(page: Page) {
+  await page.clock.runFor(PAUSE);
+  await expect.poll(() => unanswered.get(page)?.size, { intervals: [10] }).toBe(0);
+}
+
 async function opened(context: BrowserContext, url: string) {
   const page = await context.newPage();
+  const sockets = new Set<WebSocket>();
+  unanswered.set(page, sockets);
+  page.on('websocket', (socket) => {
+    // A page has one line: the one of an address that was left is never said to be closed.
+    sockets.clear();
+    sockets.add(socket);
+    socket.on('framesent', () => sockets.add(socket));
+    socket.on('framereceived', () => sockets.delete(socket));
+    socket.on('close', () => sockets.delete(socket));
+  });
   await page.clock.install();
   // As in a tab that has seen the flight over the country, like `start` of play.ts.
   await page.addInitScript(() => sessionStorage.setItem('flown', '1'));
@@ -24,7 +44,7 @@ async function invite(browser: Browser, url: string, name: string) {
   const page = await opened(await browser.newContext(), url);
   await page.getByLabel(uk.start.nameLabel).fill(name);
   await button(page, uk.friends.call).click();
-  await page.clock.runFor(PAUSE);
+  await pass(page);
   await page.locator('.go[value="short"]').click();
   await expect(gathering(page)).toBeVisible();
   return page;
@@ -33,14 +53,15 @@ async function invite(browser: Browser, url: string, name: string) {
 async function sit(browser: Browser, link: string, name: string) {
   const page = await opened(await browser.newContext(), link);
   await page.getByLabel(uk.start.nameLabel).fill(name);
-  await page.clock.runFor(PAUSE);
+  await pass(page);
   await button(page, uk.friends.sit).click();
-  await expect(gathering(page)).toContainText(uk.friends.you);
+  // Their own row: the room has given them the seat, and a start leaves it to no bot.
+  await expect(gathering(page).locator('li.me')).toContainText(name);
   return page;
 }
 
 async function begin(host: Page) {
-  await host.clock.runFor(PAUSE);
+  await pass(host);
   await button(host, uk.friends.start).click();
   await expect(host.locator('.players')).toBeVisible();
 }
@@ -50,7 +71,7 @@ const decides = (page: Page) =>
 
 // Lets a page show what has happened, and decides nothing.
 async function follow(page: Page) {
-  await page.clock.runFor(PAUSE);
+  await pass(page);
   const back = button(page, uk.friends.imHere);
   if (await back.isVisible()) await back.click();
   else if (!(await decides(page))) await press(page);
@@ -81,7 +102,7 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
       let compared = 0;
       for (let step = 0; ; step++) {
         if (step > 1500) throw new Error('the game did not get to its result');
-        await Promise.all(pages.map((page) => page.clock.runFor(PAUSE)));
+        await Promise.all(pages.map(pass));
         const over = await Promise.all(pages.map((page) => result(page).isVisible()));
         if (over.every(Boolean)) break;
         const asks = await Promise.all(pages.map(decides));
@@ -93,10 +114,9 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
         }
         // The room waits for one: the other screen comes to the same state and asks for nothing.
         const [asked, other] = at === 0 ? [host, guest] : [guest, host];
-        const now = await seen(asked);
         await expect(async () => {
           await follow(other);
-          expect(await seen(other)).toEqual(now);
+          expect(await seen(other)).toEqual(await seen(asked));
         }).toPass({ intervals: [0], timeout: 15_000 });
         compared++;
         await press(asked);
@@ -126,7 +146,11 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
         expect(await decides(guest)).toBe(true);
       }).toPass({ intervals: [0], timeout: 30_000 });
       await guest.close();
-      await expect(row).toContainText(uk.standings.away, { timeout: 15_000 });
+      // The host stays at the table meanwhile: nobody is hurried while no person is there.
+      await expect(async () => {
+        await follow(host);
+        expect(await row.innerText()).toContain(uk.standings.away);
+      }).toPass({ intervals: [0], timeout: 15_000 });
 
       // The game goes on without them.
       const round = Number((await host.locator('.round').innerText()).match(/\d+/));
@@ -158,7 +182,7 @@ test('four friends fill the table, the fifth and the late one watch', async ({ b
     for (const name of ['Ігор', 'Марта', 'Тарас']) friends.push(await sit(browser, link, name));
     const fifth = await opened(await browser.newContext(), link);
     await expect(fifth.getByText(uk.friends.full)).toBeVisible();
-    await fifth.clock.runFor(PAUSE);
+    await pass(fifth);
     await button(fifth, uk.friends.watch).click();
     await expect(fifth.getByText(uk.friends.waiting('Оля'))).toBeVisible();
 
@@ -209,19 +233,19 @@ test('a browser that blocks storage plays its own game and sits down at a table'
       });
     });
     const page = await opened(context, server.url);
-    await page.clock.runFor(PAUSE);
+    await pass(page);
     await page.locator('.go[value="long"]').click();
     await expect(page.locator('.roll.move')).toBeEnabled();
     // Nothing remembers that the tour was seen.
-    await page.clock.runFor(PAUSE);
+    await pass(page);
     await button(page, uk.tour.skip).click();
-    await page.clock.runFor(PAUSE);
+    await pass(page);
     await page.locator('.roll.move').click();
     await expect(page.locator('.roll.move:enabled')).toHaveCount(0);
 
     await page.goto(host.url());
     await page.getByLabel(uk.start.nameLabel).fill('Ігор');
-    await page.clock.runFor(PAUSE);
+    await pass(page);
     await button(page, uk.friends.sit).click();
     await expect(page.getByText(uk.friends.waiting('Оля'))).toBeVisible();
     await begin(host);
@@ -238,7 +262,7 @@ test('two tabs of one person have one seat, and a wrong link leads home', async 
     const context = await browser.newContext();
     const [first, second] = [await opened(context, host.url()), await opened(context, host.url())];
     await first.getByLabel(uk.start.nameLabel).fill('Ігор');
-    await first.clock.runFor(PAUSE);
+    await pass(first);
     await button(first, uk.friends.sit).click();
     for (const tab of [first, second]) await expect(tab.getByText(uk.friends.waiting('Оля'))).toBeVisible();
     await expect(gathering(host).getByText(uk.friends.free)).toHaveCount(2);
