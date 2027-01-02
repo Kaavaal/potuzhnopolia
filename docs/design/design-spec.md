@@ -81,7 +81,9 @@ closes by the cross, Esc and a press beside it, and the focus goes back. In a ga
 **Settings.** «Вигляд»: «Камера» (Усе поле, За фішкою, Здалеку), «Час доби» (За грою, День, Вечір), «Події світу» (Часто, Рідко,
 Вимкнено). «Боти»: «Швидкість ботів» (a slider: Спокійно, Звичайно, Швидко, Миттєво), «Після ходу бота» (Самі далі, Чекати на
 мене), «Тиша ботів». «Звук»: «Ефекти» and «Місто», two sliders. Default: Усе поле (on a phone За фішкою), За грою, Часто,
-Звичайно, Самі далі, talk on, both volumes 50%. With friends «Чекати на мене» is grey: «Разом із друзями гра не чекає».
+Звичайно, Самі далі, talk on, both volumes 50%. With friends «Чекати на мене» is grey: «Разом із друзями гра не чекає». A switch that would do
+nothing is not shown: «Вигляд» and the camera buttons without the 3D board, «Події світу» with reduced motion, «За фішкою»
+without an own piece in the game.
 
 **Places.** Pictures of the 28 buildings in 10 groups, all without scrolling from 868x1070 up. Under a picture: the name and one
 number, «ціна 2,7 млн» while free, «оренда 250 тис» when owned, without the sign ₴, which has no room in a tile (section 2). The
@@ -107,7 +109,8 @@ in the pound or until it is closed. «Останнє коло!» in the last rou
 
 ## 4. The board
 
-- the camera looks from about 46 degrees. Buildings stand upright, words lie flat on cream, never turned and never behind a building
+- the camera looks from about 46 degrees. Buildings stand upright, words lie flat on cream, never turned and never behind a
+  building. Where the turned camera looks at a space from behind its building, the words lie over the building with a light edge
 - a space: the building, the bar of the district between building and words, the name, the amount. Transport and connection have a
   thin grey line, other spaces nothing. When one seat holds the whole district the bar is twice as thick
 - free: the price in ink. Owned: a filled tag with the rent paid now, in the colour and the shape of the owner (round, square,
@@ -120,19 +123,26 @@ in the pound or until it is closed. «Останнє коло!» in the last rou
 
 **The town** in the middle answers a press with a line and reacts to a purchase, a floor, the tow truck and the end. **The world**
 "Вся Україна" lies round the board; its rare events come every 20 to 40 s at «Часто» and about every 2 minutes at «Рідко». Neither is
-needed to play, so neither is reachable by a screen reader.
+needed to play, so neither is reachable by a screen reader. The town's line stands over the thing that said it, or under it, in up to
+three widths, and never on a word, a note or a button: where nothing is free, on a phone often, it is not shown.
+
+**Rest.** On a computer the town and the world go on. On a phone the scene stops drawing 30 seconds after the last touch and the last
+move on the board, with reduced motion as soon as nothing changes, and a hidden tab draws nothing.
 
 **Time of day.** «За грою» goes from morning in round 1 to evening in the last round, by `(round - 1) / (limit - 1)`.
 
 ## 5. Camera
 
 - three quick views and any distance between one building and the whole land: wheel, pinch, buttons + and −, keys + − 0; arrows
-  and the right button or two fingers move it, the left button or one finger turns it
+  and the right button or two fingers move it, the left button (with Space it moves it) or one finger turns it. The keys are the
+  camera's only while no window is open
 - only the person moves it. «За фішкою» goes with the person's own piece, never with a bot's. A viewer has no piece and begins
   with «Усе поле», on a phone too
 - a chosen space, a purchase and an auction bring their space into sight if it is out of it, and the board makes room for the window
-- on a phone the buttons are not shown, two fingers do it; the button back to the usual view appears when the view was changed
-- the flight over the country opens a game once per tab; any press or key ends it («Пропустити»); none with reduced motion
+- on a phone the buttons are not shown, two fingers do it; the button back to the usual view appears when the view was changed.
+  It and 0 lead to the chosen quick view as it was, from «Здалеку» to «Усе поле»
+- the flight over the country opens a game once per tab, after the gift of a short game and before the first turn; any press or key
+  ends it («Пропустити») and does nothing else. None with reduced motion, in a hidden tab, for a viewer and in a game that has begun
 
 ## 6. The bots' turns
 
