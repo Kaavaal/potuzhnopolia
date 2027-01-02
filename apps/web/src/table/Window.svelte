@@ -16,7 +16,8 @@ let {
   labelledby: string;
   onclose?: () => void;
   wide?: boolean;
-  // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen.
+  // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen. Not `offer`, it
+  // is only wider than a plain one.
   size?: 'panel' | 'places' | 'trade' | 'offer';
   // Leaves the podium of the finale in sight: at the right on a wide window, else below.
   beside?: boolean;
