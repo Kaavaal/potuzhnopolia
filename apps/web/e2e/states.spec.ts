@@ -1,7 +1,7 @@
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { Scene } from '../src/scene/index.js';
-import { GAME, ENDS as LOTS, open, still } from './auctions.js';
+import { GAME, ENDS as LOTS, table as lot, open, still } from './auctions.js';
 import { faults } from './faults.js';
 import { game, TABLES } from './friends.states.js';
 import { misfits } from './misfits.js';
@@ -87,6 +87,50 @@ const cutSums = (page: Page, row: string, words: string) =>
     },
     [row, words] as const,
   );
+
+// A lot of the person's own refusal has the piece on it, another's may be anywhere. On a phone the board beside the
+// window may not reach to it; then it is out of sight, but never under the window.
+for (const [width, height] of [
+  [1440, 900],
+  [868, 1070],
+  [390, 844],
+] as const) {
+  test(`the auction lies neither on the piece of the person nor on the lot at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?recorded=1');
+    await ready(page);
+    const found: string[] = [];
+    for (const [space, stands] of [
+      ...[1, 6, 9, 11, 19, 21, 24, 27, 29, 31, 39].map((space) => [space, space] as const),
+      ...[4, 14, 22, 34].map((stands) => [39, stands] as const),
+    ]) {
+      // The person who has too little is told so in two lines: the highest window.
+      const own = stands === space;
+      const state = lot({ seat: 0, space }, own ? { space, cash: 1_450_000 } : { space, turn: 2 });
+      state.seats = state.seats.map((seat) => (seat.id === 0 ? { ...seat, position: stands } : seat));
+      const under = await page.evaluate(async (state) => {
+        opened.view.shown = state;
+        opened.scene.reset(state);
+        for (let frame = 0; frame < 3; frame++) await new Promise((next) => requestAnimationFrame(next));
+        const card = (document.querySelector('.card') as Element).getBoundingClientRect();
+        const { x, y, foot } = opened.scene.head(0);
+        const word = (
+          document.querySelector(`.lab[data-space="${state.auction?.space}"]`) as Element
+        ).getBoundingClientRect();
+        const over = (left: number, right: number, top: number, bottom: number) =>
+          right > card.left && left < card.right && bottom > card.top && top < card.bottom;
+        const seen = word.left >= 0 && word.right <= innerWidth && word.top >= 0 && word.bottom <= innerHeight;
+        return [
+          over(x - 4, x + 4, y, foot) && 'the piece is under it',
+          over(word.left, word.right, word.top, word.bottom) && 'the lot is under it',
+          !seen && 'the lot is out of sight',
+        ].filter(Boolean);
+      }, state);
+      found.push(...under.map((what) => `lot ${space}, piece ${stands}: ${what}`));
+    }
+    expect(found).toEqual([]);
+  });
+}
 
 // With friends the time has a line of its own on the button, and the whole row grew onto the prices of the near side.
 test('the choice in the pound with the time on it lies on no price', async ({ page }) => {

@@ -259,12 +259,13 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
   }
   @media (min-width: 761px) and (max-aspect-ratio: 115/100) {
     .lot {
-      --end: 63px;
-      gap: 7px;
-      padding: 8px 14px 14px;
+      --end: 61px;
+      gap: 5px;
+      padding: 6px 14px 13px;
     }
     .order li {
       padding-block: 4px 3px;
+      --tok: 25px;
     }
   }
   .act small {
