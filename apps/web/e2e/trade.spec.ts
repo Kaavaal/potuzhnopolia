@@ -373,8 +373,10 @@ test.describe('with a friend', () => {
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator('.roll')).toHaveText(/^\s*Чекаємо на відповідь · 0:\d\d\s*$/);
     await expect(page.locator('.roll')).toBeDisabled();
-    room.decide(BUBLYK, { type: 'declineTrade' });
+    // The room waits for the person's own throw at once, while the answer is still being read.
+    room.decide(BUBLYK, { type: 'declineTrade' }, { seat: ME, leftMs: 45_000 });
     await expect(toast(page)).toContainText('Бублик відмовляється');
+    await expect(page.locator('.roll')).toHaveText(/^\s*Чекаємо на відповідь\s*$/);
     await expect(page.locator('.roll')).toBeEnabled();
   });
 
