@@ -128,6 +128,9 @@ export function journal(store: Store): Subscriber {
   // The forced sales of one seat come in a row and make one line of the recap.
   let sales: { seat: SeatId; total: number; row: number } | null = null;
 
+  // The person's last bid: an auction is won by it, and the win itself is nobody's press.
+  let bid: GameEvent | undefined;
+
   // A deal the others made, or one of them with the person. What the person offered happened in their own turn.
   function swapped(trade: Trade, after: GameState, me: SeatId) {
     const { from, to, give, take } = trade;
@@ -144,7 +147,11 @@ export function journal(store: Store): Subscriber {
 
   function recap(event: GameEvent, after: GameState) {
     const me = store.yourSeat;
-    if (me !== null && event.type === 'tradeAccepted') return swapped(event.trade, after, me);
+    // The person knows what they decided themselves: nothing of `store.own` makes a row.
+    if (me !== null && event.type === 'tradeAccepted') {
+      if (!store.own.has(event)) swapped(event.trade, after, me);
+      return;
+    }
     // The stand-in says no for the person.
     if (me !== null && event.type === 'tradeDeclined' && event.trade.to === me && !store.own.has(event)) {
       rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
@@ -155,6 +162,7 @@ export function journal(store: Store): Subscriber {
     const other = who(after.seats[seat] as GameState['seats'][number], me);
     if (event.type !== 'deedSold' && event.type !== 'floorSold') sales = null;
     if (seat === me) {
+      if (event.type === 'bidPlaced') bid = event;
       if (event.type === 'rolled' || event.type === 'jailWaited') {
         // What the stand-in does is no answer to what was told.
         if (store.missed) return;
@@ -162,7 +170,7 @@ export function journal(store: Store): Subscriber {
         store.recap = null;
       } else if (event.type === 'turnStarted') {
         announce(after);
-      } else if (STAND_IN.includes(event.type)) {
+      } else if (STAND_IN.includes(event.type) && !store.own.has((event.type === 'auctionWon' && bid) || event)) {
         rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
       }
       return;
@@ -228,6 +236,7 @@ export function journal(store: Store): Subscriber {
     snapshot(state, recent) {
       rows = [];
       sales = null;
+      bid = undefined;
       store.recap = null;
       // An event of a newer room has no line in an old tab.
       store.journal = recent.flatMap((event) => journalLine(event, state, store.yourSeat) ?? []).reverse();
