@@ -212,7 +212,7 @@ const windows = $derived([
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
-export const asks = () => asking !== undefined;
+export const asks = () => asking !== undefined || opened !== null;
 const holds = $derived(asking?.holds === true);
 $effect(() => {
   if (holds) return view.hold();
@@ -270,7 +270,7 @@ const pressMain = () => controls?.querySelector<HTMLButtonElement>('.roll')?.cli
 let spaceDown = false;
 function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ' && spaceDown;
-  if (event.key === ' ') spaceDown = event.type === 'keydown';
+  if (event.key === ' ' && !event.repeat) spaceDown = event.type === 'keydown';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
   if ((!space && !enter) || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;

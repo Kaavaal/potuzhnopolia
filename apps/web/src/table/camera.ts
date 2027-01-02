@@ -3,11 +3,11 @@
 import type { CameraMode } from '../scene/index.js';
 
 export interface Camera {
-  // The quick view the person is in.
+  // The quick view the person is in: «Усе поле» for «За фішкою» without a piece.
   readonly mode: CameraMode;
   // There is a piece of the person to go with.
   readonly follows: boolean;
-  // It was turned, moved or brought nearer by hand: there is something to go back to.
+  // It was turned, moved or brought nearer by hand, or the piece it went with is gone: there is something to go back to.
   readonly changed: boolean;
   // At the end of its way: the whole land, one building.
   readonly farthest: boolean;
