@@ -1,9 +1,9 @@
 // Friends by a link in the published page against the real room, each in a browser of their own (docs/design/design-spec.md
 // section 18). What the room can only be made to say by hand is in ../friends.spec.ts.
-import { type Browser, type BrowserContext, expect, type Page, type WebSocket } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
 import { test } from '../engine.js';
-import { PAUSE, press, result, rows, sameMoney } from './play.js';
+import { answered, PAUSE, press, result, rows, sameMoney, watchLine } from './play.js';
 import { SHELLS, type Shell, startServer } from './server.js';
 
 test.describe.configure({ mode: 'parallel' });
@@ -11,28 +11,15 @@ test.describe.configure({ mode: 'parallel' });
 const gathering = (page: Page) => page.getByRole('dialog', { name: uk.friends.title });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-// The sockets on which the room has not answered yet.
-const unanswered = new WeakMap<Page, Set<WebSocket>>();
-
-// Lets the clock of a page run. It is faster than the real room, and the page drops a line that is silent for 10 s of
-// that clock: so it goes no further before the room has answered.
+// Lets the clock of a page run.
 async function pass(page: Page) {
   await page.clock.runFor(PAUSE);
-  await expect.poll(() => unanswered.get(page)?.size, { intervals: [10] }).toBe(0);
+  await answered(page);
 }
 
 async function opened(context: BrowserContext, url: string) {
   const page = await context.newPage();
-  const sockets = new Set<WebSocket>();
-  unanswered.set(page, sockets);
-  page.on('websocket', (socket) => {
-    // A page has one line: the one of an address that was left is never said to be closed.
-    sockets.clear();
-    sockets.add(socket);
-    socket.on('framesent', () => sockets.add(socket));
-    socket.on('framereceived', () => sockets.delete(socket));
-    socket.on('close', () => sockets.delete(socket));
-  });
+  watchLine(page);
   await page.clock.install();
   // As in a tab that has seen the flight over the country, like `start` of play.ts.
   await page.addInitScript(() => sessionStorage.setItem('flown', '1'));
