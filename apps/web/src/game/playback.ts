@@ -98,7 +98,7 @@ export class Pace {
     return this.#step.walk;
   }
 
-  // «Швидко» or «Миттєво»: the dice of a bot fly shorter and its sounds thin out.
+  // «Швидко» or «Миттєво»: the dice of a bot fly shorter, its sounds thin out, the live region says less of it.
   get quick() {
     return this.botsTurn && this.#speed >= QUICK;
   }

@@ -6,7 +6,8 @@ components are in [design-system.md](design-system.md), behaviour in [../PRD.md]
 Reference pictures are `join/shots/`. Pictures of the page are in `docs/design/screens/`: `states/` has every state of sections 8
 and 13 at three sizes as `<screen>-<state>-<size>.webp`, with the longest names and the largest sums. `pnpm --filter @game/web walk`
 draws and measures them again. `table/` has the mock-up at the left and the page at the right, `small-ends/` the closed standings
-and the trade before and after a fix, the other folders one screen each.
+and the trade before and after a fix, `keyboard/` the windows of a short game played by the keyboard alone, with the focus where
+each one puts it, the other folders one screen each.
 
 The mock-up starts in round 7 of 9 with prepared owners. Numbers and texts that depend on rules come from `packages/rules`, every
 text from `i18n/uk.ts`, the lines of bots, places, cards, fees and the town from `talk/`. Sections 8 to 11 and 18 describe screens
@@ -374,8 +375,9 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 
 - every control is a `button`, a slider or a menu item, reachable by Tab in reading order; focus is always visible and comes back
   when a window closes. M opens the menu, arrows walk in it. When the button that has the focus goes, the focus goes to the one
-  beside it in the window, else to the title of the window, without a window to the main button, which keeps it, dimmed, while the
-  bots play. Only a person who has used Tab gets it so: for the others Space and Enter press the main button from anywhere
+  beside it in the window, never to a text field, which would open the keyboard of a phone, else to the title of the window,
+  without a window to the main button, which keeps it, dimmed, while the bots play. Only a person who has used Tab gets it so: for
+  the others Space and Enter press the main button from anywhere
 - what gets the focus so in a window takes no key for 0.45 s, nor one that is still held: a double or a held Enter was meant for
   the button that went
 - the board is a picture for assistive technology (`role="img"`, «Ігрове поле навколо міста»); everything it shows is also in the standings, the
