@@ -366,6 +366,7 @@ game:
 | Finale and result | section 12 | the picture is being made: «Зберегти картку» waits | | «Не вийшло» on the button | «Збережено»; a new game |
 
 The only thing to type is a name: its states are in sections 7 and 18.
+Pictures of a lost line, of loading and of what stands instead of a game are in `screens/line/`.
 
 ## 14. Accessibility
 
