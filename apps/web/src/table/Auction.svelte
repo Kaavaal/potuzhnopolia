@@ -35,8 +35,8 @@ const leader = $derived(lot.leader === null ? undefined : shown.seats[lot.leader
 const next = $derived(nextBid(shown));
 const mayBid = $derived(view.choices().some((choice) => choice.type === 'bid'));
 const mayPass = $derived(view.choices().some((choice) => choice.type === 'pass'));
-// Every ask has a sum of its own, so the buttons wake up anew with each.
-const ask = $derived(mayPass ? next : 0);
+// Every ask has a sum of its own, so the buttons wake up anew with each, and when the line is back.
+const ask = $derived(mayPass && view.ready ? next : 0);
 // Who thinks now: nobody while the last bid or pass is being shown.
 const asked = $derived(lot.seat !== lot.leader && lot.in.includes(lot.seat) ? lot.seat : null);
 const still = $derived(me !== undefined && lot.in.includes(me.id));
