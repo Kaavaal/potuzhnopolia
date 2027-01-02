@@ -12,6 +12,12 @@ export const stepsOf = (now: { camera: boolean; last: 'throw' | 'dice' | null })
   ...(now.last ? [now.last] : []),
 ];
 
+const ORDER: readonly Step[] = ['board', 'players', 'camera', 'menu', 'throw', 'dice'];
+
+// The same step while it is there, else the one that has come into its place, else the last.
+export const nearest = (steps: readonly Step[], at: Step) =>
+  (steps.find((step) => ORDER.indexOf(step) >= ORDER.indexOf(at)) ?? steps.at(-1)) as Step;
+
 const SIDES = ['below', 'above', 'right', 'left'] as const;
 export type Side = (typeof SIDES)[number];
 

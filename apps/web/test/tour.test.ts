@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beside, GAP, stepsOf } from '../src/table/tour.js';
+import { beside, GAP, nearest, stepsOf } from '../src/table/tour.js';
 
 describe('the steps of the tour', () => {
   it('are five over the 3D board at the throw', () => {
@@ -9,6 +9,19 @@ describe('the steps of the tour', () => {
   it('leave out what is not there', () => {
     expect(stepsOf({ camera: false, last: 'dice' })).toEqual(['board', 'players', 'menu', 'dice']);
     expect(stepsOf({ camera: false, last: null })).toEqual(['board', 'players', 'menu']);
+  });
+
+  it('keep the person where they are while others come and go', () => {
+    for (const at of ['board', 'players', 'menu', 'throw'] as const) {
+      for (const camera of [true, false]) expect(nearest(stepsOf({ camera, last: 'throw' }), at)).toBe(at);
+    }
+  });
+
+  it('give way to the nearest one when theirs is gone', () => {
+    expect(nearest(stepsOf({ camera: false, last: 'throw' }), 'camera')).toBe('menu');
+    expect(nearest(stepsOf({ camera: true, last: 'dice' }), 'throw')).toBe('dice');
+    expect(nearest(stepsOf({ camera: true, last: 'throw' }), 'dice')).toBe('throw');
+    expect(nearest(stepsOf({ camera: true, last: null }), 'throw')).toBe('menu');
   });
 });
 

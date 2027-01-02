@@ -5,10 +5,10 @@ import { tick, untrack } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { MediaQuery } from 'svelte/reactivity';
 import { uk } from '../i18n/uk.js';
-import type { Box } from '../over/spot.js';
+import { type Box, union } from '../over/spot.js';
 import { type Pad, PHONE } from '../scene/index.js';
 import { SETTLES_IN, settling } from './press.js';
-import { beside, GAP, type Side, type Step, stepsOf } from './tour.js';
+import { beside, GAP, nearest, type Side, type Step, stepsOf } from './tour.js';
 
 let {
   table,
@@ -47,9 +47,9 @@ const low = new MediaQuery('(min-width: 600px) and (max-height: 500px)');
 // False while something else stands in the place of the main button, such as the bar of a lost connection.
 let pressable = $state(true);
 const steps = $derived(stepsOf({ camera, last: pressable ? last : null }));
-let at = $state(0);
-const index = $derived(Math.min(at, steps.length - 1));
-const now = $derived(steps[index] as Step);
+let at = $state<Step>('board');
+const now = $derived(nearest(steps, at));
+const index = $derived(steps.indexOf(now));
 const text = $derived(uk.tour.steps[now](fingers.current));
 const throwing = $derived(now === 'throw');
 const label = $derived(index < steps.length - 1 ? uk.tour.next : uk.tour.done);
@@ -106,18 +106,8 @@ async function enter() {
   }
 }
 
-function around(boxes: Box[]): Box | null {
-  if (boxes.length === 0) return null;
-  const [from, to] = [Math.min, Math.max];
-  return [
-    from(...boxes.map((box) => box[0])),
-    from(...boxes.map((box) => box[1])),
-    to(...boxes.map((box) => box[2])),
-    to(...boxes.map((box) => box[3])),
-  ];
-}
 const area = (selector: string) =>
-  around(
+  union(
     [...table().querySelectorAll(selector)]
       .map((node) => node.getBoundingClientRect())
       .filter((box) => box.width)
@@ -231,10 +221,10 @@ function leave() {
   onclose();
 }
 const back = () => {
-  at = Math.max(0, index - 1);
+  at = steps[index - 1] ?? now;
 };
 const go = () => {
-  if (index < steps.length - 1) at = index + 1;
+  at = steps[index + 1] ?? now;
 };
 const next = () => (index < steps.length - 1 ? go() : leave());
 

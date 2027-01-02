@@ -377,7 +377,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       }
       if (!due || !scene || table.asks()) return;
       due = false;
-      if (store.playing || !store.shown || !flies(store.shown)) return;
+      if (store.playing || store.waiting || !store.shown || !flies(store.shown)) return;
       const board = scene;
       untrack(() => fly(board).catch((error) => console.error('the flight failed', error)));
     });

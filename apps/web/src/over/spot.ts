@@ -4,6 +4,17 @@
 /** left, top, right, bottom in pixels of the window. */
 export type Box = readonly [number, number, number, number];
 
+/** The box around all of them, null when there are none. */
+export function union(boxes: readonly Box[]): Box | null {
+  if (boxes.length === 0) return null;
+  return [
+    Math.min(...boxes.map((box) => box[0])),
+    Math.min(...boxes.map((box) => box[1])),
+    Math.max(...boxes.map((box) => box[2])),
+    Math.max(...boxes.map((box) => box[3])),
+  ];
+}
+
 export interface Spot {
   x: number;
   y: number;

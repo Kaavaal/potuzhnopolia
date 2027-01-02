@@ -324,7 +324,7 @@ window and the live region come together.
 | «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
-| an open window, the tour, the flight | playback waits before its next event until it is over (`Pace.hold`). A window that asks holds every turn, the tour and the flight too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
+| an open window, the tour, the flight | playback waits before its next event until it is over (`Pace.hold`). A window that asks holds every turn, the flight too, and the tour in a game with one person, while with friends the tour holds nothing; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 | 15 s are left to the person | the queue is played to its end, so that they see what they decide. `session.ts` counts four times a second from the `leftMs` of `table`, by the clock of this page |
 
@@ -456,7 +456,8 @@ so the list is checked against the folder first.
 | `TOKEN_PATH` | to `scene/still.ts`: the still board draws the pieces with it, and `scene/` imports nothing of `table/` |
 | `money`, `plural`, accusative forms, group names, rules and toast texts | to `i18n/` and `table/`; every number in a text comes from `packages/rules`, every text is keyed by id |
 | `Pace`, `sleep`, `gate` of `src/table-core.js`, `table-fx-ui.js` | to `game/playback.ts`, typed |
-| placing of labels, toasts, the bubble and its tail, the hint, the tour, room for a card | to `over/` as functions with their numbers |
+| placing of labels, toasts, the bubble and its tail, the hint, room for a card | to `over/` as functions with their numbers |
+| placing of the tour's card | to `table/tour.ts` as a function with its numbers |
 | the listening half of `src/table-sound.js`, the facts and the picture of `src/table-finale.js` | to `listen/` and `finale/`; they hear events instead of wrapping functions of the page |
 | `trade/src/table-trade-core.js` | the valuation becomes `packages/rules/src/trade.ts`; the windows and texts of `table-trade.js` become components |
 

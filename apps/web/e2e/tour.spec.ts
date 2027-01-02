@@ -33,7 +33,7 @@ function offered(long = false): GameState {
 }
 
 // A room that holds `state`, and keeps what the page sends.
-async function open(page: Page, state: GameState, { still = true, yourSeat = 0 as 0 | null } = {}) {
+async function open(page: Page, state: GameState, { still = true, ready = true, yourSeat = 0 as 0 | null } = {}) {
   const acts: string[] = [];
   let room: { send(text: string): void; close(): void } | undefined;
   let version = 1;
@@ -58,7 +58,7 @@ async function open(page: Page, state: GameState, { still = true, yourSeat = 0 a
     });
   });
   await page.goto('/g/00000000-0000-4000-8000-000000000000');
-  await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(ready ? '.stage.ready' : '.burger')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   return {
     acts,
@@ -428,6 +428,83 @@ test('the light follows its control, and the step goes when the control does', a
   await expect(count(page)).toHaveText('3 з 3');
   await check(page, 'Меню');
   await expect(button(page, 'Готово')).toBeFocused();
+});
+
+// The 3D board comes only when the returned function is called.
+async function slowBoard(page: Page) {
+  let arrive = () => {};
+  const slow = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route(/\/table-scene\.js/, async (route) => {
+    await slow;
+    await route.continue();
+  });
+  return async () => {
+    arrive();
+    await expect(page.locator('.stage.ready canvas')).toBeAttached({ timeout: 30_000 });
+  };
+}
+const loseBoard = (page: Page) =>
+  page.evaluate(() =>
+    document.querySelector('canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(),
+  );
+
+for (const [title, before, after] of [
+  ['Гравці', '2 з 4', '2 з 5'],
+  ['Меню', '3 з 4', '4 з 5'],
+  ['Ваш хід', '4 з 4', '5 з 5'],
+] as const) {
+  test(`the 3D board that comes and goes leaves the person on «${title}»`, async ({ page }) => {
+    const arrive = await slowBoard(page);
+    const room = await open(page, alone(), { still: false, ready: false });
+    await again(page);
+    for (let n = 1; n < Number(before[0]); n++) await page.keyboard.press('ArrowRight');
+    await expect(count(page)).toHaveText(before);
+    await arrive();
+    await expect(count(page)).toHaveText(after);
+    await check(page, title);
+    if (title === 'Ваш хід') await expect(roll(page)).toBeFocused();
+    await loseBoard(page);
+    await expect(count(page)).toHaveText(before);
+    await check(page, title);
+    if (title !== 'Ваш хід') return;
+    await expect(roll(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => room.acts).toEqual(['roll']);
+  });
+}
+
+test('the step of the camera gives way to the menu when the 3D board is lost', async ({ page }) => {
+  await open(page, alone(), { still: false });
+  for (let n = 0; n < 2; n++) await page.keyboard.press('ArrowRight');
+  await check(page, 'Ближче й далі');
+  await loseBoard(page);
+  await expect(count(page)).toHaveText('3 з 4');
+  await check(page, 'Меню');
+  await page.keyboard.press('ArrowLeft');
+  await check(page, 'Гравці');
+});
+
+test('the throw that ends a tour opened before the 3D board came starts no flight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const arrive = await slowBoard(page);
+  const state = alone({ round: 1, deeds: {} });
+  const seats = state.seats.map((seat) => ({ ...seat, position: 0 }));
+  const room = await open(page, { ...state, seats }, { still: false, ready: false });
+  await again(page);
+  await arrive();
+  await expect(count(page)).toHaveText('1 з 5');
+  for (let n = 0; n < 4; n++) await page.keyboard.press('ArrowRight');
+  await check(page, 'Ваш хід');
+  await page.waitForTimeout(500);
+  await roll(page).click();
+  await expect(tour(page)).toHaveCount(0);
+  await expect.poll(() => room.acts).toEqual(['roll']);
+  // The room has not answered yet.
+  await page.waitForTimeout(500);
+  await expect(button(page, 'Пропустити політ над країною')).toHaveCount(0);
+  await expect(roll(page)).toBeVisible();
 });
 
 test('a window that opens by itself takes its place', async ({ page }) => {
