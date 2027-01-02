@@ -155,6 +155,28 @@ describe('the subscriber', () => {
     );
   });
 
+  it('after a snapshot says the standing bid, and nothing of what the seats did before it', () => {
+    const before: GameEvent[] = [
+      events[0] as GameEvent,
+      { type: 'bidAsked', seat: ME },
+      { type: 'bidPlaced', seat: ME, space: 5, amount: 1_000_000 },
+      { type: 'bidAsked', seat: 3 },
+    ];
+    // Another bid of the same price stands now.
+    const state = bidding({ price: 1_000_000, leader: 3 });
+    const heardAfter = (event: GameEvent) => {
+      const { store, subscriber } = play(before, { quick: true });
+      subscriber.snapshot?.(state, []);
+      store.heard = 'Калач забирає Київстар';
+      subscriber.hear(event, state, state);
+      return plain(store.heard);
+    };
+    expect(heardAfter({ type: 'bidAsked', seat: ME })).toBe(
+      'Калач ставить 1 000 000 гривень. Ваша черга: підняти до 1 200 000 гривень або пас',
+    );
+    expect(heardAfter({ type: 'auctionWon', seat: 3, space: 5, amount: 1_000_000 })).toBe('Калач забирає Київстар');
+  });
+
   // AC-22 on the screen: the same states from the last events as from hearing them.
   it('knows after a reload what each seat did last, and forgets it with the next auction', () => {
     const { store, subscriber, state } = play(events);

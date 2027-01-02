@@ -73,6 +73,8 @@ export function auction(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
       news = [];
     },
     snapshot(_state, recent) {
+      news = [];
+      heard = 0;
       store.bids = recent.reduce(bidsAfter, {});
     },
   };

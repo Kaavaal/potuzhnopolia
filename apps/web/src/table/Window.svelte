@@ -37,13 +37,17 @@ function leave() {
 // A button that goes off or away under the focus gives it to what is left beside it, else to the title: a window that
 // waits for an answer keeps the keyboard.
 const ON = 'button:enabled, input:enabled';
+const gone = (node: Element) => !node.isConnected || node.matches(':disabled');
 function held(dialog: HTMLDialogElement) {
   let last: Element | null = null;
+  // What has the focus in place of one that went, and since when.
+  let given: Element | null = null;
+  let since = 0;
   const keep = () => {
     const at = document.activeElement;
     if (at !== document.body && !at?.matches(':disabled')) return;
     // A press beside everything takes the focus away too, and nothing is lost by it.
-    if (last?.isConnected && !last.matches(':disabled')) return;
+    if (last && !gone(last)) return;
     let near = last?.isConnected ? last : null;
     while (near && near !== dialog && !near.querySelector(ON)) near = near.parentElement;
     const title = dialog.querySelector('h2') as HTMLElement;
@@ -52,14 +56,34 @@ function held(dialog: HTMLDialogElement) {
     next?.focus({ preventScroll: true });
   };
   const seen = ({ target }: FocusEvent) => {
+    given = last && gone(last) ? (target as Element) : null;
+    since = performance.now();
     last = target as Element;
   };
+  // A key that is still down, or comes down twice, was meant for the one that went. The mouse aims at what it presses.
+  const early = (event: KeyboardEvent | MouseEvent) => {
+    if (event.target !== given) return;
+    const soon = performance.now() - since < SETTLES_IN;
+    if (event instanceof KeyboardEvent) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!soon && !event.repeat) {
+        given = null;
+        return;
+      }
+    } else if (event.detail > 0 || !soon) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   dialog.addEventListener('focusin', seen);
+  dialog.addEventListener('keydown', early, true);
+  dialog.addEventListener('click', early, true);
   const changes = new MutationObserver(keep);
   changes.observe(dialog, { subtree: true, childList: true, attributeFilter: ['disabled'] });
   return () => {
     changes.disconnect();
     dialog.removeEventListener('focusin', seen);
+    dialog.removeEventListener('keydown', early, true);
+    dialog.removeEventListener('click', early, true);
   };
 }
 

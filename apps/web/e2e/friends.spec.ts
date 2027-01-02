@@ -294,6 +294,20 @@ test('the host starts with the keyboard alone', async ({ page }) => {
   await expect(page.locator('.roll')).toBeEnabled();
 });
 
+test('a double Enter on «Почати» starts the game and does not leave the table', async ({ page }) => {
+  const { heard } = await room(page, gathering(0, 2));
+  const start = page.getByRole('button', { name: uk.friends.start });
+  await page.keyboard.press('Tab');
+  await expect(start).toBeFocused();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(start).toBeDisabled();
+  await expect(page.getByRole('button', { name: uk.connection.home })).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/g/${GAME}$`));
+  expect(heard.filter(({ type }) => type === 'start')).toHaveLength(1);
+});
+
 const BOT_ROLLS: GameEvent[] = [
   { type: 'rolled', seat: 2, dice: [1, 2] },
   { type: 'turnStarted', seat: 0, round: 8 },

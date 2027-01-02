@@ -2,7 +2,6 @@
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
 import { type GameEvent, type GameState, holdsDistrict, type SeatId, type Trade } from '@game/rules';
 import { firstSeats } from '../finale/result.js';
-import type { Pace } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { RecapRow } from '../game/view.js';
@@ -11,7 +10,6 @@ import { type Who, who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { CARD_TEXT } from '../talk/places.js';
 import { collectedBy, placeAcc, placeName, sideText } from './board.js';
-import { spoken } from './spoken.js';
 
 export function journalLine(
   event: GameEvent,
@@ -99,16 +97,17 @@ export function journalLine(
 
 // A row and what the live region says of it, with the sums in full.
 interface Line {
+  // The last one it tells of.
+  event: GameEvent;
   row: RecapRow;
   live: string;
   // The place of a row that tells of floors.
   built?: number;
   // The event that decided it, when it may have been the person's.
   by?: GameEvent;
-  // The live region said it when it happened.
-  said?: boolean;
 }
-const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): Line => ({
+const line = (event: GameEvent, seat: SeatId, text: (sum: (amount: number) => string) => string): Line => ({
+  event,
   row: { seat, text: text(money), full: text(inFull), sum: 0 },
   live: text(inFull),
 });
@@ -129,7 +128,7 @@ const STAND_IN: readonly GameEvent['type'][] = [
   'floorSold',
 ];
 
-export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Subscriber {
+export function journal(store: Store): Subscriber {
   let rows: Line[] = [];
   // The forced sales of one seat come in a row and make one line of the recap.
   let sales: { seat: SeatId; total: number; row: number } | null = null;
@@ -148,7 +147,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
     ].join('. ');
     const sum = to === me ? give.cash - take.cash : 0;
     const live = sum ? `${text}. ${sum > 0 ? uk.trade.youGet : uk.trade.youGive} ${inFull(Math.abs(sum))}` : text;
-    rows.push({ row: { seat: from, text, full: text, sum }, live, by });
+    rows.push({ event: by, row: { seat: from, text, full: text, sum }, live, by });
   }
 
   function recap(event: GameEvent, after: GameState) {
@@ -156,7 +155,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
     if (me !== null && event.type === 'tradeAccepted') return swapped(event, event.trade, after, me);
     // The stand-in says no for the person.
     if (me !== null && event.type === 'tradeDeclined' && event.trade.to === me) {
-      rows.push({ ...line(me, (sum) => journalLine(event, after, me, sum) ?? ''), by: event });
+      rows.push({ ...line(event, me, (sum) => journalLine(event, after, me, sum) ?? ''), by: event });
       return;
     }
     if (me === null || !('seat' in event)) return;
@@ -174,7 +173,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
         announce(after);
       } else if (STAND_IN.includes(event.type)) {
         const by = (event.type === 'auctionWon' && bid) || event;
-        rows.push({ ...line(me, (sum) => journalLine(event, after, me, sum) ?? ''), by });
+        rows.push({ ...line(event, me, (sum) => journalLine(event, after, me, sum) ?? ''), by });
       }
       return;
     }
@@ -182,7 +181,11 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
       case 'rentPaid':
         if (event.to === me) {
           const text = uk.recap.paidYou(other.name, placeAcc(event.space));
-          rows.push({ row: { seat, text, full: text, sum: event.amount }, live: `${text} ${inFull(event.amount)}` });
+          rows.push({
+            event,
+            row: { seat, text, full: text, sum: event.amount },
+            live: `${text} ${inFull(event.amount)}`,
+          });
         }
         return;
       case 'deedBought':
@@ -190,7 +193,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
         const place = placeAcc(event.space);
         const whole = holdsDistrict(after, seat, event.space) ? `, ${uk.recap.wholeDistrict}` : '';
         rows.push(
-          line(seat, (sum) =>
+          line(event, seat, (sum) =>
             event.type === 'deedBought'
               ? `${uk.recap.bought(other.name, place, sum(event.price))}${whole}`
               : `${uk.recap.won(other.name, place, sum(event.amount))}${whole}`,
@@ -201,7 +204,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
       // One row a place, with what stands there now.
       case 'floorBuilt': {
         const floors = uk.card.floors(after.deeds[event.space]?.floors ?? 0);
-        const told = line(seat, () => uk.recap.built(other.name, placeAcc(event.space), floors));
+        const told = line(event, seat, () => uk.recap.built(other.name, placeAcc(event.space), floors));
         const at = rows.findIndex(({ row, built }) => row.seat === seat && built === event.space);
         rows[at < 0 ? rows.length : at] = { ...told, built: event.space };
         return;
@@ -211,11 +214,11 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
         if (sales?.seat !== seat) sales = { seat, total: 0, row: rows.length };
         sales.total += event.amount;
         const { total, row } = sales;
-        rows[row] = line(seat, (sum) => uk.toast.sold(other, sum(total)));
+        rows[row] = line(event, seat, (sum) => uk.toast.sold(other, sum(total)));
         return;
       }
       case 'wentBankrupt':
-        rows.push(line(seat, () => uk.toast.bankrupt(other)));
+        rows.push(line(event, seat, () => uk.toast.bankrupt(other)));
     }
   }
 
@@ -228,7 +231,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
     );
     store.recap = told.map(({ row }) => row);
     // Who was away has heard nothing of it.
-    const news = told.filter(({ said }) => store.missed || !said);
+    const news = told.filter(({ event }) => store.missed || !store.said.has(event));
     if (!store.away) store.heard = [uk.recap.yourTurn(name), ...news.map(({ live }) => `${live}.`)].join(' ');
     if (!store.missed) rows = [];
   }
@@ -238,12 +241,7 @@ export function journal(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
     hear(event, _shown, after) {
       const said = journalLine(event, after, store.yourSeat);
       if (said) store.journal = [said, ...store.journal];
-      const before = rows;
-      const known = new Set(rows);
       recap(event, after);
-      if (rows === before && spoken(event, pace, store.yourSeat)) {
-        for (const row of rows) if (!known.has(row)) row.said = true;
-      }
     },
     snapshot(state, recent) {
       rows = [];
