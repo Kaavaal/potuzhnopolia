@@ -9,7 +9,7 @@
 /** @typedef {import('@game/rules').BotProfile} BotProfile */
 /** @typedef {import('@game/rules').Piece} Piece */
 /** @typedef {'buy' | 'refuse' | 'start' | 'build' | 'payYou' | 'rentYou' | 'cardPlus' | 'cardMinus' | 'park' | 'low' |
- *   'youThink' | 'youBold' | 'tow' | 'group' | 'bankrupt' | 'win'} TalkEvent */
+ *   'youThink' | 'youBold' | 'tow' | 'group' | 'bankrupt' | 'win' | 'deal' | 'noDeal' | 'turnedDown'} TalkEvent */
 // Jokes about the piece a bot got this time, without gender; `call` is said to the person about theirs while they think.
 // All voices share them, so here the steady one may have an exclamation mark.
 /** @type {Readonly<Record<Piece, { call: string } & Partial<Record<TalkEvent, readonly string[]>>>>} */
@@ -111,6 +111,13 @@ export const TALK = {
     bankrupt: ['Усе. Зате чеки всі на місці.', 'Конверти порожні. Лишаю їх вам.'],
     win: ['Перемога. Можна купити диван.', 'Виграла?! Відкладу радість на потім.'],
     youBold: ['Ой. Я після такого не спала б.', 'Я відвернулася. Скажете, коли все.'],
+    deal: [
+      'По руках. Тільки не загубіть чек.',
+      'Помінялися. Удома ще раз перерахую.',
+      'Ох, погодилася. Серце калатає.',
+    ],
+    noDeal: ['Дякую, ні. Мені своє рідніше.', 'Ні. Я ще першу ціну не пережила.'],
+    turnedDown: ['Розумію. Я б теж подумала.', 'Добре. Сховаю пропозицію в конверт.'],
   },
   steady: {
     buy: [
@@ -175,6 +182,9 @@ export const TALK = {
     bankrupt: ['Википів. Дякую за компанію.', 'Усе. Чашку заберу, решту лишаю.'],
     win: ['Перемога. Тепер балкон.', 'Виграв. Ставлю каву на всіх.'],
     youBold: ['Ого. Каску вдягли?', 'Сміливо. Я аж чашку поставив.'],
+    deal: ['По руках. Чай за мною.', 'Домовилися. Полицю вже звільнив.'],
+    noDeal: ['Ні. Навіть із печивом ні.', 'Пропускаю. Полиця зайнята.'],
+    turnedDown: ['Гаразд. Чай однаково вистигає.', 'Ні то ні. Піду далі лагодити кран.'],
   },
   bold: {
     buy: [
@@ -234,7 +244,17 @@ export const TALK = {
     bankrupt: ['Продається імперія! Недорого!', 'Банкрут! Зате як красиво!'],
     win: ['Я репетирував цю промову!', 'Я ж казав! Кому? Усім!'],
     youBold: ['Нарешті хтось як я!', 'Сильно! Я б так само, але гучніше!'],
+    deal: ['Угода століття! Тисни руку!', 'По руках! Історія нас запам’ятає!'],
+    noDeal: ['Ха! Я вартий більшого!', 'Ні! Великі люди не здаються!'],
+    turnedDown: ['Ти ще пошкодуєш! Я зачекаю!', 'Гаразд! Велич не поспішає!'],
   },
+};
+// Stands in the window of a bot's offer to the person, under the title.
+/** @type {Readonly<Record<BotProfile, string>>} */
+export const OFFER_LINE = {
+  cautious: 'Я довго рахувала. Може, поміняємося?',
+  steady: 'Є думка. Без поспіху, під чай.',
+  bold: 'Слухай сюди! Є угода століття!',
 };
 // Said by a bot right after another bot's line about the same event.
 /** @type {Readonly<Record<BotProfile, Partial<Record<TalkEvent, readonly string[]>>>>} */

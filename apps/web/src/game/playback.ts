@@ -152,8 +152,12 @@ export const endsTurn = ({ type }: GameEvent) => type === 'turnStarted' || type 
 export const waitsAfterTurn = ({ shown, yourSeat }: Store, pace: Pace) =>
   pace.stops && yourSeat !== null && shown !== null && isBot(shown, shown.turn);
 
-// Who decided what the event shows: a bid is its seat's, all else belongs to the seat in turn.
-function decider(event: GameEvent, { turn }: GameState) {
+// Who decided what the event shows: a bid is its seat's, the answer to a bot's offer is of the seat it was made to, all
+// else belongs to the seat in turn.
+function decider(event: GameEvent, state: GameState) {
+  const { turn } = state;
+  if (event.type === 'tradeAccepted' || event.type === 'tradeDeclined')
+    return isBot(state, turn) ? event.trade.to : turn;
   return event.type === 'bidAsked' || event.type === 'bidPlaced' || event.type === 'bidPassed' ? event.seat : turn;
 }
 

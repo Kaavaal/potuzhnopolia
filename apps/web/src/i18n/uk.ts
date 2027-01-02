@@ -11,6 +11,9 @@ export function plural(n: number, one: string, few: string, many: string): strin
 
 const places = (n: number) => `${n} ${plural(n, 'місце', 'місця', 'місць')}`;
 const rounds = (n: number) => `${n} ${plural(n, 'коло', 'кола', 'кіл')}`;
+// «Аврору, Фору і 600 тис ₴».
+export const list = (words: string[]) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} і ${words.at(-1)}`;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // «Ви платите» for the own seat, «Бублик платить» for any other.
 const does = (who: Who, you: string, other: string) => `${who.name} ${who.you ? you : other}`;
@@ -525,5 +528,114 @@ export const uk = {
     toPound: 'На штрафмайданчик, без зарплати',
     waitFree: 'Перечекати безкоштовно, але без кидка. Наступного ходу ви вільні',
     poor: (fine: string, cash: string) => `Щоб кинути зараз, потрібно ${fine}, а у вас ${cash}`,
+  },
+
+  // Trade (design-spec.md section 17). `places` and `sets` are lists in words, `sets` with their quotes.
+  trade: {
+    title: 'Обмін',
+    about: 'запропонувати гравцеві',
+    offer: 'Запропонувати обмін',
+    // Why it is closed.
+    ownTurn: 'у свій хід, до кидка',
+    nextRound: 'наступний у новому колі',
+    over: 'гру завершено',
+    closed: (why: string) => `Обмін: ${why}`,
+    floors: 'У районі є поверхи, такі місця не міняють',
+
+    // The person's window.
+    close: 'Закрити обмін',
+    partner: 'З ким міняємося',
+    sides: 'Бік обміну',
+    want: 'Я хочу',
+    give: 'Я даю',
+    nothingYet: 'поки нічого',
+    has: (who: Who, sum: string) => `у ${who.of} ${sum}`,
+    price: 'ціна',
+    untradable: 'не міняють',
+    completes: 'збере район',
+    lacks: (who: Who) => `бракує ${who.to}`,
+    lacksSign: 'бракує',
+    spoken: {
+      price: (sum: string) => `ціна ${sum}`,
+      completes: 'збере вам район',
+      lacks: (who: Who) => `останнє в районі для ${who.of}`,
+      floors: 'не міняють: у районі є поверхи',
+    },
+    theyHaveNone: (who: Who) => `У ${who.of} ще немає місць. Можна продати своє.`,
+    youHaveNone: 'У вас ще немає місць. За чуже можна дати гроші.',
+    cash: 'і гроші:',
+    noCash: 'без грошей',
+    broke: (who: Who) => `у ${who.of} немає грошей`,
+    less: 'Менше на 100 тисяч гривень',
+    more: 'Більше на 100 тисяч гривень',
+    cashWanted: (who: Who) => `Гроші, які я хочу від ${who.of}`,
+    cashGiven: 'Гроші, які я даю',
+
+    // The answer before the offer is sent.
+    choose: 'Оберіть місце, яке хочете',
+    chooseOwn: 'Оберіть місце, яке продасте',
+    chooseAbout: 'Відповідь побачите ще до пропозиції',
+    nothing: 'Міняти поки нічого',
+    nothingAbout: 'Купіть перше місце або оберіть іншого гравця',
+    addPlace: 'Додайте хоча б одне місце',
+    short: (who: Who, sum: string) => `${capital(who.to)} замало, бракує ${sum}`,
+    needs: (who: Who, sum: string) => `${capital(who.to)} замало, треба ${sum}`,
+    atMost: (who: Who, sum: string) => `${who.name} дасть не більше ніж ${sum}`,
+    noMoney: (who: Who) => `${who.name} грошей не додасть`,
+    agrees: (who: Who) => `${who.name} погодиться`,
+    agreesFor: (who: Who, sum: string) => `${who.name} погодиться, вистачить і ${sum}`,
+    agreesAndPays: (who: Who, sum: string) => `${who.name} погодиться й доплатить до ${sum}`,
+    agreesFree: (who: Who) => `${who.name} погодиться і без грошей`,
+    friend: (who: Who) => `${who.name} побачить пропозицію й відповість`,
+    away: (who: Who) => `${capital(who.of)} немає за столом, обмін зачекає`,
+    youCollect: (sets: string) => `Ви зберете ${sets}`,
+    theyCollect: (who: Who, sets: string) => `${who.name} збере ${sets}`,
+    youBreak: (sets: string) => `Ви розіб’єте ${sets}`,
+    cashLeft: (sum: string) => `У вас лишиться ${sum}`,
+    cashWillBe: (sum: string) => `У вас буде ${sum}`,
+    yourCash: (sum: string) => `У вас ${sum}`,
+    addToCash: 'Додайте до грошей місце',
+    notEnough: 'ваші місця цього не покриють',
+
+    // The button that helps, and the one that sends.
+    add: (what: string) => `Додати ${what}`,
+    giveOnly: (sum: string) => `Дати лише ${sum}`,
+    giveInstead: (sum: string) => `Дати ${sum}`,
+    ask: (sum: string) => `Просити ${sum}`,
+    askMore: (sum: string) => `Попросити ${sum}`,
+    askNothing: 'Не просити грошей',
+    noCashNeeded: 'Прибрати гроші',
+    clear: 'Очистити',
+    send: 'Запропонувати',
+    sendAnyway: 'Усе одно запропонувати',
+
+    // An offer to the person.
+    offered: (name: string) => `${name} пропонує обмін`,
+    youGive: 'Ви даєте',
+    youGet: 'Ви отримуєте',
+    nothingHere: 'нічого',
+    doubled: (sets: string) => `${sets}, оренда там подвоїться`,
+    youLose: (sets: string) => `Ви втратите повний район ${sets}`,
+    theyLose: (who: Who, sets: string) => `${who.name} втратить повний район ${sets}`,
+    theyWillHave: (who: Who, sum: string) => `${who.name} матиме ${sum}`,
+    accept: 'Погодитись',
+    decline: 'Ні, дякую',
+
+    // What came of it, and the same in the journal.
+    agreed: (name: string) => `${name}: по руках!`,
+    swapped: (a: Who, b: Who) => `${a.name} і ${b.name} помінялися`,
+    swappedWithYou: (who: Who) => `${who.name} і ви обмінялися`,
+    collected: (who: Who, sets: string) => (who.you ? `Ви зібрали ${sets}. Потужно!` : `${who.name} збирає ${sets}`),
+    gets: (who: Who, what: string) => `${does(who, 'отримуєте', 'отримує')} ${what}`,
+    gives: (who: Who, what: string) => `${does(who, 'віддаєте', 'віддає')} ${what}`,
+    refuses: (who: Who) => `${does(who, 'відмовляєтеся', 'відмовляється')} від обміну`,
+    refused: (who: Who) => `${who.name} відмовляється`,
+    refusedNote: 'Нова пропозиція в наступному колі',
+    proposes: (from: Who, to: Who) => `${does(from, 'пропонуєте', 'пропонує')} ${to.to} обмін`,
+    done: (parts: string[]) => `Обмін: ${parts.join(', ')}`,
+    // In the middle of a line.
+    got: (who: Who, what: string) => `${who.you ? 'ви отримуєте' : `${who.name} отримує`} ${what}`,
+    swap: (give: string, take: string) =>
+      give && take ? `${give} за ${take}` : take ? `${take} задарма` : `${give} у подарунок`,
   },
 };

@@ -77,8 +77,10 @@ const CHOICE: Choice = {
   deedSold: none,
   wentBankrupt: ({ seat }) => [seat, { event: 'bankrupt' }],
   tradeProposed: none,
-  tradeAccepted: none,
-  tradeDeclined: none,
+  // Of two bots the one that was asked.
+  tradeAccepted: ({ trade: { from, to } }, after) => [after.seats[to]?.bot ? to : from, { event: 'deal' }],
+  tradeDeclined: ({ trade: { from, to } }, after) =>
+    after.seats[to]?.bot ? [to, { event: 'noDeal' }] : [from, { event: 'turnedDown' }],
   turnStarted: none,
   // The winner's line stands in the result (finale/line.ts).
   gameFinished: none,

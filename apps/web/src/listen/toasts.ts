@@ -10,7 +10,8 @@ import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { CARD_TEXT, TAX_TEXT } from '../talk/places.js';
-import { districtName, placeAcc, placeId, placeName, placeShort } from './board.js';
+import { collectedBy, districtName, placeAcc, placeId, placeName, placeShort, sideText } from './board.js';
+import { journalLine } from './journal.js';
 
 type Sum = (amount: number) => string;
 
@@ -46,10 +47,9 @@ const TIMES: Record<GameEvent['type'], [number, number]> = {
   floorBuilt: [650, 1100],
   // Said by the build bar.
   buildStarted: SILENT,
-  // Their toasts come with slice 8.
-  tradeProposed: SILENT,
-  tradeAccepted: SILENT,
-  tradeDeclined: SILENT,
+  tradeProposed: [650, 1100],
+  tradeAccepted: [900, 1300],
+  tradeDeclined: [650, 1200],
 };
 const AT: Partial<Record<GameEvent['type'], Toast['at']>> = {
   rolled: 'dice',
@@ -151,11 +151,34 @@ export function toastFor(
       // A bot's floor is told with its name and in its colour.
       return { title, ...(event.seat !== yourSeat && { note: by(event.seat).name, seat: event.seat }) };
     }
-    // Their toasts come with slice 8.
+    case 'tradeProposed': {
+      const { from, to, give, take } = event.trade;
+      // The one who is asked has the window, the one who asks has just closed theirs.
+      if (from === yourSeat || to === yourSeat) return null;
+      return {
+        title: uk.trade.proposes(by(from), by(to)),
+        note: uk.trade.swap(sideText(give, sum), sideText(take, sum)),
+      };
+    }
+    case 'tradeAccepted': {
+      const { from, to, give, take } = event.trade;
+      const [a, b] = [by(from), by(to)];
+      // Said of the person, and of a deal of the others of who offered it.
+      const [one, got, gave] = b.you ? [b, give, take] : [a, take, give];
+      const text = sideText(got, sum);
+      return {
+        title: a.you || b.you ? uk.trade.agreed((a.you ? b : a).name) : uk.trade.swapped(a, b),
+        note:
+          collectedBy(event.trade, after, yourSeat).join('. ') ||
+          (text ? uk.trade.gets(one, text) : uk.trade.gives(one, sideText(gave, sum))),
+      };
+    }
+    case 'tradeDeclined': {
+      const { from, to } = event.trade;
+      if (from === yourSeat) return { title: uk.trade.refused(by(to)), note: uk.trade.refusedNote };
+      return { title: uk.trade.refuses(by(to)) };
+    }
     case 'buildStarted':
-    case 'tradeProposed':
-    case 'tradeAccepted':
-    case 'tradeDeclined':
       return null;
   }
 }
@@ -206,6 +229,11 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   function say(event: GameEvent, after: GameState) {
     const said = toastFor(event, after, store.yourSeat, money);
     const live = toastFor(event, after, store.yourSeat, inFull);
+    // A whole district takes the place of the sums on the toast; the live region says both.
+    if (live && event.type === 'tradeAccepted') {
+      const deal = journalLine(event, after, store.yourSeat);
+      live.note = [deal, ...collectedBy(event.trade, after, store.yourSeat)].join('. ');
+    }
     return said && live ? show(event.type, said, live) : undefined;
   }
 
