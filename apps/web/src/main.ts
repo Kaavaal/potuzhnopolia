@@ -11,11 +11,16 @@ document.title = uk.title;
 const app = document.getElementById('app') as HTMLElement;
 
 let leave = () => {};
+function play(opened: ReturnType<typeof openGame>) {
+  leave = opened.leave;
+  // For the console and the tests: `opened.view` is what the page knows, `opened.scene` the board.
+  if (import.meta.env.DEV) Object.assign(window, { opened });
+}
 function show() {
   leave();
   const gameId = /^\/g\/([0-9a-f-]{36})$/.exec(location.pathname)?.[1];
   if (gameId) {
-    leave = openGame(gameId, app).leave;
+    play(openGame(gameId, app));
   } else {
     const start = mount(Start, { target: app });
     leave = () => void unmount(start);
@@ -26,10 +31,7 @@ function show() {
 const recorded = import.meta.env.DEV ? new URLSearchParams(location.search).get('recorded') : null;
 if (recorded !== null) {
   void import('../test/helpers/recorded.js').then(({ recordedRoom }) => {
-    const opened = openGame('recorded', app, recordedRoom(Number(recorded)));
-    leave = opened.leave;
-    // For the console and the tests: `opened.view` is what the page knows, `opened.scene` the board.
-    Object.assign(window, { opened });
+    play(openGame('recorded', app, recordedRoom(Number(recorded))));
   });
 } else {
   show();

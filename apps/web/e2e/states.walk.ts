@@ -15,6 +15,16 @@ import { misfits } from './misfits.js';
 import { BUBLYK, offered, open as openTrade, ROZETKA, table as trading } from './trades.js';
 import { moment } from './windows.helpers.js';
 
+// What a check may read of the 3D board: the pieces are parts of it with the kind and the space they stand on.
+interface Part {
+  visible: boolean;
+  userData: { token?: string; tile?: number };
+}
+declare const opened: {
+  scene?: { world?: { root: { parent: { traverse(look: (part: Part) => void): void } } } };
+  view: { shown: GameState | null };
+};
+
 const FOLDER = fileURLToPath(new URL('../../../docs/design/screens/states/', import.meta.url));
 // The larger windows are drawn smaller: a picture is to be looked at, not measured.
 const SIZES = [
@@ -43,7 +53,22 @@ for (const [width, height, scale] of SIZES) {
     test.use({ viewport: { width, height } });
     let cdp: CDPSession | undefined;
 
+    // The seats in the game whose piece is not in sight on its space.
+    const astray = (page: Page) =>
+      page.evaluate(() => {
+        const { scene, view } = 'opened' in window ? opened : {};
+        if (!scene?.world || !view?.shown) return [];
+        const standing = new Set<string>();
+        scene.world.root.parent.traverse(({ visible, userData: { token, tile } }) => {
+          if (visible && token) standing.add(`${token} ${tile}`);
+        });
+        return view.shown.seats
+          .filter(({ bankrupt, piece, position }) => !bankrupt && !standing.has(`${piece} ${position}`))
+          .map(({ id }) => id);
+      });
+
     async function keep(page: Page, name: string) {
+      expect.soft(await astray(page), `${name}: the pieces`).toEqual([]);
       cdp ??= await page.context().newCDPSession(page);
       const { data } = await cdp.send('Page.captureScreenshot', {
         format: 'webp',
@@ -91,6 +116,19 @@ for (const [width, height, scale] of SIZES) {
       };
     }
     const ready = (page: Page) => expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 40_000 });
+
+    // The person comes to a rent that takes more than their cash.
+    async function short(page: Page, say: (...messages: object[]) => void, deeds: GameState['deeds'], cash: number) {
+      const poor = moment({ deeds }, true);
+      for (const space of [37, 39]) poor.deeds[space] = { owner: 1, floors: 5 };
+      poor.seats = poor.seats.map((seat) => (seat.id === 0 ? { ...seat, position: 36, cash } : seat));
+      say(snapshot(poor), table(null));
+      await ready(page);
+      await page.clock.runFor(SETTLED);
+      say(events(1, ...apply(poor, 0, { type: 'roll' }, { dice: [1, 2], card: 'grandma', nerve: 100 }).events));
+      await page.clock.runFor(15_000);
+      await expect(page.locator('#sale-title')).toBeVisible();
+    }
 
     test('the start screen', async ({ page }) => {
       let answer = (_status: number) => {};
@@ -301,21 +339,9 @@ for (const [width, height, scale] of SIZES) {
       await draw(moment({ phase: 'build', deeds: dealt([6, 8, 9, 31, 32, 34]) }, true));
       await expect(page.locator('.build')).toBeVisible();
       await keep(page, 'game-build');
-      for (const [name, deeds] of [
-        ['sale', dealt([6, 8, 9, 5, 15], [37, 39])],
-        ['bankrupt', dealt([5], [37, 39])],
-      ] as const) {
-        const poor = moment({ deeds }, true);
-        for (const space of [37, 39]) poor.deeds[space] = { owner: 1, floors: 5 };
-        poor.seats = poor.seats.map((seat) => (seat.id === 0 ? { ...seat, position: 36, cash: 17_000_000 } : seat));
-        if (name === 'bankrupt') poor.seats = poor.seats.map((seat) => (seat.id ? seat : { ...seat, cash: 100_000 }));
-        await draw(poor);
-        say(events(1, ...apply(poor, 0, { type: 'roll' }, { dice: [1, 2], card: 'grandma', nerve: 100 }).events));
-        await page.clock.runFor(15_000);
-        await expect(page.locator('#sale-title')).toBeVisible();
-        await keep(page, `game-${name}`);
-        await page.locator('dialog .primary').click();
-      }
+      await short(page, say, dealt([6, 8, 9, 5, 15], [37, 39]), 17_000_000);
+      await keep(page, 'game-sale');
+      await page.locator('dialog .primary').click();
 
       // With friends.
       for (const [name, { say: messages, text }] of Object.entries(MOMENTS)) {
@@ -346,6 +372,13 @@ for (const [width, height, scale] of SIZES) {
       await page.clock.runFor(10_000);
       await expect(page.getByText(uk.connection.gone)).toBeVisible();
       await keep(page, 'game-gone');
+    });
+
+    // On a page of its own: a piece that has left the board does not come back.
+    test('the person goes bankrupt', async ({ page }) => {
+      const { say } = await room(page);
+      await short(page, say, dealt([5], [37, 39]), 100_000);
+      await keep(page, 'game-bankrupt');
     });
 
     for (const name of WATCHING) {
