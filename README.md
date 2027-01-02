@@ -36,6 +36,11 @@ pnpm test:game   # цілі партії в Chromium проти справжнь
 pnpm lint:api    # контракт openapi.yaml
 ```
 
+`BROWSER=webkit` або `BROWSER=firefox` перед `pnpm test:game` чи `pnpm --filter @game/web test:browser` (екрани гри без
+сервера) проганяє ті самі тести в іншому рушії. Перед першим разом його треба поставити:
+`pnpm --filter @game/web exec playwright install webkit firefox`. Без змінної і в CI працює Chromium. WebKit від Playwright це
+не Safari: у самому Safari гру перевіряють руками.
+
 Інший порт задає змінна `PORT`. `CHANCE_SEED` робить кидки й картки повторюваними.
 
 ## Де що лежить

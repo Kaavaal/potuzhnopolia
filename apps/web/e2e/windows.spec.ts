@@ -2,7 +2,7 @@
 import type { GameState } from '@game/rules';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { table } from './auctions.js';
-import { launched, test } from './engine.js';
+import { asksChromium, launched, test } from './engine.js';
 import { moment, showing } from './windows.helpers.js';
 
 test.use({
@@ -331,7 +331,8 @@ test('the rules of the game that is played', async ({ page }) => {
 test('the rules from the start screen', async ({ page }) => {
   await page.goto('/');
   const ask = page.getByRole('button', { name: 'Правила' });
-  await ask.click();
+  // By the key: in WebKit a press of the mouse gives a button no focus that could come back.
+  await ask.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Правила' }).locator('li')).toHaveCount(8);
   await esc(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -512,6 +513,7 @@ for (const [width, height] of [
 }
 
 test('twenty times the places leave nothing behind', async ({ page }) => {
+  test.skip(...asksChromium);
   await showing(page, moment());
   const cdp = await page.context().newCDPSession(page);
   const counted = async () => {

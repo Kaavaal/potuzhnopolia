@@ -569,4 +569,8 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 | look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |
 | by hand | a real iPhone and an Android phone, VoiceOver | touch, frame rate, reading order, sound |
 
+`BROWSER=webkit` or `BROWSER=firefox` before either command of the browser tests runs them in that engine; without it, and in CI,
+it is Chromium. `e2e/engine.ts` keeps what differs: how WebGL is turned off, the key that goes from control to control, and what
+only Chromium can be asked.
+
 Playwright's WebKit is not Safari: the last check of slice 10 is in Safari itself.

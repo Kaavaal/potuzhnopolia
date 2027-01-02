@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
 import { SEAT_COLORS } from '../src/scene/index.js';
 import { ENDS as AUCTIONS, GAME, open, still } from './auctions.js';
+import { AIR, asksChromium, TAB } from './engine.js';
 import { ENDS, type End, end as ending, finished, type Kind, moving, NAMES } from './finales.js';
 
 test.describe.configure({ mode: 'parallel' });
@@ -32,75 +33,79 @@ const last = (room: Awaited<ReturnType<typeof open>>, end: End) => room.after([e
 // What is cut, out of the screen, over something else or too small for a finger, in words: at the top of the window, then
 // at its end. A name in the list may end with dots.
 const faults = (page: Page, phone: boolean) =>
-  page.evaluate(async (phone) => {
-    const found: string[] = [];
-    const dialog = document.querySelector('dialog') as HTMLElement;
-    await Promise.all(dialog.getAnimations().map((one) => one.finished));
-    const whole = dialog.getBoundingClientRect();
-    const foot = dialog.querySelector('footer') as HTMLElement;
-    const over = (a: DOMRect, b: DOMRect) =>
-      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
-      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-    const inside = (a: DOMRect, b: DOMRect) =>
-      a.left >= b.left - 0.5 && a.top >= b.top - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
-    const screen = new DOMRect(0, 0, innerWidth, innerHeight);
-    if (!inside(whole, screen)) found.push('the window leaves the screen');
-    if (dialog.scrollWidth > dialog.clientWidth) found.push('the window scrolls sideways');
-    for (const part of document.querySelectorAll('.still-party li > *')) {
-      const box = part.getBoundingClientRect();
-      if (over(box, whole)) found.push('the window lies over the podium');
-      if (!inside(box, screen)) found.push('the podium leaves the screen');
-    }
-
-    // Every piece of text where its letters are.
-    const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
-    const nodes: { text: string; node: Node; parent: HTMLElement }[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim();
-      const parent = node.parentElement as HTMLElement;
-      if (text && !parent.closest('.sr')) nodes.push({ text, node, parent });
-    }
-    const boxOf = (node: Node) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return range.getBoundingClientRect();
-    };
-    for (const { text, node, parent } of nodes) {
-      if (parent.matches('.who')) {
-        if (parent.clientWidth < 90) found.push(`no room for a name: ${parent.clientWidth}`);
-        continue;
+  page.evaluate(
+    async ([phone, air]) => {
+      const found: string[] = [];
+      const dialog = document.querySelector('dialog') as HTMLElement;
+      await Promise.all(dialog.getAnimations().map((one) => one.finished));
+      const whole = dialog.getBoundingClientRect();
+      const foot = dialog.querySelector('footer') as HTMLElement;
+      const over = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > air;
+      const inside = (a: DOMRect, b: DOMRect) =>
+        a.left >= b.left - 0.5 && a.top >= b.top - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
+      const screen = new DOMRect(0, 0, innerWidth, innerHeight);
+      if (!inside(whole, screen)) found.push('the window leaves the screen');
+      if (dialog.scrollWidth > dialog.clientWidth) found.push('the window scrolls sideways');
+      for (const part of document.querySelectorAll('.still-party li > *')) {
+        const box = part.getBoundingClientRect();
+        if (over(box, whole)) found.push('the window lies over the podium');
+        if (!inside(box, screen)) found.push('the podium leaves the screen');
       }
-      const box = boxOf(node);
-      if (box.left < whole.left || box.right > whole.right) found.push(`out of the window: ${text}`);
-      if (getComputedStyle(parent).display !== 'inline' && parent.scrollWidth > parent.clientWidth + 1) {
-        found.push(`cut: ${text}`);
-      }
-    }
-    const boxes = nodes.filter(({ parent }) => !parent.matches('.who') && !foot.contains(parent));
-    boxes.forEach((a, i) => {
-      for (const b of boxes.slice(i + 1)) if (over(boxOf(a.node), boxOf(b.node))) found.push(`${a.text} on ${b.text}`);
-    });
 
-    // The buttons are in sight all the time, and the last words come out from behind them.
-    const buttons = (when: string) => {
-      for (const button of dialog.querySelectorAll('button')) {
-        const box = button.getBoundingClientRect();
-        const name = button.textContent?.trim() || button.ariaLabel;
-        if (!inside(box, whole)) found.push(`${when}: out of sight: ${name}`);
-        if (!button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
-          found.push(`${when}: covered: ${name}`);
+      // Every piece of text where its letters are.
+      const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+      const nodes: { text: string; node: Node; parent: HTMLElement }[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim();
+        const parent = node.parentElement as HTMLElement;
+        if (text && !parent.closest('.sr')) nodes.push({ text, node, parent });
+      }
+      const boxOf = (node: Node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      };
+      for (const { text, node, parent } of nodes) {
+        if (parent.matches('.who')) {
+          if (parent.clientWidth < 90) found.push(`no room for a name: ${parent.clientWidth}`);
+          continue;
         }
-        if (phone && (box.width < 43.5 || box.height < 43.5)) found.push(`small: ${name} ${box.width}x${box.height}`);
+        const box = boxOf(node);
+        if (box.left < whole.left || box.right > whole.right) found.push(`out of the window: ${text}`);
+        if (getComputedStyle(parent).display !== 'inline' && parent.scrollWidth > parent.clientWidth + 1) {
+          found.push(`cut: ${text}`);
+        }
       }
-    };
-    buttons('at the top');
-    dialog.scrollTop = dialog.scrollHeight;
-    buttons('at the end');
-    const end = foot.getBoundingClientRect().top;
-    for (const { text, node } of boxes) if (boxOf(node).bottom > end + 8) found.push(`behind the buttons: ${text}`);
-    dialog.scrollTop = 0;
-    return found;
-  }, phone);
+      const boxes = nodes.filter(({ parent }) => !parent.matches('.who') && !foot.contains(parent));
+      boxes.forEach((a, i) => {
+        for (const b of boxes.slice(i + 1))
+          if (over(boxOf(a.node), boxOf(b.node))) found.push(`${a.text} on ${b.text}`);
+      });
+
+      // The buttons are in sight all the time, and the last words come out from behind them.
+      const buttons = (when: string) => {
+        for (const button of dialog.querySelectorAll('button')) {
+          const box = button.getBoundingClientRect();
+          const name = button.textContent?.trim() || button.ariaLabel;
+          if (!inside(box, whole)) found.push(`${when}: out of sight: ${name}`);
+          if (!button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
+            found.push(`${when}: covered: ${name}`);
+          }
+          if (phone && (box.width < 43.5 || box.height < 43.5)) found.push(`small: ${name} ${box.width}x${box.height}`);
+        }
+      };
+      buttons('at the top');
+      dialog.scrollTop = dialog.scrollHeight;
+      buttons('at the end');
+      const end = foot.getBoundingClientRect().top;
+      for (const { text, node } of boxes) if (boxOf(node).bottom > end + 8) found.push(`behind the buttons: ${text}`);
+      dialog.scrollTop = 0;
+      return found;
+    },
+    [phone, AIR] as const,
+  );
 
 const [ME, W, ZH, SH] = NAMES;
 // What each ending says (AC-16, AC-17): the title, the line of the winner, the person's own line, the places, the facts.
@@ -405,6 +410,7 @@ test.describe('on the board in 3D', () => {
   });
 
   test('ten finales one after another leave nothing in the scene', async ({ page }) => {
+    test.skip(...asksChromium);
     test.setTimeout(60_000);
     await page.goto('/dev/scene.html');
     await page.waitForSelector('body[data-ready]', { timeout: 20_000 });
@@ -485,14 +491,18 @@ test('the result by keyboard alone: every button in its turn, nothing under them
   await expect(page.locator('dialog .primary')).toBeFocused();
   const names: string[] = [];
   for (let k = 0; k < 3; k++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     names.push(await page.evaluate(() => document.activeElement?.textContent?.trim() || ''));
   }
   expect(names.slice(0, 2)).toEqual(['Швидка гра, 20 кіл', 'Зберегти картку']);
-  // The arrows reach the facts below the edge.
+  // The arrows reach the facts below the edge, from any button: after the last one Tab may have left the page.
   const dialog = page.locator('dialog');
-  for (let k = 0; k < 20; k++) await page.keyboard.press('ArrowDown');
-  await expect.poll(() => dialog.evaluate((node) => node.scrollTop)).toBeGreaterThan(50);
+  await dialog.locator('.primary').focus();
+  // WebKit drops the arrows that come faster than it scrolls.
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    expect(await dialog.evaluate((node) => node.scrollTop)).toBeGreaterThan(50);
+  }).toPass({ intervals: [100], timeout: 5000 });
   await page.waitForTimeout(500);
   await page.keyboard.press('Escape');
   await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');

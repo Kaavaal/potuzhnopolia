@@ -1,7 +1,8 @@
 // The trade windows on the screen (AC-44 to AC-48, design-spec.md section 17), on the still board: the 3D one has no part
 // in them. The room is the real engine.
 import { BOARD, type GameState, type SeatId } from '@game/rules';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { launched, TAB, test } from './engine.js';
 import {
   ATB,
   BUBLYK,
@@ -21,7 +22,7 @@ import {
 test.use({
   viewport: { width: 1440, height: 900 },
   actionTimeout: 5000,
-  launchOptions: { args: ['--disable-3d-apis', '--mute-audio'] },
+  ...launched({ webgl: false }),
 });
 test.describe.configure({ mode: 'parallel' });
 
@@ -259,7 +260,7 @@ test('with the keyboard alone: the menu, a place, the cash, the offer', async ({
   await expect(tile(page, ROZETKA)).toBeFocused();
   const tabTo = async (target: Locator) => {
     for (let k = 0; k < 40 && !(await target.evaluate((node) => node === document.activeElement)); k++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(TAB);
     }
     await expect(target).toBeFocused();
   };
@@ -634,7 +635,7 @@ for (const [width, height] of SIZES) {
             );
           });
           expect(seen, `${side} ${k}`).toBe(true);
-          await page.keyboard.press('Tab');
+          await page.keyboard.press(TAB);
         }
         await shot(page, `${width}x${height}-28-${side}`);
       }

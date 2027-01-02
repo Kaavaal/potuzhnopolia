@@ -89,6 +89,9 @@ export async function startServer(shell: Shell, seed: string, short = false) {
     freeze() {
       process.kill(-(child.pid as number), 'SIGSTOP');
     },
+    thaw() {
+      process.kill(-(child.pid as number), 'SIGCONT');
+    },
     async stop() {
       await kill();
       rmSync(data, { recursive: true, force: true });

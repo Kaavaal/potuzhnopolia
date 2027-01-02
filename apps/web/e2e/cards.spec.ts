@@ -16,6 +16,7 @@ import type { dev as Dev } from '../dev/scene.js';
 import { inFull } from '../src/i18n/money.js';
 import { uk } from '../src/i18n/uk.js';
 import { CARD_TEXT } from '../src/talk/places.js';
+import { AIR } from './engine.js';
 
 declare const dev: typeof Dev;
 
@@ -243,43 +244,48 @@ test('with less than the fine the only way is to wait, and the line says why', a
 
 // Nothing is cut, nothing lies over a button, a price or the standings, and on a phone every control is 44 px.
 async function misfits(page: Page, phone: boolean) {
-  return page.evaluate((phone) => {
-    const found: string[] = [];
-    const window_ = document.querySelector('dialog');
-    const parts = window_
-      ? [window_]
-      : [...document.querySelectorAll<HTMLElement>('.controls .pound, .controls button')];
-    const inside = window_ ? [window_, ...window_.querySelectorAll<HTMLElement>('h2, p, button')] : parts;
-    for (const part of inside) {
-      const box = part.getBoundingClientRect();
-      const name = `${part.tagName} ${part.textContent?.trim().slice(0, 30)}`;
-      if (part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1)
-        found.push(`cut ${name}`);
-      if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) found.push(`out ${name}`);
-      if (part.tagName !== 'BUTTON') continue;
-      // Centred words that are too wide run over both borders before the button itself counts as cut.
-      const words = document.createRange();
-      words.selectNodeContents(part);
-      const text = words.getBoundingClientRect();
-      const border = Number.parseFloat(getComputedStyle(part).borderLeftWidth);
-      if (text.left < box.left + border + 1 || text.right > box.right - border - 1) found.push(`on the border ${name}`);
-      const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      if (!part.contains(at)) found.push(`covered ${name}`);
-      if (phone && (box.width < 44 || box.height < 44)) found.push(`small ${name}`);
-    }
-    if (window_) return found;
-    const kept = [...document.querySelectorAll('.players, .lab .tag')];
-    for (const part of parts) {
-      const a = part.getBoundingClientRect();
-      for (const other of kept) {
-        const b = other.getBoundingClientRect();
-        if (b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
-          found.push(`${part.textContent?.trim().slice(0, 20)} over ${other.textContent?.trim().slice(0, 20)}`);
+  return page.evaluate(
+    ([phone, air]) => {
+      const found: string[] = [];
+      const window_ = document.querySelector('dialog');
+      const parts = window_
+        ? [window_]
+        : [...document.querySelectorAll<HTMLElement>('.controls .pound, .controls button')];
+      const inside = window_ ? [window_, ...window_.querySelectorAll<HTMLElement>('h2, p, button')] : parts;
+      for (const part of inside) {
+        const box = part.getBoundingClientRect();
+        const name = `${part.tagName} ${part.textContent?.trim().slice(0, 30)}`;
+        if (part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + air)
+          found.push(`cut ${name}`);
+        if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+          found.push(`out ${name}`);
+        if (part.tagName !== 'BUTTON') continue;
+        // Centred words that are too wide run over both borders before the button itself counts as cut.
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        const text = words.getBoundingClientRect();
+        const border = Number.parseFloat(getComputedStyle(part).borderLeftWidth);
+        if (text.left < box.left + border + 1 || text.right > box.right - border - 1)
+          found.push(`on the border ${name}`);
+        const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        if (!part.contains(at)) found.push(`covered ${name}`);
+        if (phone && (box.width < 44 || box.height < 44)) found.push(`small ${name}`);
+      }
+      if (window_) return found;
+      const kept = [...document.querySelectorAll('.players, .lab .tag')];
+      for (const part of parts) {
+        const a = part.getBoundingClientRect();
+        for (const other of kept) {
+          const b = other.getBoundingClientRect();
+          if (b.width && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+            found.push(`${part.textContent?.trim().slice(0, 20)} over ${other.textContent?.trim().slice(0, 20)}`);
+          }
         }
       }
-    }
-    return found;
-  }, phone);
+      return found;
+    },
+    [phone, AIR] as const,
+  );
 }
 
 for (const [width, height] of [
