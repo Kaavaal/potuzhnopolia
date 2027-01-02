@@ -1,7 +1,7 @@
 <!-- One card for reading a space and for buying it (design-spec.md section 3); an auction puts its own lower half into it.
      While it asks, Tab stays in it and Esc does not refuse. -->
 <script lang="ts">
-import { type GameState, SALARY } from '@game/rules';
+import { canTrade, type GameState, SALARY, type SeatId } from '@game/rules';
 import type { Snippet } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { bare, money } from '../i18n/money.js';
@@ -14,6 +14,7 @@ import { placeName } from './places.js';
 import { settling } from './press.js';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
+import TradeEntry from './TradeEntry.svelte';
 
 let {
   view,
@@ -25,6 +26,8 @@ let {
   lower,
   more = null,
   onmore,
+  trade,
+  ontrade,
   onbuy,
   onclose,
 }: {
@@ -38,6 +41,9 @@ let {
   // A press on the name tells more, where the lower half has no room for it; null: there is room.
   more?: boolean | null;
   onmore?: () => void;
+  // Why the person cannot offer a trade, null when they can; undefined: they never do.
+  trade?: string | null | undefined;
+  ontrade?: (to: SeatId, space: number) => void;
   onbuy?: () => void;
   onclose?: () => void;
 } = $props();
@@ -51,6 +57,8 @@ const name = $derived(placeName(space));
 const floors = $derived(shown.deeds[space]?.floors ?? 0);
 // Only a card that is read says of building.
 const build = $derived(asks ? null : floorCard(shown, space, view.yourSeat));
+// Whom a card that is read leads to a trade with.
+const partner = $derived(!asks && trade !== undefined && owner && owner.id !== view.yourSeat ? owner.id : null);
 const why = $derived.by(() => {
   const words = uk.build;
   switch (build?.kind) {
@@ -218,15 +226,21 @@ function key(event: KeyboardEvent) {
       <p class="foot one">{uk.card.floorPrice(money(floorCost, true))}</p>
     {/if}
   {/if}
-  {#if build}
+  {#if build || partner !== null}
     <div class="floors">
       {#if why}<p id="card-floors">{why}</p>{/if}
-      {#if 'offer' in build}
+      {#if build && 'offer' in build}
         <BuildButton
           {view}
           offer={build.offer}
           off={build.kind !== 'build'}
           describedby={why && 'card-floors'}
+        />
+      {/if}
+      {#if partner !== null}
+        <TradeEntry
+          closed={canTrade(shown, space) ? (trade ? uk.trade.closed(trade) : null) : uk.trade.floors}
+          onopen={() => ontrade?.(partner, space)}
         />
       {/if}
     </div>
@@ -501,7 +515,7 @@ function key(event: KeyboardEvent) {
   .deal .foot {
     padding-bottom: 0;
   }
-  /* what is said of building, and its button, stay in sight when the card scrolls */
+  /* what is said of building and of a trade, and the button, stay in sight when the card scrolls */
   .floors {
     position: sticky;
     bottom: 0;

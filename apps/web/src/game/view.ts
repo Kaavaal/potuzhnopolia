@@ -80,7 +80,8 @@ export interface GameView {
   choices(): Action[];
   // False while the line is down or an action is on its way: the buttons that act are off.
   readonly ready: boolean;
-  // Sends one of `choices()`; anything else, or anything while not ready, does nothing.
+  // Sends one of `choices()`, or an offer of a trade the engine allows; anything else, or anything while not ready, does
+  // nothing.
   act(action: Action): void;
   start(): void;
   // This browser has just taken a seat at the gathering table: says hello again, with its token.

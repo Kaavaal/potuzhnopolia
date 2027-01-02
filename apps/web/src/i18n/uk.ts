@@ -138,8 +138,6 @@ export const uk = {
     endTurn: 'Завершити хід',
     next: 'Далі',
     awaiting: 'Чекаємо на відповідь',
-    // Until the offer has its window.
-    declineOffer: 'Ні, дякую',
   },
 
   hint: {

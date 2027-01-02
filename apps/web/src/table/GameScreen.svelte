@@ -23,12 +23,12 @@ import MainButton from './MainButton.svelte';
 import Menu, { type MenuItem } from './Menu.svelte';
 import { mainButton } from './mainButton.js';
 import { newGame } from './newGame.js';
+import OfferWindow from './OfferWindow.svelte';
 import PlaceCard from './PlaceCard.svelte';
 import Places from './Places.svelte';
 import Pound from './Pound.svelte';
 import type { PlacesFilter } from './placesList.js';
 import Recap from './Recap.svelte';
-import Refuse from './Refuse.svelte';
 import Result from './Result.svelte';
 import Rules from './Rules.svelte';
 import SaleWindow from './SaleWindow.svelte';
@@ -36,6 +36,8 @@ import Settings from './Settings.svelte';
 import SoundButton from './SoundButton.svelte';
 import Standings from './Standings.svelte';
 import type { Switches } from './switches.js';
+import TradeWindow from './TradeWindow.svelte';
+import { closedBy, partnerFor } from './trade.js';
 import { zoomOf } from './zoom.js';
 
 let {
@@ -115,7 +117,33 @@ $effect(() => {
   if (view.ready && !view.playing) pressed = null;
 });
 
-const refusable = $derived(view.choices().some((c) => c.type === 'declineTrade'));
+const offer = $derived(view.choices().some((c) => c.type === 'declineTrade') ? (shown?.trade ?? null) : null);
+
+// The person's own offer: why it is closed, null when it is open, undefined for who does not play.
+const closed = $derived.by(() => {
+  const me = view.yourSeat;
+  return !shown || me === null || shown.seats[me]?.bankrupt ? undefined : closedBy(shown, me, view.playing);
+});
+// Whom it opens with, and the place whose card led to it.
+let swap = $state.raw<{ to: SeatId; space?: number | undefined } | null>(null);
+function openTrade(to?: SeatId, space?: number) {
+  const other = to ?? (shown && view.yourSeat !== null ? partnerFor(shown, view.yourSeat) : undefined);
+  if (closed !== null || other === undefined) return;
+  select(null);
+  swap = { to: other, space };
+  opened = 'trade';
+}
+async function closeTrade() {
+  opened = null;
+  await tick();
+  // What had the focus may be gone with the card.
+  if (document.activeElement === document.body)
+    controls?.querySelector<HTMLElement>('.roll')?.focus({ preventScroll: true });
+}
+// The turn has gone on without the person, or from another tab.
+$effect(() => {
+  if (closed !== null && opened === 'trade') opened = null;
+});
 const waitable = $derived.by(() => {
   const choices = view.choices();
   return choices.some((c) => c.type === 'payFine') && choices.some((c) => c.type === 'wait');
@@ -169,7 +197,7 @@ const windows = $derived([
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
   { open: lot !== null, show: bidding },
-  { open: refusable, show: refusal },
+  { open: offer !== null, show: offering },
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
@@ -328,8 +356,8 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     {#key lot.space}<Auction {view} {shown} {picture} {lot} />{/key}
   {/if}
 {/snippet}
-{#snippet refusal()}
-  <Refuse {view} />
+{#snippet offering()}
+  {#if offer && shown}<OfferWindow {view} {shown} trade={offer} />{/if}
 {/snippet}
 {#snippet parade()}
   <Finale {view} />
@@ -377,7 +405,12 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
       </header>
       <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} onplaces={(seat) => openPlaces({ filter: seat, seat })} /></div>
       <div class="menu-area"><Menu
-          onopen={(item) => (item === 'places' ? openPlaces({ filter: 'all', seat: null }) : (opened = item))}
+          trade={closed}
+          onopen={(item) => {
+            if (item === 'places') openPlaces({ filter: 'all', seat: null });
+            else if (item === 'trade') openTrade();
+            else opened = item;
+          }}
         /></div>
     </div>
   {/if}
@@ -385,9 +418,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   <div class="controls" bind:this={controls}>
     <div>
       <ConnectionBar {view}>
-        {#if asking?.show === refusal}
-          {@render refusal()}
-        {:else if (!asking || asking.show === bidding) && main}
+        {#if (!asking || asking.show === bidding) && main}
           {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
           <MainButton {view} {main} onpress={press} />
@@ -404,7 +435,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
         {:else if asking?.show === bidding}
           {@render bidding()}
         {:else if selected !== null}
-          <PlaceCard {view} {shown} {picture} space={selected} onclose={closeCard} />
+          <PlaceCard {view} {shown} {picture} space={selected} trade={closed} ontrade={openTrade} onclose={closeCard} />
         {:else if !asking && view.recap}
           <Recap {view} {shown} />
         {/if}
@@ -414,9 +445,12 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     {#if asking?.show === present}{@render present()}
     {:else if asking?.show === drawnCard}{@render drawnCard()}
     {:else if asking?.show === sale}{@render sale()}
+    {:else if asking?.show === offering}{@render offering()}
     {:else if asking?.show === parade}{@render parade()}{:else if asking?.show === result}{@render result()}{/if}
     {#if opened === 'places'}
-      <Places {view} {shown} {from} marked={asked} onpick={pick} onclose={close} />
+      <Places {view} {shown} {from} marked={asked} trade={closed} ontrade={openTrade} onpick={pick} onclose={close} />
+    {:else if opened === 'trade' && swap && view.yourSeat !== null}
+      <TradeWindow {view} {shown} me={view.yourSeat} to={swap.to} space={swap.space} onclose={closeTrade} />
     {:else if opened === 'journal'}
       <Journal {view} onclose={close} />
     {:else if opened === 'rules'}

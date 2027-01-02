@@ -113,14 +113,15 @@ apps/web/                       @game/web
   src/game/store.svelte.ts      shown state, version, the queue of events, table (presence), until when the room waits
   src/game/view.ts              the typed face of the store: what a component may read and call, what a frame loop reads
   src/game/session.ts           one game: the connection, the store, playback and the subscribers put together
+  src/game/deal.ts              what a deal does to the districts of both sides, for the window and the texts
   src/game/playback.ts          takes events from the queue, tells the subscribers, keeps the pace
   src/game/subscribers.ts       the type Subscriber; tells an event to each one in its own try; who came and left, the last seconds
   src/game/settings.svelte.ts   speed, wait, sound and the two volumes behind localStorage; the silence is kept by listen/talk.ts
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
                                 CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
-                                mainButton, standings, card, build, auction, placesList (.ts) are pure functions; Person is the name
-                                and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
+                                mainButton, standings, card, build, auction, trade, placesList (.ts) are pure functions; Person is the
+                                name and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
                                 gift.ts reads the gift off the first state and remembers that it was told; go.ts moves to another
                                 address without a load
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
@@ -140,7 +141,8 @@ apps/web/                       @game/web
   e2e/                          the scene, the layer, the sound, the table, its windows and the finale in Chromium:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
                                 both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
-                                started again, an auction won, a floor built, no internet, no sound, ten games left, a lost graphics card
+                                started again, an auction won, a floor built, trades with a bot and between two people, no internet,
+                                no sound, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -276,7 +278,8 @@ The store keeps `shown` (the state on the screen) and a queue of batches not yet
 2. Playback takes one event, computes `after = evolve(shown, event)` and tells every subscriber `(event, shown, after)`. It waits
    for the scene and for the reading time of the event, then sets `shown = after`. Standings, labels, windows and the turn mark
    are drawn from `shown`, so they change as the event is seen.
-3. A person's buttons come from `legalActions(shown, yourSeat)` and work only while the queue is empty.
+3. A person's buttons come from `legalActions(shown, yourSeat)` and work only while the queue is empty. Deals are too many to
+   list: `act` asks `canOffer` and `tradeAllowed` of the engine for `proposeTrade`, and nothing else passes outside the list.
 4. **An event is applied even if showing it failed.** Each subscriber is called in its own `try`; a scene promise that throws or
    takes longer than 10 s is dropped with a line in the console. One broken animation froze the whole mock-up for good.
    A window that waits for a person is not a subscriber: it holds the playback between events, outside this limit.
@@ -313,7 +316,7 @@ window and the live region come together.
 | Control | Effect |
 | --- | --- |
 | «Спокійно», «Звичайно», «Швидко» | factors for pauses, reading and walking in the bots' decisions, their bids in a person's turn too; at once, also for the pause that runs; a walk that has begun keeps its speed |
-| «Миттєво» | the bots' events are applied without animation, but `auctionWon` and `auctionUnsold` are shown: a person was asked in that auction; the recap says what happened |
+| «Миттєво» | the bots' events are applied without animation, but `auctionWon` and `auctionUnsold` are shown: a person was asked in that auction; so is a person's answer to a bot's offer, which is the person's decision in the bot's turn; the recap says what happened |
 | «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
@@ -348,9 +351,9 @@ does not skip: movements end at once, and a result stays long enough to be read.
 | `buildStarted` | | the build bar and the live region for me; the floors of others have their own toasts | |
 | `floorBuilt` | `sync` | toast, label | purchase |
 | `floorSold`, `deedSold` | `sync` | collected into one toast: a window for me, a recap line for others | coins in |
-| `tradeProposed` | | the offer window for `trade.to`; for others a toast | a proposal |
+| `tradeProposed` | | the offer window for `trade.to`; for who does not trade a toast; journal | a proposal |
 | `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
-| `tradeDeclined` | | toast | a refusal |
+| `tradeDeclined` | | toast, journal | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
 | `turnStarted` | `turn(seat)`; in a new round `day()` and, in the last one, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
 | `gameFinished` | `turn(-1)`, `party.start(order, places)` | the finale, then the result window | the win when the winner stands, fireworks |

@@ -36,6 +36,7 @@ test('the menu by mouse: its items, and both ways to close it', async ({ page })
   await burger(page).click();
   await expect(list(page).getByRole('menuitem')).toHaveText([
     /^\s*Місця/,
+    /^\s*Обмін/,
     /^\s*Журнал/,
     /^\s*Налаштування/,
     /^\s*Правила\s*$/,
@@ -58,6 +59,7 @@ test('the menu by keyboard: M, arrows, Home and End, Esc gives the focus back', 
     ['ArrowDown', 'Місця'],
     ['End', 'Нова гра'],
     ['Home', 'Місця'],
+    ['ArrowDown', 'Обмін'],
     ['ArrowDown', 'Журнал'],
     ['ArrowDown', 'Налаштування'],
     ['ArrowDown', 'Правила'],
@@ -120,8 +122,11 @@ for (const [width, height] of [
     await burger(page).click();
     const over = () =>
       page.evaluate(() => {
-        const [a, b] = ['.over-hint', '.list'].map((part) => document.querySelector(part)?.getBoundingClientRect());
-        if (!a || !b) return 'not there';
+        const [hint, menu] = ['.over-hint', '.list'].map((part) => document.querySelector(part));
+        if (!hint || !menu) return 'not there';
+        // Until the scene is there, it is not seen where the menu leaves it no place.
+        if (getComputedStyle(hint).visibility === 'hidden') return false;
+        const [a, b] = [hint.getBoundingClientRect(), menu.getBoundingClientRect()];
         return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       });
     await expect.poll(over).toBe(false);

@@ -121,8 +121,7 @@ for (const [width, height] of [
 test('everything is chosen by the keyboard alone and is there after a reload', async ({ page }) => {
   await open(page);
   await page.keyboard.press('m');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let item = 0; item < 3; item++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: /Налаштування/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dialog(page).getByRole('button', { name: 'Закрити' })).toBeFocused();

@@ -119,7 +119,8 @@ describe('the main button', () => {
     const offered = state((draft) => {
       draft.trade = { from: ME, to: 0, give: { deeds: [], cash: 0 }, take: { deeds: [], cash: 0 } };
     });
-    expect(label(offered)).toBe('Чекаємо на відповідь');
+    // The time on it is of who has to answer.
+    expect(mainButton(offered, ME, still)).toMatchObject({ label: 'Чекаємо на відповідь', seat: 0 });
   });
 
   it('goes on when playback waits after a bot', () => {

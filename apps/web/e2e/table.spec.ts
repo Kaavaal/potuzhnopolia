@@ -164,8 +164,7 @@ test('a game from the start screen to the result by keyboard alone', async ({ pa
   await expect(page.getByRole('menuitem', { name: /Місця/ })).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByRole('menuitem', { name: 'Нова гра' })).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  for (let item = 0; item < 3; item++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('menuitem', { name: /Журнал/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Журнал' })).toBeVisible();

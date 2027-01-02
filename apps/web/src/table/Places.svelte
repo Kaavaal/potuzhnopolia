@@ -10,12 +10,15 @@ import Panel from './Panel.svelte';
 import { placeName } from './places.js';
 import { countPlaces, type PlacesFilter, type PlacesGroup, type PlaceTile, placesGroups } from './placesList.js';
 import Token from './Token.svelte';
+import TradeEntry from './TradeEntry.svelte';
 
 let {
   view,
   shown,
   from,
   marked,
+  trade,
+  ontrade,
   onpick,
   onclose,
 }: {
@@ -24,6 +27,9 @@ let {
   // What it opens with; `space` has the focus when the window comes back from the card of that place.
   from: { filter: PlacesFilter; seat: SeatId | null; space?: number };
   marked: number | null;
+  // Why the person cannot offer a trade, null when they can; undefined: they never do.
+  trade: string | null | undefined;
+  ontrade: (to: SeatId) => void;
   onpick: (space: number, from: { filter: PlacesFilter; seat: SeatId | null }) => void;
   onclose: () => void;
 } = $props();
@@ -44,6 +50,8 @@ const filters = $derived([
 ] as { filter: PlacesFilter; name: string }[]);
 const asked = $derived(typeof filter === 'number' ? filter : me);
 const groups = $derived(placesGroups(shown, filter, asked));
+// The other player whose places are listed.
+const partner = $derived(typeof filter === 'number' && filter !== me && !shown.seats[filter]?.bankrupt ? filter : null);
 const cash = $derived(me === null ? undefined : shown.seats[me]?.cash);
 
 const spoken = (place: PlaceTile) =>
@@ -86,6 +94,9 @@ function choose(next: PlacesFilter) {
       </button>
     {/each}
   </div>
+  {#if partner !== null && trade !== undefined}
+    <div class="swap"><TradeEntry closed={trade && uk.trade.closed(trade)} onopen={() => ontrade(partner)} /></div>
+  {/if}
   {#if cash !== undefined}
     <p class="purse"><small>{uk.list.youHave}</small> <b>{money(cash)}</b></p>
   {/if}
@@ -181,6 +192,10 @@ function choose(next: PlacesFilter) {
   .pick [aria-pressed="true"]:hover {
     background: var(--color-text);
     color: var(--color-surface);
+  }
+  .swap {
+    flex: none;
+    min-width: 0;
   }
   .purse {
     flex: none;
@@ -417,6 +432,11 @@ function choose(next: PlacesFilter) {
       order: 1;
       flex: 1 0 100%;
       padding: 0 0 6px;
+    }
+    .swap {
+      order: 2;
+      flex: 1 0 calc(100% - 6px);
+      margin: 0 6px 6px 0;
     }
     .pick button {
       padding: 0 11px;

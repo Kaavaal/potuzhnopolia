@@ -1,7 +1,15 @@
 // What the page knows: the state on the screen, the batches still to be shown, and what the subscribers have written
 // for the components (docs/architecture.md section 8). Components see it as view.ts says.
 import type { ClientMessage, ServerMessage } from '@game/protocol';
-import { type Action, type GameEvent, type GameState, legalActions, type SeatId } from '@game/rules';
+import {
+  type Action,
+  canOffer,
+  type GameEvent,
+  type GameState,
+  legalActions,
+  type SeatId,
+  tradeAllowed,
+} from '@game/rules';
 import type { Bids, BoardView, ConnectionState, Drawn, GameView, RecapRow, Sale, Toast } from './view.js';
 
 // The last seconds of a decision are said and shown bold.
@@ -173,9 +181,18 @@ export class Store implements GameView, BoardView {
     return !shown || yourSeat === null || this.playing ? [] : legalActions(shown, yourSeat);
   }
 
+  // Deals are too many to list, so an offer is asked of the engine as `apply` asks it; all else has to be a choice.
+  #allows(action: Action) {
+    if (action.type !== 'proposeTrade') return this.choices().some((choice) => choice.type === action.type);
+    const { shown, yourSeat } = this;
+    if (!shown || yourSeat === null || this.playing) return false;
+    const { to, give, take } = action;
+    return canOffer(shown, yourSeat) && tradeAllowed(shown, { from: yourSeat, to, give, take });
+  }
+
   act(action: Action) {
     const { version, shown } = this;
-    if (version === null || !this.ready || !this.choices().some((choice) => choice.type === action.type)) return;
+    if (version === null || !this.ready || !this.#allows(action)) return;
     if (shown?.turn === this.yourSeat && shown.phase === 'roll') this.missed = false;
     this.#acted = { version, type: action.type };
     this.waiting = this.send({ type: 'act', version, action });

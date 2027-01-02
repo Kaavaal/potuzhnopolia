@@ -1,6 +1,6 @@
 <!-- What is not a move of the game. M opens it, arrows walk in it, Esc closes it (design-spec.md section 3). -->
 <script lang="ts" module>
-export type MenuItem = 'places' | 'journal' | 'settings' | 'rules';
+export type MenuItem = 'places' | 'trade' | 'journal' | 'settings' | 'rules';
 </script>
 
 <script lang="ts">
@@ -8,11 +8,19 @@ import { uk } from '../i18n/uk.js';
 import { go } from './go.js';
 import { settling } from './press.js';
 
-let { onopen }: { onopen: (item: MenuItem) => void } = $props();
+let {
+  onopen,
+  trade,
+}: {
+  onopen: (item: MenuItem) => void;
+  // Why a trade is closed, null when it is open; undefined: not for this person.
+  trade?: string | null | undefined;
+} = $props();
 
 // A later item is a line here, and its name in `MenuItem`.
 const ITEMS: { id: MenuItem; name: string; about?: string; icon: string }[] = [
   { id: 'places', name: uk.menu.places, about: uk.menu.placesAbout, icon: 'M4 21V9l8-5 8 5v12zM9 21v-6h6v6' },
+  { id: 'trade', name: uk.trade.title, about: uk.trade.about, icon: 'M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4' },
   {
     id: 'journal',
     name: uk.menu.journal,
@@ -31,6 +39,11 @@ const ITEMS: { id: MenuItem; name: string; about?: string; icon: string }[] = [
     icon: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7v.5M12 18v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   },
 ];
+
+const there = $derived(trade === undefined ? ITEMS.filter(({ id }) => id !== 'trade') : ITEMS);
+const closed = (item: MenuItem) => (item === 'trade' && trade ? trade : null);
+
+const aboutOf = (item: (typeof ITEMS)[number]) => closed(item.id) ?? item.about;
 
 let open = $state(false);
 let sure = $state(false);
@@ -75,6 +88,7 @@ function key(event: KeyboardEvent) {
 }
 
 function choose(item: MenuItem) {
+  if (closed(item)) return;
   // Focus first: the window gives it back to what had it.
   show(false);
   onopen(item);
@@ -111,10 +125,16 @@ function choose(item: MenuItem) {
       onkeydown={walk}
       {@attach (node: HTMLElement) => node.querySelector('button')?.focus({ preventScroll: true })}
     >
-      {#each ITEMS as item (item.id)}
-        <button type="button" role="menuitem" tabindex="-1" onclick={() => choose(item.id)}>
+      {#each there as item (item.id)}
+        <button
+          type="button"
+          role="menuitem"
+          tabindex="-1"
+          aria-disabled={closed(item.id) !== null || undefined}
+          onclick={() => choose(item.id)}
+        >
           <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg></span>
-          <span>{item.name}{#if item.about}<small>{item.about}</small>{/if}</span>
+          <span>{item.name}{#if aboutOf(item)}<small>{aboutOf(item)}</small>{/if}</span>
         </button>
       {/each}
       <hr />
@@ -212,6 +232,15 @@ function choose(item: MenuItem) {
     border-radius: 10px;
     background: var(--color-action);
     color: var(--color-text);
+  }
+  .list [aria-disabled="true"] {
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+  .list [aria-disabled="true"] .ic {
+    border-color: var(--color-text-muted);
+    background: var(--color-disabled);
+    color: var(--color-text-muted);
   }
   .ic svg {
     width: 20px;
