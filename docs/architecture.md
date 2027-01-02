@@ -103,7 +103,8 @@ apps/server/                    @game/server
 apps/web/                       @game/web
   index.html
   public/fonts/                 Unbounded, Golos Text, Oswald with their licences
-  public/img/                   the still board, the pictures of the 40 spaces and of the pieces, made from the models
+  public/img/                   the still board, the pictures of the 40 spaces and of the pieces in each seat's colour, made from
+                                the models
   src/main.ts                   picks the screen by location.pathname, "/" or "/g/{gameId}", and takes down the one before it
   src/openGame.svelte.ts        one open game: the session, the table, the scene, the layer and the sound put together, and
                                 everything taken down when the game is left
@@ -433,7 +434,7 @@ so the list is checked against the folder first.
 | `world/` | the world "Вся Україна", its light and events |
 | `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. Changed on the way: they are modules, the caller gives the clock and the randomness, `careful` is `cautious`, the lines of places and cards are keyed by the ids of the engine |
 | `soundKit` and `soundDesk` of `src/table-sound.js` | the sounds, made in code without files, and the volumes |
-| `icons/`, `src/table-poster.json` | `icons.js` as it is, and the result saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB. `build.mjs` and `poster.mjs` need the mock-up's page: `apps/web/dev/pictures.mjs` draws the pictures in their place |
+| `icons/`, `src/table-poster.json` | `icons.js`, and the result saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB. `build.mjs` and `poster.mjs` need the mock-up's page: `apps/web/dev/pictures.mjs` draws the pictures in their place |
 | `vendor/fonts/` | Unbounded, Golos Text and Oswald only; the other families are not used by the look |
 
 **Moves with changes:**
@@ -473,6 +474,7 @@ not exist in the mock-up at all.
 | the scene never rests: it draws every frame and renews the shadows each time, because the world is always alive | 7 |
 | a bankrupt piece was missing at the party: it comes back for it and leaves the board again after it | 9 |
 | the camera of the party stopped half way when the window or its free room changed: it goes on while the party is on | 9 |
+| the pictures of the pieces were drawn on the red stand of seat 0 only: `faces` of `icons/icons.js` takes the colour of the seat | 9 |
 
 ## 13. Carried over from `monopoly-online`
 

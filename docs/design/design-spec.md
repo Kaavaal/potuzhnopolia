@@ -310,9 +310,9 @@ When net worth and cash are both equal the rules still name a winner, the lower 
 equal places; the journal says it too, and everybody who shares the first place hears the full tune of a win.
 
 **The card** is a picture of 1080x1350 made in the browser: the title of the game, the square in the evening, the person's piece
-on its step, place, name, net worth, the facts; for a viewer it is the winner's. Under the name: «місто викуплено», «перемога
-навпіл» or «перемагає {name}». It has names instead of «ви», because other people will look at it. Nothing is sent anywhere by
-the page itself. The button says «Готуємо картку…», «Збережено» or «Не вийшло».
+in the colour of its seat on its step, place, name, net worth, the facts; for a viewer it is the winner's. Under the name:
+«місто викуплено», «перемога навпіл» or «перемагає {name}». It has names instead of «ви», because other people
+will look at it. Nothing is sent anywhere by the page itself. The button says «Готуємо картку…», «Збережено» or «Не вийшло».
 
 In the last five rounds of a short game nothing is different from a long one: the round line says «Коло 16 з 20», the last one
 «Останнє коло!».
