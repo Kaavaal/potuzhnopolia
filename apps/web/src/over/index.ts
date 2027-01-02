@@ -192,6 +192,17 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     turn: (name: string | null) => notes.turn(name),
     // The room the page keeps for itself, the same that the scene is told.
     setPad: (pad: Partial<Pad>) => notes.setPad(pad),
+    // The buildings and the words of the board together, for the tour.
+    board(): Box | null {
+      const all = [...((scene()?.boxes() ?? []) as unknown as Box[]), ...labels.boxes()];
+      if (!labels.placed()) return null;
+      return [
+        Math.min(...all.map((box) => box[0])),
+        Math.min(...all.map((box) => box[1])),
+        Math.max(...all.map((box) => box[2])),
+        Math.max(...all.map((box) => box[3])),
+      ];
+    },
     // The space whose card is open.
     select: (space: number | null) => labels.select(space),
     dispose() {

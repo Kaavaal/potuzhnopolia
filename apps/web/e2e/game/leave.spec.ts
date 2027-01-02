@@ -81,6 +81,7 @@ test('ten games opened and left leave nothing behind', async ({ page }, { projec
   const server = await startServer('the Node spare', 'evening');
   try {
     await page.addInitScript(count);
+    await page.addInitScript(() => localStorage.setItem('toured', '1'));
     await page.goto(server.url);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');

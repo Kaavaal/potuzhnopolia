@@ -21,7 +21,11 @@ const STILL = 20_000;
 export async function start(page: Page, url: string, mode: Mode = 'long') {
   await page.clock.install();
   // As in a tab that has seen the flight over the country: it takes 5 seconds (e2e/world.spec.ts, leave.spec.ts).
-  await page.addInitScript(() => sessionStorage.setItem('flown', '1'));
+  // And in a browser that has seen the tour (e2e/game/tour.spec.ts).
+  await page.addInitScript(() => {
+    sessionStorage.setItem('flown', '1');
+    localStorage.setItem('toured', '1');
+  });
   await page.goto(url);
   await page.getByLabel(uk.start.nameLabel).fill('Оля');
   await page.clock.runFor(PAUSE);

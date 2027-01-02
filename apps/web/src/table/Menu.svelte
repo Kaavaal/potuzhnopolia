@@ -1,6 +1,6 @@
 <!-- What is not a move of the game. M opens it, arrows walk in it, Esc closes it (design-spec.md section 3). -->
 <script lang="ts" module>
-export type MenuItem = 'places' | 'trade' | 'journal' | 'settings' | 'rules';
+export type MenuItem = 'places' | 'trade' | 'journal' | 'settings' | 'tour' | 'rules';
 </script>
 
 <script lang="ts">
@@ -11,10 +11,13 @@ import { settling } from './press.js';
 let {
   onopen,
   trade,
+  held = false,
 }: {
   onopen: (item: MenuItem) => void;
   // Why a trade is closed, null when it is open; undefined: not for this person.
   trade?: string | null | undefined;
+  // The tour shows the list: it stays open whatever is pressed.
+  held?: boolean;
 } = $props();
 
 // A later item is a line here, and its name in `MenuItem`.
@@ -33,6 +36,7 @@ const ITEMS: { id: MenuItem; name: string; about?: string; icon: string }[] = [
     about: uk.settings.about,
     icon: 'M4 7h9M19 7h1M4 17h1M11 17h9M19 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M11 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   },
+  { id: 'tour', name: uk.tour.title, about: uk.tour.about, icon: 'M8 5v14l11-7z' },
   {
     id: 'rules',
     name: uk.rules.title,
@@ -108,14 +112,14 @@ function choose(item: MenuItem) {
     class="burger plate"
     type="button"
     aria-haspopup="menu"
-    aria-expanded={open}
+    aria-expanded={open || held}
     aria-keyshortcuts="M"
     onclick={() => show(!open)}
   >
     <svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 2h20M2 8h20M2 14h20" /></svg>
     {uk.menu.open}
   </button>
-  {#if open}
+  {#if open || held}
     <div
       class="list plate"
       role="menu"
@@ -288,7 +292,7 @@ function choose(item: MenuItem) {
       min-height: 44px;
     }
     .list {
-      width: 240px;
+      width: 264px;
       max-height: calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
       overflow: auto;
     }

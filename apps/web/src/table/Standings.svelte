@@ -14,7 +14,18 @@ import { type StandingRow, standingRows } from './standings.js';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
-let { view, zoom, onplaces }: { view: GameView; zoom: number; onplaces: (seat: SeatId) => void } = $props();
+let {
+  view,
+  zoom,
+  held = false,
+  onplaces,
+}: {
+  view: GameView;
+  zoom: number;
+  // The tour shows the table on a phone too.
+  held?: boolean;
+  onplaces: (seat: SeatId) => void;
+} = $props();
 
 const rows = $derived(view.shown ? standingRows(view.shown, view.table?.seats) : []);
 const mine = $derived(rows.find((row) => row.seat === view.yourSeat));
@@ -125,11 +136,11 @@ const summary = $derived(
   <svg class="crown" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 14 1 3l5 4 4-6 4 6 5-4-1 11z" /></svg>
 {/snippet}
 
-<section class={['players', 'plate', { open }]} aria-label={uk.standings.label}>
+<section class={['players', 'plate', { open: open || held }]} aria-label={uk.standings.label}>
   <button
     class="line"
     type="button"
-    aria-expanded={open}
+    aria-expanded={open || held}
     aria-label={summary}
     bind:this={line}
     onclick={() => {

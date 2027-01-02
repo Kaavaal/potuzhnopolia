@@ -15,6 +15,7 @@ import { talk } from './listen/talk.js';
 import { toasts } from './listen/toasts.js';
 import { town } from './listen/town.js';
 import { mountOver } from './over/index.js';
+import type { Box } from './over/spot.js';
 import { type CameraMode, type LabelPlace, loadScene, PHONE, type Scene, type ZoomInfo } from './scene/index.js';
 import { LABELS } from './scene/stillPlaces.js';
 import { pageSound } from './sound/page.js';
@@ -132,6 +133,8 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
 
   // The flight that opens the game: due until no window is open, then what ends it while it goes.
   let due = $state(false);
+  // The board has come, or will not.
+  let settled = $state(false);
   let land = $state.raw<(() => void) | null>(null);
   async function fly(board: Scene) {
     const release = store.hold();
@@ -139,8 +142,8 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       land = resolve;
     });
     // The page has taken its place first: the room of the board ends a flight.
-    const settled = new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-    const flown = settled.then(() => land && board.intro(FLIGHT));
+    const placed = new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    const flown = placed.then(() => land && board.intro(FLIGHT));
     await Promise.race([landed, flown]);
     land = null;
     release();
@@ -176,6 +179,10 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       get flight() {
         return land;
       },
+      get landed() {
+        return settled && !due && !land;
+      },
+      bounds: (): Box | null => (zoom ? (parts?.over.board() ?? null) : null),
     };
     const table = mount(GameScreen, { target, props });
     // Now, not a moment later: the layer needs the elements of the table.
@@ -299,7 +306,9 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       safely('the layer over the board', () => over.show(shown, yourSeat));
       if (loading) return;
       loading = true;
-      bring(shown).catch((error) => console.error('the board did not load', error));
+      bring(shown)
+        .catch((error) => console.error('the board did not load', error))
+        .finally(() => (settled = true));
     });
     $effect(() => {
       const { speed, wait } = settings.now;

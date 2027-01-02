@@ -5,6 +5,7 @@ import { type Mode, ROUND_LIMIT, type SeatId } from '@game/rules';
 import { tick, untrack } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import type { Box } from '../over/spot.js';
 import { type Pad, PHONE } from '../scene/index.js';
 import '../scene/still.css';
 import Auction from './Auction.svelte';
@@ -39,7 +40,9 @@ import Settings from './Settings.svelte';
 import SoundButton from './SoundButton.svelte';
 import Standings from './Standings.svelte';
 import type { Switches } from './switches.js';
+import Tour from './Tour.svelte';
 import TradeWindow from './TradeWindow.svelte';
+import { markToured, type Step, toured } from './tour.js';
 import { closedBy, partnerFor } from './trade.js';
 import { zoomOf } from './zoom.js';
 
@@ -50,6 +53,8 @@ let {
   switches,
   camera,
   flight = null,
+  landed = true,
+  bounds = () => null,
 }: {
   view: GameView;
   gameId: string;
@@ -61,6 +66,10 @@ let {
   camera?: Camera | undefined;
   // While the flight that opens the game goes: what ends it.
   flight?: (() => void) | null;
+  // The board has come and no flight is due.
+  landed?: boolean;
+  // Where the buildings and the words of the 3D board are in the window.
+  bounds?: () => Box | null;
 } = $props();
 
 const shown = $derived(view.shown);
@@ -244,6 +253,7 @@ $effect(() => {
 $effect(() => {
   if (!away && !view.missed) return;
   told = true;
+  if (untrack(() => opened) === 'tour') opened = null;
   if (view.sale?.bankrupt === null) view.closeSale();
   if (view.drawn) view.closeDrawn();
 });
@@ -254,6 +264,7 @@ const main = $derived(
 
 function press() {
   selected = null;
+  if (opened === 'tour') opened = null;
   if (main?.kind === 'move' && main.action) view.act(main.action);
   else if (main?.kind === 'skip') view.skip();
   else if (main?.kind === 'next') view.hurry();
@@ -279,7 +290,42 @@ function key(event: KeyboardEvent) {
 }
 
 // The person may throw the dice, by a press on them too: their name for the hint.
-const throws = $derived(!away && !asking && !flight && selected === null && main?.action?.type === 'roll' && !main.off);
+const throws = $derived(
+  !away && !asking && !flight && opened !== 'tour' && selected === null && main?.action?.type === 'roll' && !main.off,
+);
+
+// The tour (Tour.svelte): what it lights, whether that stays closed, the room its card takes under the board.
+const touring = $derived(opened === 'tour');
+let step = $state<Step | null>(null);
+let folded = $state(false);
+let lift = $state(0);
+const shows = (what: Step) => touring && step === what && !folded;
+const bankrupt = $derived(view.yourSeat !== null && shown?.seats[view.yourSeat]?.bankrupt);
+// The step of the main button: the throw, or the bots' turns that lead to it. Any other use of it has no step.
+const lastStep = $derived(
+  asking || !main ? null : main.action?.type === 'roll' ? 'throw' : main.kind === 'skip' && !bankrupt ? 'dice' : null,
+);
+// Once per browser by itself, at the person's first throw. It is remembered when it begins, from the menu too.
+const welcome = $derived(throws && landed && !view.friends && opened === null);
+$effect(() => {
+  if (welcome && !toured()) opened = 'tour';
+});
+// The game stands still meanwhile; with friends it does not.
+$effect(() => {
+  if (!touring) return;
+  markToured();
+  return view.hold(!view.friends);
+});
+// What opens by itself meanwhile, after a snapshot, takes its place; what asked before the tour waits under it.
+const gone = $derived(view.connection === 'gone' || view.connection === 'outdated');
+let under: unknown;
+$effect(() => {
+  const window = asking?.show;
+  if (touring && (gone || (window && window !== under))) opened = null;
+  under = window;
+});
+
+// For the hint and the dice.
 export const thrower = () => (throws && view.yourSeat !== null ? (shown?.seats[view.yourSeat]?.name ?? null) : null);
 export const toss = pressMain;
 
@@ -328,6 +374,10 @@ let middleHeight = $state(0);
 let barRoom = $state.raw<Partial<Pad>>({});
 $effect(() => {
   void [pad, buying, selected, middleHeight, buildHeight, building.length];
+  if (touring) {
+    cover = barRoom = lift ? { bottom: Math.max(lift, pad?.bottom ?? 0) } : {};
+    return;
+  }
   const at = root.querySelector('.card') && matchMedia(PHONE).matches && middle?.getBoundingClientRect();
   const bar = root.querySelector('.build')?.getBoundingClientRect();
   // A phone on its side has it at the right edge.
@@ -405,6 +455,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   <div
     class={['still', 'stage', { ready: picture }]}
     aria-hidden="true"
+    inert={touring}
     bind:this={board}
     style:--left={pad && `${pad.left}px`}
     style:--right={pad && `${pad.right}px`}
@@ -415,7 +466,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   </div>
 
   {#if shown}
-    <div class="ui">
+    <div class="ui" inert={touring}>
       <header class="head plate">
         <h1>{uk.title}</h1>
         <p class={['round', { last }]}>
@@ -423,20 +474,22 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
         </p>
         <SoundButton {switches} />
       </header>
-      <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} onplaces={(seat) => openPlaces({ filter: seat, seat })} /></div>
+      <div class="players-area" bind:clientHeight={playersHeight}><Standings {view} {zoom} held={shows('players')} onplaces={(seat) => openPlaces({ filter: seat, seat })} /></div>
       <div class="menu-area"><Menu
           trade={closed}
+          held={shows('menu')}
           onopen={(item) => {
-            if (item === 'places') openPlaces({ filter: 'all', seat: null });
-            else if (item === 'trade') openTrade();
-            else opened = item;
+            if (item === 'places') return openPlaces({ filter: 'all', seat: null });
+            if (item === 'trade') return openTrade();
+            if (item === 'tour') select(null);
+            opened = item;
           }}
         /></div>
       {#if camera && !view.finale}<div class="camera-area"><CameraButtons {camera} /></div>{/if}
     </div>
   {/if}
 
-  <div class="controls" bind:this={controls}>
+  <div class="controls" inert={touring && step !== 'throw'} bind:this={controls}>
     <div>
       <ConnectionBar {view} bind:late>
         {#if (!asking || asking.show === bidding) && main && !flight}
@@ -449,7 +502,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   </div>
 
   {#if shown}
-    <div class="middle">
+    <div class="middle" inert={touring}>
       <div bind:this={middle} bind:clientHeight={middleHeight}>
         {#if asking?.show === purchase}
           {@render purchase()}
@@ -478,6 +531,18 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
       <Rules {view} mode={shown.mode} onclose={close} />
     {:else if opened === 'settings'}
       <Settings {view} {camera} {switches} onclose={close} />
+    {:else if touring}
+      <Tour
+        table={() => root}
+        board={bounds}
+        {pad}
+        camera={camera !== undefined}
+        last={lastStep}
+        bind:step
+        bind:folded
+        bind:lift
+        onclose={close}
+      />
     {/if}
   {/if}
   {#if view.gathering && view.connection !== 'gone' && view.connection !== 'outdated'}
@@ -590,6 +655,10 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   .flying > :is(.ui, .controls, .middle) {
     visibility: hidden;
     opacity: 0;
+  }
+  /* an open card would cover what the tour lights */
+  .middle[inert] {
+    visibility: hidden;
   }
   .flying :global(.over-labels .behind) {
     opacity: 0;
