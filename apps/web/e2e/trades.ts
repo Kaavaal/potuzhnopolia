@@ -79,18 +79,17 @@ export const offered = (base = table(), trade: Partial<NonNullable<GameState['tr
 export interface Opening {
   away?: SeatId[];
   deadline?: Deadline;
-  three?: boolean;
   // Settings of the person, as the page keeps them.
   settings?: object;
 }
 
-export async function open(page: Page, start: GameState, { away = [], deadline, three, settings }: Opening = {}) {
+export async function open(page: Page, start: GameState, { away = [], deadline, settings }: Opening = {}) {
   let state = start;
   let version = 1;
   let send = (_: object) => {};
   const acts: Action[] = [];
   const recent: GameEvent[] = [];
-  if (!three) await still(page);
+  await still(page);
   if (settings) await page.addInitScript((text) => localStorage.setItem('settings', text), JSON.stringify(settings));
 
   const seats = () => state.seats.map(({ id }) => ({ online: true, away: away.includes(id) }));
@@ -101,8 +100,8 @@ export async function open(page: Page, start: GameState, { away = [], deadline, 
     recent.push(...events);
     send({ type: 'events', from, version, events });
   }
-  // One decision of a seat, and with `bots` what a bot that is asked says to it.
-  function decide(seat: SeatId, action: Action) {
+  // One decision of a seat, and with `bots` what a bot that is asked says to it. `deadline`: of the decision after it.
+  function decide(seat: SeatId, action: Action, deadline?: Deadline) {
     const step = apply(state, seat, action, CHANCE);
     const events = [...step.events];
     let next = step.state;
@@ -112,6 +111,7 @@ export async function open(page: Page, start: GameState, { away = [], deadline, 
       next = answer.state;
     }
     publish(events, next);
+    if (deadline) send({ type: 'table', seats: seats(), deadline });
   }
 
   await page.routeWebSocket(/\/socket$/, (ws) => {
