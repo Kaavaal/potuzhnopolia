@@ -1,8 +1,9 @@
-// The page in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
+// The page in a real browser: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`. e2e/engine.ts says which.
 // The port is PORT of .env (scripts/worktree-env.sh); Vite takes the next free one if it is busy and says which.
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
+import { launched } from './e2e/engine.js';
 
 const env = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(env)) process.loadEnvFile(env);
@@ -22,8 +23,7 @@ export default defineConfig({
       ],
     },
     contextOptions: { reducedMotion: 'reduce' },
-    channel: 'chromium',
-    launchOptions: { args: ['--ignore-gpu-blocklist', '--mute-audio'] },
+    ...launched(),
   },
   webServer: {
     command: `vite --port ${process.env.PORT ?? 5173}`,

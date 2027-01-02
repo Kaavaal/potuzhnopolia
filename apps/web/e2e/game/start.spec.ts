@@ -1,5 +1,6 @@
 // The start screen of a phone, upright and on its side: all in sight, nothing over anything (design-spec.md section 7).
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../engine.js';
 import { startServer } from './server.js';
 
 test.describe.configure({ mode: 'parallel' });

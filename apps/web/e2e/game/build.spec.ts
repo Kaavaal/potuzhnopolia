@@ -1,7 +1,8 @@
 // A floor in the published page against the real room: a short game of a known seed, where the person buys and bids
 // until the gift's district is whole.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { asked, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 

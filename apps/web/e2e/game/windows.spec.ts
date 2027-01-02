@@ -1,8 +1,9 @@
 // The windows of the menu over a game of the real room: what they say is what the room holds.
 import { BOARD, type SeatId } from '@game/rules';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { inFull } from '../../src/i18n/money.js';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { asked, myThrow, play, start } from './play.js';
 import { startServer } from './server.js';
 

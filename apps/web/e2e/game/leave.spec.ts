@@ -1,5 +1,6 @@
 // Ten games opened and left in one page leave nothing behind (AC-60).
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../engine.js';
 import { startServer } from './server.js';
 
 interface Left {

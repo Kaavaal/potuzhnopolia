@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
 
+export { still } from './engine.js';
+
 type Lot = NonNullable<GameState['auction']>;
 export interface Shown {
   state: GameState;
@@ -162,12 +164,3 @@ export async function open(page: Page, { state, recent = [], yourSeat = ME, dead
     },
   };
 }
-
-// The same page without a graphics card: the still board, where the 3D one proves nothing.
-export const still = (page: Page) =>
-  page.addInitScript(() => {
-    const { getContext } = HTMLCanvasElement.prototype;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
-      return kind === 'webgl2' ? null : (getContext as (...all: unknown[]) => unknown).call(this, kind, ...rest);
-    } as typeof getContext;
-  });

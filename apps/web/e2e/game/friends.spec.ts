@@ -1,7 +1,8 @@
 // Friends by a link in the published page against the real room, each in a browser of their own (docs/design/design-spec.md
 // section 18). What the room can only be made to say by hand is in ../friends.spec.ts.
-import { type Browser, type BrowserContext, expect, type Page, test, type WebSocket } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, type WebSocket } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { PAUSE, press, result, rows, sameMoney } from './play.js';
 import { SHELLS, type Shell, startServer } from './server.js';
 
