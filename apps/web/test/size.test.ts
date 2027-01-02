@@ -1,4 +1,5 @@
 // What a browser has to load, by the budget of docs/PRD.md section 6: the built page, not written to the disk.
+// The start screen is weighed in the browser, by e2e/game/start.spec.ts.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -51,14 +52,8 @@ const published = readdirSync(files, { recursive: true, encoding: 'utf8' })
   .filter((name) => /\.(webp|woff2)$/.test(name))
   .map((name) => ({ name, kb: readFileSync(new URL(name, files)).length / 1000 }));
 const code = sum(output.map((file) => size(file.type === 'chunk' ? file.code : file.source))) - scene;
-// The start screen has the four pieces and no board.
-const board = /^img\/(board|spaces|piece-\w+-\d)\.webp$/;
-
-test('the start screen is at most 700 KB compressed', () => {
-  expect(published.length).toBeGreaterThan(20);
-  expect(code + sum(published.filter(({ name }) => !board.test(name)).map(({ kb }) => kb))).toBeLessThanOrEqual(700);
-});
 
 test('the game screen is at most 2 MB compressed', () => {
+  expect(published.length).toBeGreaterThan(20);
   expect(code + scene + sum(published.map(({ kb }) => kb))).toBeLessThanOrEqual(2000);
 });
