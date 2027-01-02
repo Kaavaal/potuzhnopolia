@@ -4,6 +4,7 @@ import { BOARD, type GameState } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/over.js';
 import type { Scene } from '../src/scene/index.js';
+import { engine } from './engine.js';
 import { faults } from './faults.js';
 import { moment, showing } from './windows.helpers.js';
 import { covered, words } from './words.js';
@@ -30,7 +31,8 @@ const flight = (page: Page) => button(page, 'Пропустити політ н�
 const camera = (page: Page) =>
   page.evaluate(() => {
     const { az, tx, tz, zoom } = opened.scene.camera();
-    return { az, tx, tz, zoom };
+    // The way back may leave the last bit of a turn.
+    return { az: Math.round(az * 1e9) / 1e9 + 0, tx, tz, zoom };
   });
 
 // The recorded game; from its second batch on it is the person's throw.
@@ -181,7 +183,10 @@ test.describe('on a phone', () => {
     const start = await camera(page);
     await expect(button(page, 'Наблизити')).toBeHidden();
     await expect(home(page)).toHaveCount(0);
-    const cdp = await page.context().newCDPSession(page);
+    const canvas = page.locator('.stage canvas');
+    await expect(canvas).toHaveCSS('touch-action', 'none');
+    // Only the protocol of Chromium has two fingers: the other engines get the events of their pointers.
+    const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : null;
     type Point = [number, number];
     const fingers = async (from: Point[], to: Point[]) => {
       const points = (k: number) =>
@@ -189,8 +194,14 @@ test.describe('on a phone', () => {
           const [a, b] = to[id] as Point;
           return { id, x: x + (a - x) * k, y: y + (b - y) * k };
         });
-      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: ReturnType<typeof points>) =>
-        cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: ReturnType<typeof points>) => {
+        if (cdp) return cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        const name = { touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[type];
+        for (const { id, x, y } of touchPoints.length ? touchPoints : points(1)) {
+          const pointer = { pointerId: id + 10, pointerType: 'touch', isPrimary: id === 0, clientX: x, clientY: y };
+          await canvas.dispatchEvent(name, { ...pointer, bubbles: true });
+        }
+      };
       await send('touchStart', points(0));
       for (const k of [0.25, 0.5, 0.75, 1]) await send('touchMove', points(k));
       await send('touchEnd', []);
@@ -389,7 +400,55 @@ const fresh = (change: Partial<GameState> = {}) => {
   return { ...state, seats: state.seats.map((seat) => ({ ...seat, position: 0 })) };
 };
 
+// Firefox answers a question of a test only when the flight is over, so the tests that watch it go are not for it.
+const watched = [engine === 'firefox', 'a test cannot look at the page while the camera flies'] as const;
+
+// The page itself writes down what it sees of the flight.
+test('the flight begins, has the focus and ends by a key or by itself', async ({ page, context }) => {
+  const fly = async (next: Page) => {
+    const began = next.waitForEvent('console', { predicate: (one) => one.text() === 'flies', timeout: 30_000 });
+    await next.emulateMedia({ reducedMotion: 'no-preference' });
+    await next.addInitScript((name) => {
+      const seen = { began: 0, ended: 0, focused: false };
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        const plate = document.querySelector(`[aria-label="${name}"]`);
+        if (plate && !seen.began) {
+          seen.began = performance.now();
+          requestAnimationFrame(() => {
+            seen.focused = document.activeElement === plate;
+            console.log('flies');
+          });
+        }
+        if (!plate && seen.began && !seen.ended) seen.ended = performance.now();
+      }).observe(document, { childList: true, subtree: true });
+    }, 'Пропустити політ над країною');
+    // It is not awaited before the flight: in Firefox it ends after it.
+    const shown = showing(next, fresh());
+    await began;
+    return async () => {
+      await shown;
+      await expect(flight(next)).toHaveCount(0, { timeout: 15_000 });
+      await expect(next.getByRole('menuitem')).toHaveCount(0);
+      await expect(next.locator('.roll')).toBeEnabled();
+      const seen = await next.evaluate(
+        () => (window as unknown as { seen: { began: number; ended: number; focused: boolean } }).seen,
+      );
+      expect(seen.focused).toBe(true);
+      return seen.ended - seen.began;
+    };
+  };
+  const pressed = await fly(page);
+  await page.keyboard.press('m');
+  const short = await pressed();
+  await page.close();
+  const long = await (await fly(await context.newPage()))();
+  expect(long).toBeGreaterThan(2500);
+  expect(short).toBeLessThan(long - 1000);
+});
+
 test('the flight opens a new game once, and the key that ends it does nothing else', async ({ page }) => {
+  test.skip(...watched);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize(DESKTOP);
   await showing(page, fresh());
@@ -419,6 +478,7 @@ test('the flight opens a new game once, and the key that ends it does nothing el
 });
 
 test('a press ends the flight, left alone it ends by itself', async ({ page, context }) => {
+  test.skip(...watched);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await showing(page, fresh());
   await expect(flight(page)).toBeVisible({ timeout: 30_000 });
@@ -479,6 +539,7 @@ async function settingsFirst(page: Page, state: GameState) {
 }
 
 test('the flight waits for an open window of the menu', async ({ page }) => {
+  test.skip(...watched);
   const { close } = await settingsFirst(page, fresh());
   await close();
   await expect(flight(page)).toBeFocused();
@@ -510,6 +571,7 @@ for (const [how, skipped] of [
   ['skipped', true],
 ] as const) {
   test(`the camera comes home from the flight in one movement, ${how}`, async ({ page }) => {
+    test.skip(...watched);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize(DESKTOP);
     await page.clock.install();
