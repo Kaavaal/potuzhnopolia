@@ -24,7 +24,6 @@ export const RICH = 112_340_000;
 
 export interface Table {
   owners?: Record<number, SeatId>;
-  floors?: Record<number, number>;
   cash?: number[];
   // Seats of other people.
   friends?: SeatId[];
@@ -40,7 +39,7 @@ const OWNERS: Record<number, SeatId> = {
   ...{ 6: 1, 8: 1, 25: 1, 13: 3, 1: 3, 12: 3 },
 };
 
-export function table({ owners = OWNERS, floors, cash, friends = [], long = false, change }: Table = {}): GameState {
+export function table({ owners = OWNERS, cash, friends = [], long = false, change }: Table = {}): GameState {
   const names = long ? LONG : ['Магнат', 'Копійка', 'Бублик', 'Перчик'];
   const bots = [null, 'cautious', 'steady', 'bold'] as const;
   const seats = recording.start.seats.map((seat, i) => {
@@ -55,10 +54,8 @@ export function table({ owners = OWNERS, floors, cash, friends = [], long = fals
       cash: cash?.[i] ?? (long ? RICH : [12_400_000, 8_650_000, 14_100_000, 5_400_000][i]) ?? 0,
     };
   });
-  const levels = floors ?? (owners === OWNERS ? { 21: 1, 23: 1, 24: 2 } : {});
-  const deeds = Object.fromEntries(
-    Object.entries(owners).map(([i, owner]) => [i, { owner, floors: (levels as Record<string, number>)[i] ?? 0 }]),
-  );
+  const levels: Record<string, number> = owners === OWNERS ? { 21: 1, 23: 1, 24: 2 } : {};
+  const deeds = Object.fromEntries(Object.entries(owners).map(([i, owner]) => [i, { owner, floors: levels[i] ?? 0 }]));
   return { ...recording.start, round: 7, turn: ME, phase: 'roll', deeds, seats, ...change };
 }
 

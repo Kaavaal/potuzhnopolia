@@ -60,8 +60,8 @@ export function mainButton(
     return { kind: 'friend', label: uk.button.awaiting, off: true, seat: shown.trade.to };
   }
   const decides = shown.auction || shown.trade ? actor(shown) : shown.turn;
-  // The person's own bid or the result after it, while it is being shown: the turn is another's.
-  const seat = shown.auction && decides === yourSeat ? shown.turn : decides;
+  // The person's own bid or answer, or the result after it, while it is being shown: the turn is another's.
+  const seat = decides === yourSeat ? shown.turn : decides;
   // The person's own throw, while it is being shown.
   if (seat === yourSeat) return { kind: 'move', label: uk.button.roll, off: true, seat };
   const other = shown.seats[seat] as GameState['seats'][number];

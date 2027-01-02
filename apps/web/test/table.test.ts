@@ -115,6 +115,21 @@ describe('the main button', () => {
     expect(mainButton(watching, ME, playing)).toMatchObject({ kind: 'skip', label: 'Пропустити', off: false });
   });
 
+  it('says whose turn it is while the own answer to an offer is being shown', () => {
+    const answered = (change: (draft: GameState) => void) =>
+      state((draft) => {
+        change(draft);
+        draft.trade = { from: 0, to: ME, give: { deeds: [], cash: 0 }, take: { deeds: [], cash: 0 } };
+      });
+    const ofBot = answered((draft) => {
+      draft.turn = 0;
+    });
+    expect(mainButton(ofBot, ME, playing)).toEqual({ kind: 'skip', label: 'До мого ходу', off: false, seat: ME });
+    // The time on it is the friend's, not the person's own.
+    const ofFriend = { kind: 'friend', label: 'Ходить Ігор', off: true, seat: 0 };
+    expect(mainButton(answered(friend), ME, playing)).toEqual(ofFriend);
+  });
+
   it('waits for the answer to the own offer', () => {
     const offered = state((draft) => {
       draft.trade = { from: ME, to: 0, give: { deeds: [], cash: 0 }, take: { deeds: [], cash: 0 } };
