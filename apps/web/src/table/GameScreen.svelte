@@ -200,10 +200,10 @@ $effect(() => {
   if (!away) return;
   opened = null;
   select(null);
-  told = true;
 });
 $effect(() => {
   if (!away && !view.missed) return;
+  told = true;
   if (view.sale?.bankrupt === null) view.closeSale();
   if (view.drawn) view.closeDrawn();
 });

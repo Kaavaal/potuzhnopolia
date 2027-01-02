@@ -528,6 +528,31 @@ test.describe('a window', () => {
     await page.clock.runFor(6000);
     await expect(page.getByRole('dialog', { name: 'Сповіщення' })).toBeVisible();
   });
+
+  test('of the gift closes when a bot has played the first turn while the line was lost', async ({ page }) => {
+    await page.clock.install();
+    const deeds = { 6: { owner: 0, floors: 0 }, 8: { owner: 0, floors: 0 } } as const;
+    const first = game({ round: 1, deeds }, { position: 0 });
+    const { heard, answers, drop } = await room(page, snapshot(first), table([0, 45]));
+    await expect(page.getByRole('dialog', { name: /^Ваш подарунок/ })).toBeVisible();
+    answers.now = [
+      events(
+        1,
+        { type: 'rolled', seat: 0, dice: [4, 6] },
+        { type: 'moved', seat: 0, from: 0, to: 10 },
+        { type: 'turnStarted', seat: 1, round: 1 },
+      ),
+      table([1, 45]),
+    ];
+    drop();
+    await expect(async () => {
+      await page.clock.runFor(1000);
+      expect(heard.at(-1)).toMatchObject({ type: 'hello', after: 1 });
+    }).toPass();
+    await page.clock.runFor(6000);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+  });
 });
 
 test('«Чекати на мене» saved in a game alone does not stop a game with friends', async ({ page }) => {
