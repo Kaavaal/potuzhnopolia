@@ -402,7 +402,8 @@ A screen is done when each line is shown, not claimed.
 - [x] at 390 and 360 `document.scrollingElement.scrollWidth <= innerWidth`; the purchase, auction and card windows lie inside the
   viewport
 - [x] the auction window covers neither the person's piece nor the space that is sold at 1440, 868 and 390
-- [x] measured contrast: 4.5:1 or more for text, 3:1 or more for text of 24px or bold 19px and larger, morning and evening
+- [x] measured contrast: 4.5:1 or more for text, 3:1 or more for text of 24px or bold 19px and larger, morning and evening;
+  the words of a disabled control are exempt, as in WCAG 1.4.3
 - [x] every control measures at least 44x44px on a phone
 - [x] over three rounds the camera in «Усе поле» does not move, and in «За фішкою» moves only in the person's turn
 - [x] nothing covers a letter of a name or a price at 1440, 868 and 390 with four pieces on one space and five floors on every

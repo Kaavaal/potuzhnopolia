@@ -40,6 +40,19 @@ for (const [width, height] of [
   });
 }
 
+test('a dimmed word under its own clear control is pale, that of a disabled one is not asked', async ({ page }) => {
+  const face = (word: string, state = '') =>
+    `<label style="position: relative; display: block; opacity: 0.4">${word}
+      <input type="radio" ${state} style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0" /></label>`;
+  await page.setContent(
+    `<body style="background: #fff; color: #000">${face('dim')}${face('off', 'disabled')}<p>plain</p>`,
+  );
+  const { pale: found, words } = await pale(page);
+  expect(words).toBe(2);
+  // #999 on white.
+  expect(found).toEqual(['dim: 2.85']);
+});
+
 // The person holds `count` places, the others the rest, all with the longest names and five floors where they may be.
 function holding(count: number): GameState {
   const places = BOARD.filter((space) => space.price);

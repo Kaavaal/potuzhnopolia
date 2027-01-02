@@ -12,7 +12,7 @@ import { pale } from './contrast.js';
 import { ENDS, finished } from './finales.js';
 import { events, gathering, MOMENTS, NAMES, snapshot, TABLES, table } from './friends.states.js';
 import { misfits } from './misfits.js';
-import { BUBLYK, open as openTrade, ROZETKA, table as trading } from './trades.js';
+import { BUBLYK, offered, open as openTrade, ROZETKA, table as trading } from './trades.js';
 import { moment } from './windows.helpers.js';
 
 const FOLDER = fileURLToPath(new URL('../../../docs/design/screens/states/', import.meta.url));
@@ -401,7 +401,7 @@ for (const [width, height, scale] of SIZES) {
 
     test('a trade', async ({ page }) => {
       const dialog = page.getByRole('dialog', { name: uk.trade.title, exact: true });
-      const offer = async (cash: string) => {
+      const fill = async (cash: string) => {
         await page.keyboard.press('m');
         await page.getByRole('menuitem', { name: new RegExp(`^${uk.trade.title}`) }).click();
         await dialog.locator(`.tile[data-space="${ROZETKA}"]`).click();
@@ -410,15 +410,26 @@ for (const [width, height, scale] of SIZES) {
         await dialog.getByRole('region', { name: 'Я даю' }).getByRole('slider').focus();
         await page.keyboard.press(cash);
         await page.waitForTimeout(500);
-        await dialog.locator('footer button').last().click();
       };
+      const long = trading({ long: true, friends: [BUBLYK] });
+      await openTrade(page, long);
+      await fill('End');
+      await keep(page, 'trade-default');
+      await page.unrouteAll();
+      await openTrade(page, offered(long, { give: { deeds: [], cash: 112_300_000 } }), {
+        deadline: { seat: 0, leftMs: 45_000 },
+      });
+      await expect(page.getByRole('dialog', { name: /пропонує обмін$/ })).toBeVisible();
+      await page.waitForTimeout(500);
+      await keep(page, 'trade-offer');
       for (const [name, cash, said] of [
         ['agreed', 'End', /по руках!/],
         ['refused', 'ArrowRight', /відмовляється/],
       ] as const) {
         await page.unrouteAll();
         await openTrade(page, trading({ long: false }));
-        await offer(cash);
+        await fill(cash);
+        await dialog.locator('footer button').last().click();
         await expect(page.locator('.over-toast')).toContainText(said);
         await keep(page, `trade-${name}`);
       }
@@ -428,6 +439,25 @@ for (const [width, height, scale] of SIZES) {
       await page.getByRole('menuitem', { name: new RegExp(`^${uk.trade.title}`) }).click();
       await page.waitForTimeout(500);
       await keep(page, 'trade-nothing-to-swap');
+    });
+
+    test('the finale and the result', async ({ page }) => {
+      await page.clock.install();
+      const end = await openLot(page, ENDS.wins);
+      await ready(page);
+      await page.clock.runFor(SETTLED);
+      end.after([ENDS.wins.last]);
+      const skip = page.getByRole('button', { name: uk.result.skipLabel });
+      await expect(skip).toBeVisible();
+      // With reduced motion the podium goes on by itself after a moment.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 300));
+      await keep(page, 'finale-default');
+      await page.clock.resume();
+      await skip.click();
+      await expect(page.locator('#result-title')).toBeVisible();
+      // The podium makes room for the window.
+      await page.waitForTimeout(1000);
+      await keep(page, 'result-default');
     });
 
     test('the picture to keep', async ({ page }) => {

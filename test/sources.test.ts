@@ -74,7 +74,7 @@ const checks = [
   {
     name: 'no sum written by hand: use money(), inFull() or bare() of i18n/money.ts',
     where: webOutside('i18n/money\\.ts$|scene/'),
-    bad: /toLocaleString|Intl\.NumberFormat|(\}|['"`]\s*\+\s*['"`]|(?<!\\u00a)\d)(\s|\\u00a0|&nbsp;)*(₴|млн|тис(?!\p{L}))/u,
+    bad: /toLocaleString|Intl\.NumberFormat|(\}|(\+=?|concat\()\s*['"`]|(?<!\\u00a)\d)(\s|\\u00a0|&nbsp;)*(₴|млн|тис(?!\p{L}))/u,
     code: true,
   },
 ];
@@ -149,6 +149,9 @@ describe('sources', () => {
     ['apps/web/src/i18n/uk.ts', "const fine = 'штраф 600 тис ₴';"],
     ['apps/web/src/table/A.svelte', '<b>{cash} ₴</b>'],
     ['apps/web/src/table/a.ts', "cash.toLocaleString('uk')"],
+    ['apps/web/src/i18n/uk.ts', "const sum = (cash) => cash + ' ₴';"],
+    ['apps/web/src/i18n/uk.ts', "const fine = (n) => String(n / 1000) + ' тис ₴';"],
+    ['apps/web/src/i18n/uk.ts', "const worth = (n) => n.toFixed(1).concat(' млн ₴');"],
   ])('rejects %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toHaveLength(1);
   });
