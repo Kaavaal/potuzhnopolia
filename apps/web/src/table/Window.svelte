@@ -10,15 +10,18 @@ let {
   wide = false,
   size,
   beside = false,
+  asks = false,
   children,
 }: {
   labelledby: string;
   onclose?: () => void;
   wide?: boolean;
   // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen.
-  size?: 'panel' | 'places';
+  size?: 'panel' | 'places' | 'trade' | 'offer';
   // Leaves the podium of the finale in sight: at the right on a wide window, else below.
   beside?: boolean;
+  // Esc and «Back» are an answer here and a press beside is none; until the answer has come the window stays.
+  asks?: boolean;
   children: Snippet;
 } = $props();
 
@@ -34,7 +37,10 @@ const open = (dialog: HTMLDialogElement) => {
     dialog.querySelector<HTMLElement>('[data-focus]')?.focus();
     dialog.scrollTop = 0;
   };
-  const closed = () => (onclose ? onclose() : show());
+  const closed = () => {
+    onclose?.();
+    if (asks || !onclose) show();
+  };
   show();
   dialog.addEventListener('close', closed);
   return () => {
@@ -59,11 +65,11 @@ function press(event: MouseEvent) {
   const beside =
     event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
   // A press on the backdrop is a press on the dialog itself; one made by the keyboard has no place.
-  if (event.target === dialog && beside && event.detail > 0) leave();
+  if (event.target === dialog && beside && !asks && event.detail > 0) leave();
 }
 </script>
 
-<dialog aria-labelledby={labelledby} class={[size, { wide, beside, menu: size }]} onkeydown={keydown} onclick={press} {@attach open}>
+<dialog aria-labelledby={labelledby} class={[size, { wide, beside, menu: size && size !== 'offer' }]} onkeydown={keydown} onclick={press} {@attach open}>
   {@render children()}
 </dialog>
 
@@ -102,6 +108,14 @@ function press(event: MouseEvent) {
       calc(100vw / var(--zoom) - 48px - env(safe-area-inset-left) - env(safe-area-inset-right))
     );
   }
+  dialog.trade {
+    width: min(1120px, calc(100vw / var(--zoom) - 48px));
+    height: min(790px, calc(100dvh / var(--zoom) - 32px));
+    max-height: none;
+  }
+  dialog.offer {
+    width: min(620px, var(--room));
+  }
   /* a phone, upright and on its side */
   @media (max-width: 599.98px),
     (max-width: 760px) and (min-height: 500.02px),
@@ -134,6 +148,12 @@ function press(event: MouseEvent) {
       width: min(430px, 54vw);
       max-height: calc(100dvh - 18px - env(safe-area-inset-bottom));
       margin: auto 8px auto auto;
+    }
+  }
+  /* under the thumb */
+  @media (max-width: 599.98px), (max-width: 760px) and (min-height: 500.02px) {
+    dialog.offer {
+      margin-bottom: 10px;
     }
   }
   dialog::backdrop {

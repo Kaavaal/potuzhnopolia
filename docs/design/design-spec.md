@@ -404,17 +404,21 @@ A screen is done when each line is shown, not claimed.
 
 ## 17. Trade
 
-The windows are those of `trade/table.html`, pictures in `trade/shots/`.
+The windows are those of `trade/table.html`, pictures in `trade/shots/`; how the page looks is in `screens/trade/`.
 
 **Ways in:** «Обмін» in the menu; a press on a player in the standings, then «Запропонувати обмін» in their places; the card of
 somebody else's place. When it is closed the reason stands there: «у свій хід, до кидка», «наступний у новому колі», «У районі є
-поверхи, такі місця не міняють».
+поверхи, такі місця не міняють», after the last round «гру завершено». In the menu it is the second line of a pale item, in the
+places and on the card a line in place of the button. On the card the button stands in the lower bar, beside what is said of
+floors. Who watches has no «Обмін» at all. The window opens with the player whose places or card led to it, from the menu with
+who holds a place that completes a district of the person, else with who has the most to trade.
 
 **The person's window.** At the top the other three players with their cash. Two columns, «Я хочу» and «Я даю»: pictures by
 district, the place that completes a district first, «★ збере район», the one a bot lacks «бракує Бублику». Cash by − and + (hold
 to run) or a slider, in steps of 100 000 ₴. Under them the answer in one line and two buttons: the left one is the next step that
 helps, the right one sends. On a phone the columns are two tabs that say what is chosen on each side; the answer and the buttons
-are always at the thumb.
+are always at the thumb. A phone on its side has both columns. A person whose name does not fit on a picture is shown there by
+their sign: «бракує» and the sign. A press beside the window, Esc and the cross close it; nothing is sent.
 
 | State | Answer | Left button | Right button |
 | --- | --- | --- | --- |
@@ -428,14 +432,22 @@ are always at the thumb.
 | the other one is away | «Гравця {Name} немає за столом, обмін зачекає» | off | off |
 
 The second line of the answer says what comes out: «Ви зберете «Техніка». У вас лишиться 2,3 млн ₴». Sent to a friend, the window
-closes and the main button says «Чекаємо на відповідь».
+closes and the main button says «Чекаємо на відповідь · 0:32».
+
+The left button is also «Додати {place}» for an own place that closes the gap, «Просити …» or «Не просити грошей» when the bot
+gives less or nothing, and «Очистити» when the bot takes the offer just as it is. What helps is
+always the engine's answer, the page counts no price.
 
 **An offer to the person.** «{Name} пропонує обмін» with the bot's line, «Ви даєте» and «Ви отримуєте», one line of effect for
 each side, **«Погодитись»** and «Ні, дякую». Esc is «Ні, дякую». The focus starts on the title, so an Enter meant for the game
-accepts nothing. After a reload the offer is there again.
+accepts nothing; a press beside the window is no answer. After a reload the offer is there again. An offer of a friend has no line
+under the title, and the seconds that are left stand on the yellow button. A gift window that is still open comes before it.
 
 **After a deal:** colours, flags and rents on the board, coins between the players, a journal row, a line in the recap, a remark
-in the bot's voice. A refusal: «{Name} відмовляється», «Нова пропозиція в наступному колі».
+in the bot's voice. The toast is «{Name}: по руках!» with the district that became whole, «Ви зібрали «Техніка». Потужно!», or
+with what the person got. Of two others it is «{A} і {B} помінялися». A refusal: «{Name} відмовляється», «Нова пропозиція в
+наступному колі»; of the person's own «Ви відмовляєтеся від обміну». The answer to an offer with the person in it is shown at
+«Миттєво» too.
 
 ## 18. Friends (new)
 
