@@ -340,9 +340,10 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
   const ease_ = (ms) => { if (ms > 250) return; slow += (ms - slow) * 0.03; if (++seen60 < 120 || slow < 30 || !level) return; level--; seen60 = 0; slow = 16; if (level === 1) end.look.uAO.value = 0; else { ratio = Math.min(ratio, level ? 1.5 : 1); renderer.setPixelRatio(ratio); renderer.setSize(W0, H0, false); } };
   const light = () => { const d = world.day(dayAt); sun.position.set(...d.sun).setLength(45); sun.color.copy(d.sunC); sun.intensity = d.sunI; hemi.color.copy(d.hemiS); hemi.groundColor.copy(d.hemiG); hemi.intensity = d.hemiI; amb.intensity = d.amb; scene.fog.color.copy(d.fog); renderer.setClearColor(d.fog, 1); end.look.uVig.value = d.vig; end.look.uLift.value.set(...d.lift); dirty(); };
   const preview = (t) => {
-    if (!show) return; const { ctx, st, w, h } = show, q = renderer.getPixelRatio(), first = !show.done; show.done = true; st.aim(reduced() ? 0.24 : 0.24 + Math.sin((t - show.t0) / 1900) * 0.3); // to and fro: the front with its sign is always in sight
+    if (!show) return; const { ctx, st } = show, k = Math.min(1, canvas.width / show.w, canvas.height / show.h), w = Math.floor(show.w * k), h = Math.floor(show.h * k); // the card may be larger than the board's canvas: then it is drawn smaller and stretched
+    const q = renderer.getPixelRatio(), first = !show.done; show.done = true; st.aim(reduced() ? 0.24 : 0.24 + Math.sin((t - show.t0) / 1900) * 0.3); // to and fro: the front with its sign is always in sight
     renderer.setViewport(0, 0, w / q, h / q); renderer.setScissor(0, 0, w / q, h / q); renderer.setScissorTest(true); if (first) renderer.shadowMap.needsUpdate = true; renderer.render(st.sc, st.cam);
-    ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h); renderer.setScissorTest(false); renderer.setViewport(0, 0, W0, H0); if (first) { renderer.shadowMap.needsUpdate = true; }
+    ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, show.w, show.h); renderer.setScissorTest(false); renderer.setViewport(0, 0, W0, H0); if (first) { renderer.shadowMap.needsUpdate = true; }
   };
   const tone = (t) => (t.type === 'street' ? BARS[t.g] : PLACE[t.type] ?? '#8fb4c4'), stage = (t, wide, level = 0) => cardStage({ a: tone(t), wide, m: new Mesh(modelOf(t, 1.7, 1.5, 1.5, { level }), signed), paint, sun: cardSun });
   const api = {
