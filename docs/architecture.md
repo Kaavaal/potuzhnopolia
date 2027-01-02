@@ -317,7 +317,8 @@ window and the live region come together.
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 
 A `snapshot` is shown at once without playback; so is everything that came while the page was hidden, and the play-out after the
-last person's bankruptcy. Reduced motion does not skip: movements end at once, and a result stays long enough to be read.
+last person's bankruptcy. The finale is still shown after that play-out, at «Миттєво» and after «До мого ходу». Reduced motion
+does not skip: movements end at once, and a result stays long enough to be read.
 
 **What the subscribers do with each event.** Scene calls are the look's; `me` is the own seat.
 

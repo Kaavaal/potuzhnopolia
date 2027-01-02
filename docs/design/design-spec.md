@@ -133,7 +133,8 @@ needed to play, so neither is reachable by a screen reader.
 
 What a step means in seconds of one bot turn, measured for a walk of seven spaces and a purchase: Спокійно about 11, Звичайно
 about 7, Швидко about 4, Миттєво 0.1. The lengths of the pauses come from the mock-up. A long walk goes faster, so no walk takes
-more than about 9 s. The time a toast stays depends on its length. At «Миттєво» only what an auction came to is still told.
+more than about 9 s. The time a toast stays depends on its length. At «Миттєво» only what an auction came to and the
+finale are still shown.
 A bubble with a bot's line stands over its piece, or at its row in the standings when the piece is out of sight or a price would
 be covered; one at a time, never over a button or a window that asks the person.
 
@@ -248,7 +249,8 @@ The first time a district becomes whole: «Район «{group}» ваш! Оре
 Продано за пів ціни:», a row for each floor, «{place}, поверх {k}», and after them for each place, with its sum, «Сплачено {paid}. Залишилось {cash}.», the button «Зрозуміло».
 
 **The person is bankrupt**: the same window with the title «Ви збанкрутували на колі {round}», «Банк викупив усе, але цього не
-вистачило.», the button «Показати підсумок», which opens the result. While a friend still plays it says «Дивитися далі» instead.
+вистачило.», the button «Показати підсумок», which goes on to the podium and the result (section 12). While a friend
+still plays it says «Дивитися далі» instead.
 
 **Another player**: no window. «{Name} продає банку майно на {sum}»; «{Name} вибуває з гри», the piece leaves the board, the row
 turns grey.
