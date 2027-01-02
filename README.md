@@ -32,7 +32,7 @@ pnpm install && pnpm start
 pnpm start:node  # та сама гра одним процесом Node, ігри лежать у data/
 pnpm dev         # Vite з перезавантаженням, /api іде до локального сервера, сцена: /dev/scene.html, записана гра: /?recorded
 pnpm check       # перевірки перед комітом, їхній перелік у docs/architecture.md, розділ 1
-pnpm test:game   # цілі партії в Chromium проти справжнього сервера
+pnpm test:game   # цілі партії в браузері проти справжнього сервера
 pnpm lint:api    # контракт openapi.yaml
 ```
 

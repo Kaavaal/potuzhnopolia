@@ -32,7 +32,8 @@ Every message is a JSON object with `type`, at most 4 KB. An unknown field or ty
 | `back` | | a seat that is away, else `conflict` | I am here again |
 
 The room takes the seat of a message from the socket, never from the message. The text `ping` is answered with `pong` without
-waking the room; the page sends it every 30 s and reconnects when no answer comes in 10 s.
+waking the room; the page sends it every 30 s. When the page takes silence for a lost line is in
+[architecture.md](architecture.md) section 7.
 
 ## 3. From the room
 

@@ -96,14 +96,12 @@ test('on a desktop the sums on the board have their whole ₴', async ({ page })
   // of the two fees and of the start.
   await expect
     .poll(() =>
-      page
-        .locator('.over-labels .cur')
-        .evaluateAll((all) =>
-          all.map((cur) => {
-            const size = (of: Element) => Number.parseFloat(getComputedStyle(of).fontSize);
-            return Number((size(cur) / size(cur.parentElement as Element)).toFixed(2));
-          }),
-        ),
+      page.locator('.over-labels .cur').evaluateAll((all) =>
+        all.map((cur) => {
+          const size = (of: Element) => Number.parseFloat(getComputedStyle(of).fontSize);
+          return Number((size(cur) / size(cur.parentElement as Element)).toFixed(2));
+        }),
+      ),
     )
     .toEqual(Array(28 + 2 + 1).fill(1));
 });
