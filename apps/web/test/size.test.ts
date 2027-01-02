@@ -1,4 +1,5 @@
 // What a browser has to load, by the budget of docs/PRD.md section 6: the built page, not written to the disk.
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build, type Rolldown } from 'vite';
@@ -23,6 +24,8 @@ function together(name: string, found = new Set<string>()) {
 const page = together([...chunks.values()].find((chunk) => chunk.isEntry)?.fileName ?? '');
 const late = new Set([...chunks.keys()].filter((name) => !page.has(name)));
 const modules = (names: Set<string>) => [...names].flatMap((name) => chunks.get(name)?.moduleIds ?? []);
+const size = (content: string | Uint8Array) => gzipSync(content).length / 1000;
+const sum = (sizes: number[]) => sizes.reduce((all, one) => all + one, 0);
 const heavy = (id: string) => /node_modules\/three\/|\/scene\/look\//.test(id);
 
 test('the page begins without three and the scene', () => {
@@ -35,8 +38,27 @@ test('the recorded game of the tests is not published', () => {
   expect(modules(new Set(chunks.keys())).filter((id) => id.includes('/apps/web/test/'))).toEqual([]);
 });
 
-// 258 KB on 2027-01-01.
+const scene = sum([...late].map((name) => size(chunks.get(name)?.code ?? '')));
+
+// 260 KB on 2027-01-02.
 test('the scene that comes later is at most 300 KB compressed', () => {
-  const bytes = [...late].reduce((sum, name) => sum + gzipSync(chunks.get(name)?.code ?? '').length, 0);
-  expect(bytes / 1000).toBeLessThanOrEqual(300);
+  expect(scene).toBeLessThanOrEqual(300);
+});
+
+// Everything that is published, so no page can load more: pictures and fonts are compressed already and go as they are.
+const files = new URL('../public/', import.meta.url);
+const published = readdirSync(files, { recursive: true, encoding: 'utf8' })
+  .filter((name) => /\.(webp|woff2)$/.test(name))
+  .map((name) => ({ name, kb: readFileSync(new URL(name, files)).length / 1000 }));
+const code = sum(output.map((file) => size(file.type === 'chunk' ? file.code : file.source))) - scene;
+// The start screen has the four pieces and no board.
+const board = /^img\/(board|spaces|piece-\w+-\d)\.webp$/;
+
+test('the start screen is at most 700 KB compressed', () => {
+  expect(published.length).toBeGreaterThan(20);
+  expect(code + sum(published.filter(({ name }) => !board.test(name)).map(({ kb }) => kb))).toBeLessThanOrEqual(700);
+});
+
+test('the game screen is at most 2 MB compressed', () => {
+  expect(code + scene + sum(published.map(({ kb }) => kb))).toBeLessThanOrEqual(2000);
 });
