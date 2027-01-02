@@ -1,4 +1,4 @@
-// The table in a real Chromium, from the start screen: the HTTP call and the socket are answered by the fake room of
+// The table in a real browser, from the start screen: the HTTP call and the socket are answered by the fake room of
 // the unit tests with the recorded game, so the page runs as built, with no server.
 import { evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';

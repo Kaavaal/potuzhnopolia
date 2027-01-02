@@ -1,4 +1,4 @@
-// The auction window in a real Chromium (design-spec.md section 8, AC-24): every state at every size, what the keyboard
+// The auction window in a real browser (design-spec.md section 8, AC-24): every state at every size, what the keyboard
 // does, the pace, a reload in the middle. On the still board where the 3D one proves nothing.
 import { type GameEvent, type GameState, type SeatId, standings } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
