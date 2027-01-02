@@ -135,24 +135,61 @@ for (const size of SIZES) {
   });
 }
 
+type Point = [number, number];
+// What the scene can draw and do for checks.
+type Look = { shot(type: string): string; aim(az: number, zoom: number): void };
+
+// The spaces whose name or sum has a building under it: words lie on cream, so there less than a quarter of it is left.
+// It is read off the picture, because the scene itself looks for such words only when the camera is turned.
+const hidden = async (page: Page) =>
+  page.evaluate(
+    async (words) => {
+      const image = new Image();
+      image.src = (dev.scene as unknown as Look).shot('image/png');
+      await image.decode();
+      const { innerWidth: width, innerHeight: height } = window;
+      const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(image, 0, 0, width, height);
+      const { data } = context.getImageData(0, 0, width, height);
+      const cream = (x: number, y: number) => {
+        const at = (Math.round(y) * width + Math.round(x)) * 4;
+        const [r = 0, g = 0, b = 0] = data.subarray(at, at + 3);
+        return r > 150 && r >= g && g > b && r - g < 32 && r - b > 8 && r - b < 75;
+      };
+      return words.flatMap(({ space, quad }) => {
+        const [[x, y], [right, along], , [down, bottom]] = quad as [Point, Point, Point, Point];
+        const points = [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((v) =>
+          [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map(
+            (u): Point => [x + (right - x) * u + (down - x) * v, y + (along - y) * u + (bottom - y) * v],
+          ),
+        );
+        if (points.some(([px, py]) => px < 0 || py < 0 || px > width - 1 || py > height - 1)) return [];
+        return points.filter((point) => cream(...point)).length < points.length / 4 ? [space] : [];
+      });
+    },
+    await words(page),
+  );
+
 // Floors stand behind the words, never on them: with five everywhere every space still shows its name and sum.
 for (const size of SIZES) {
   test(`at ${size.join('x')} five floors everywhere hide no word and push none onto another`, async ({ page }) => {
     await open(page, '?floors=5', size);
     await page.evaluate(() => dev.over.turn(null));
-    const hidden = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.over-labels .lab')].flatMap((lab) =>
-          lab.style.opacity === '0' ? [lab.dataset.space] : [],
-        ),
-      );
+    const behind = page.locator('.over-labels .behind');
     for (const mode of ['all', 'follow', 'far'] as const) {
       await page.evaluate((mode) => dev.scene?.setMode(mode), mode);
       await settle(page);
-      expect(await hidden(), mode).toEqual([]);
+      expect(await hidden(page), mode).toEqual([]);
+      await expect(behind, mode).toHaveCount(0);
       expect(await astray(page), mode).toEqual([]);
       expect(await covered(page), mode).toEqual([]);
     }
+    // From the other side of the land the buildings stand before the words.
+    await page.evaluate(() => (dev.scene as unknown as Look).aim(2.5, 1));
+    await settle(page);
+    expect(await hidden(page)).not.toEqual([]);
+    await expect(behind).not.toHaveCount(0);
   });
 }
 

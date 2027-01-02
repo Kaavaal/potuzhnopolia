@@ -186,8 +186,8 @@ Over the still picture of the board. From top to bottom:
 
 The minutes are a model until real games are timed (rules.md section 13).
 
-**The gift.** In a short game, after the flight and before the first roll, one
-window: title «Ваш подарунок: район «{group}»», the pictures and names of the two places, «Третє місце, {place}, ще вільне.
+**The gift.** In a short game, before the flight and so before the first roll, one window: title
+«Ваш подарунок: район «{group}»», the pictures and names of the two places, «Третє місце, {place}, ще вільне.
 Зберіть район, і зможете добудовувати поверхи.», a line for each other player «{Name}: {place}, {place}», the button «До гри».
 After a reload it does not come again.
 
@@ -514,7 +514,7 @@ yellow button, in the gift, the sale, a drawn card and a window of the menu a li
 
 ## 19. Tour
 
-After the flight (and the gift window, if there is one), once per browser, in a game with bots. The screen gets dark, one real
+After the gift window, if there is one, and the flight, once per browser, in a game with bots. The screen gets dark, one real
 control stays lit, a card with an arrow stands beside it: «1 з 5», title, one or two lines, «Назад», «Далі», «Пропустити». Enter
 and arrows walk, Esc leaves. The bots and the person's piece stand still meanwhile. With friends it does not start by itself.
 Again: «Меню», «Як грати».

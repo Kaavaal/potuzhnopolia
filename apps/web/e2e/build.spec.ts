@@ -317,7 +317,7 @@ const faults = (page: Page, part: string, phone: boolean) =>
       if (part === '.build') {
         for (const word of document.querySelectorAll('.over-labels .lab > b, .over-labels .tag:not(.none)')) {
           const space = word.parentElement as HTMLElement;
-          if (space.style.opacity !== '0' && over(word.getBoundingClientRect(), whole)) {
+          if (over(word.getBoundingClientRect(), whole)) {
             found.push(`the bar lies on space ${space.dataset.space}`);
           }
         }
