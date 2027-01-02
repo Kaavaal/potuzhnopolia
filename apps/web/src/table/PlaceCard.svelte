@@ -247,7 +247,7 @@ function key(event: KeyboardEvent) {
   {/if}
   {#if buying}
     <p class="foot">{uk.card.cashLeft(money(facts.cashLeft ?? 0, true))}</p>
-    <div class="act" {@attach settling()}>
+    <div class="act" {@attach settling(view.ready)}>
       <button
         class="primary"
         type="button"
@@ -257,7 +257,8 @@ function key(event: KeyboardEvent) {
           view.act({ type: 'buy' });
         }}
         {@attach (button: HTMLElement) => {
-          if (!document.querySelector('dialog[open]')) button.focus({ preventScroll: true });
+          // Again when the line is back: a button that was off has lost it.
+          if (view.ready && !document.querySelector('dialog[open]')) button.focus({ preventScroll: true });
         }}
       >
         {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
