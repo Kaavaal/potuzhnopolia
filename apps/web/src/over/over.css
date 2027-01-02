@@ -26,7 +26,16 @@
   text-align: center;
   letter-spacing: -0.02em;
   color: var(--color-text);
-  transition: opacity 0.15s;
+}
+/* Turned from afar a building stands before the words: they are seen through it, on an edge of light. */
+.over-labels .behind {
+  text-shadow:
+    0 0 2px var(--color-surface),
+    0 0 3px var(--color-surface),
+    0 0 4px var(--color-surface);
+}
+.over-labels .behind .own {
+  text-shadow: none;
 }
 .over-labels b {
   font-weight: 600;
@@ -289,6 +298,40 @@
   display: none;
 }
 
+/* A line of the town, its tail on the thing that says it. */
+.over-town {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 250px;
+  padding: 7px 12px 8px;
+  border-radius: 11px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font: 500 15px / 1.25 var(--font-text);
+  pointer-events: none;
+  scale: var(--z, 1);
+  transform-origin: 0 0;
+  animation: over-pop 0.2s var(--ease);
+}
+.over-town[hidden] {
+  display: none;
+}
+.over-town::after {
+  content: "";
+  position: absolute;
+  left: var(--tx);
+  top: var(--ty);
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  rotate: 45deg;
+  background: var(--color-text);
+}
+
 .over-values {
   position: fixed;
   inset: 0;
@@ -377,6 +420,7 @@
   .over-labels .lab,
   .over-note,
   .over-say,
+  .over-town,
   .over-stamp {
     animation: none;
     transition: none;
