@@ -5,7 +5,7 @@ Worker, the classes of the rooms and of the counter, and the built page, at `htt
 
 ## Once
 
-1. Decide whether the names of real companies stay at a public address ([prd.md](prd.md) section 3).
+1. Decide whether the names of real companies stay at a public address ([PRD.md](PRD.md) section 3).
 2. A Cloudflare account on the **Workers Free** plan. No domain is needed.
 3. In the dashboard open Workers & Pages and choose the `workers.dev` subdomain: a run in GitHub cannot ask for it. Note the
    account ID shown there.
