@@ -13,6 +13,8 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function opened(context: BrowserContext, url: string) {
   const page = await context.newPage();
   await page.clock.install();
+  // As in a tab that has seen the flight over the country, like `start` of play.ts.
+  await page.addInitScript(() => sessionStorage.setItem('flown', '1'));
   await page.goto(url);
   return page;
 }
