@@ -50,7 +50,7 @@ finds an error.
 | `pnpm dev` | Vite with reload, `/api` and its sockets go to a local room |
 | `pnpm check` | format, lint, types, tests, `arch:check`: the gate before a commit |
 | `pnpm test:coverage` | the aimed tests of the rules, without the whole games of the simulation and the saved game, with their coverage floors; CI runs it as a job beside `check` |
-| `pnpm test:game` | builds the page and plays whole games in Chromium against both shells, on the still board (`--project still`, a CI job of its own, it needs no graphics card) and on the 3D one (`--project 3d`) |
+| `pnpm test:game` | builds the page and plays whole games in a real browser (section 16) against both shells, on the still board (`--project still`, a CI job of its own, it needs no graphics card) and on the 3D one (`--project 3d`) |
 | `pnpm run release` | publishes the head of `main` from a clean tree, `--dry-run` without an account or an upload; needs the owner's Cloudflare account, started by hand ([release.md](release.md)). Not `pnpm deploy`: that is a command of pnpm itself |
 
 ## 2. Packages and folders
@@ -139,15 +139,15 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL; podium.ts is its finale
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound, the table, its windows, the tour and the finale in Chromium:
+  e2e/                          the scene, the layer, the sound, the table, its windows, the tour and the finale in a browser:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
-                                both shells, both lengths, friends at one table, the windows of the menu, the tour, a reload, a room killed and
+                                both shells, both lengths, friends at one table, two tabs of one person, the windows of the menu, the tour, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
                                 no sound, ten games left, a lost graphics card.
                                 world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
-                                the words over the whole range of the camera; states.spec.ts the measured lines of design-spec.md
-                                section 16. states.walk.ts draws every state into docs/design/screens/states/, by hand:
-                                `pnpm --filter @game/web walk`
+                                the words over the whole range of the camera; holds.spec.ts a reload, a lost or silent line, a second tab
+                                and a viewer in every phase; states.spec.ts the measured lines of design-spec.md section 16. states.walk.ts
+                                draws every state into docs/design/screens/states/, by hand: `pnpm --filter @game/web walk`
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full

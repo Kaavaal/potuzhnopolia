@@ -375,7 +375,8 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 - the board is a picture for assistive technology (`role="img"` with a label); everything it shows is also in the standings, the
   places window, the card and the journal. Labels over the board are hidden from it
 - news go to one polite live region, bot talk to its own; both in full sums
-- a window that asks takes focus and keeps Tab inside
+- a window that asks takes focus and keeps Tab inside. When a lost line is back, a purchase gives the focus to the button that
+  had it and an auction to its title, but neither takes it from what the person has opened meanwhile
 - colour never carries meaning alone: an owner has a shape and a sign, a gain a plus, a district a name
 - alone no decision has a time limit, in an auction either. With friends it has (section 18); the live region says when 15 seconds
   are left
