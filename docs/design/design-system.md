@@ -95,7 +95,7 @@ In the look, to be moved with their styles:
 | Window | `#panel` | places, journal, settings, rules; full screen on a phone |
 | Settings | `#set` | choice of two or three, slider, switch |
 | Standings | `#players`, `#seats` | table; one line; open on a phone; leader, own, in turn with the time left, pound, away, lost, bankrupt; just paid or got |
-| Space label | `.lab` | free, owned, whole district, fee, selected; from near to afar without a threshold |
+| Space label | `.lab` | free, owned, whole district, fee, selected; behind a building; from near to afar without a threshold |
 | Places | `#all`, `.set`, `.row` | filters; free, owned, own, floors, selected; empty |
 | Place card | `#card` | reading; buying with two buttons; five floors; transport, connection, other spaces |
 | Camera buttons | `#zoom` | plus, minus, back; at the limit |
