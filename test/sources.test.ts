@@ -71,6 +71,12 @@ const checks = [
     bad: colour,
     code: true,
   },
+  {
+    name: 'no sum written by hand: use money(), inFull() or bare() of i18n/money.ts',
+    where: webOutside('i18n/money\\.ts$|scene/'),
+    bad: /toLocaleString|Intl\.NumberFormat|(\}|['"`]\s*\+\s*['"`]|(?<!\\u00a)\d)(\s|\\u00a0|&nbsp;)*(₴|млн|тис(?!\p{L}))/u,
+    code: true,
+  },
 ];
 
 function findViolations(root: string): string[] {
@@ -139,6 +145,10 @@ describe('sources', () => {
     ['apps/web/src/app.css', ':root { --paper: #fff; }'],
     ['apps/web/src/table/A.svelte', '<style>p { border: 1px solid #face; }</style>'],
     ['apps/web/src/table/A.svelte', '<svg class="card" fill="red"></svg>'],
+    ['apps/web/src/i18n/uk.ts', 'const fine = (n) => `$' + '{n / 1000} тис ₴`;'],
+    ['apps/web/src/i18n/uk.ts', "const fine = 'штраф 600 тис ₴';"],
+    ['apps/web/src/table/A.svelte', '<b>{cash} ₴</b>'],
+    ['apps/web/src/table/a.ts', "cash.toLocaleString('uk')"],
   ])('rejects %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toHaveLength(1);
   });
@@ -165,6 +175,8 @@ describe('sources', () => {
     ['apps/web/src/table/A.svelte', '<a href="#deed">{t.deed}</a><a href="#2026">{t.year}</a>'],
     ['apps/web/src/table/A.svelte', '<svg fill="none" class="red"></svg>'],
     ['apps/web/src/table/A.svelte', '<svg fill="url(#fade)"></svg>'],
+    ['apps/web/src/table/A.svelte', '<h3>{title}, ₴</h3>'],
+    ['apps/web/src/i18n/uk.ts', "const less = 'Менше на 100 тисяч гривень';"],
   ])('allows %s with %j', (file, source) => {
     expect(violationsOf(file, source)).toEqual([]);
   });
