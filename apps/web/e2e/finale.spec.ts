@@ -287,6 +287,8 @@ test.describe('on the board in 3D', () => {
       await page.locator('dialog .primary').click();
       await expect(page).toHaveURL(`/g/${next}`, { timeout: 20_000 });
       await ready(page);
+      // The next game begins with its flight.
+      await page.getByRole('button', { name: 'Пропустити політ над країною' }).click();
       await expect(page.locator('.roll.move')).toBeEnabled();
       await expect(page.locator('body.finale, .table.finale, dialog, .skip')).toHaveCount(0);
       expect(errors).toEqual([]);
