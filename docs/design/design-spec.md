@@ -424,8 +424,8 @@ A screen is done when each line is shown, not claimed.
 - [x] the tour's card stays on the screen and never covers what it lights, at the same sizes
 - [x] with 5, 12 and 20 deeds nothing in the places window or the standings is cut; the standings hold a name of 12 «Щ» and
   `112,34 млн ₴` at 360, 390, 768, 1024, 1280, 1440 and 1920
-- [ ] a game of each length is played to the result with the keyboard only
-- [ ] with reduced motion `document.getAnimations()` is empty during a turn
+- [x] a game of each length is played to the result with the keyboard only
+- [x] with reduced motion `document.getAnimations()` is empty during a turn
 - [x] with WebGL off the still board shows the four pieces in the right places and the game is playable
 - [x] colour values and Cyrillic literals are only where [architecture.md](../architecture.md) section 4 allows them
 - [x] money goes through the one function
