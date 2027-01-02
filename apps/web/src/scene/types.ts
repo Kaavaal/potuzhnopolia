@@ -44,6 +44,8 @@ export interface SceneEvents {
   onTown?: (thing: { id: string; at: () => { x: number; y: number; foot: number } }) => void;
   onDice?: () => void;
   onStep?: (seat: number) => void;
+  /** The 3D board has lost its context: the still one is there instead, for good. */
+  onLost?: () => void;
 }
 
 /** What the party tells while it goes: a piece has landed on its step, the winner stands, a rocket opens. */
