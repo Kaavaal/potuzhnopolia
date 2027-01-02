@@ -435,6 +435,27 @@ describe('the recap after a stand-in', () => {
     expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/2\sмлн/) }]);
   });
 
+  it('has the floor the bot built on its own street just before the press of the person came', async () => {
+    const { room, store, table, events, played } = page(ME, (state) => {
+      state.phase = 'build';
+      for (const space of [1, 3]) state.deeds[space] = { owner: ME, floors: 0 };
+    });
+    table({ seat: ME, leftMs: 100 });
+    store.act({ type: 'build', space: 3 });
+    expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toMatchObject({
+      type: 'act',
+      action: { type: 'build', space: 3 },
+    });
+    events({ type: 'floorBuilt', seat: ME, space: 1, cost: 500_000 }, { type: 'turnStarted', seat: FRIEND, round: 1 });
+    table(null, { [ME]: { online: true, away: true } });
+    room.socket.receive({ type: 'refused', code: 'conflict', message: '' });
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([
+      { seat: ME, text: expect.stringMatching(/^Ви добудовуєте поверх за 500\sтис/) },
+    ]);
+  });
+
   // The person presses, the line is lost, and the next hello brings the batch that began where they pressed.
   async function pressedAndLost(pressed: 'roll' | 'buy' | 'decline' | 'endTurn' | Action, ...batch: GameEvent[]) {
     const action = typeof pressed === 'string' ? ({ type: pressed } as Action) : pressed;
