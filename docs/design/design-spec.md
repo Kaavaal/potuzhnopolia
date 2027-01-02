@@ -103,7 +103,8 @@ marked.
 played for the person (section 18) also what it did for them: places and floors bought and sold, rent, taxes, cards and the fine
 paid, the way to the pound, the offer of a deal it declined for them; not the salary or a turn waited there, they cost
 nothing. Never what the person decided themselves:
-a place bought or won at auction by their own bid, a floor, the fine, an offer accepted or declined. It stays until the next
+a place bought or won at auction by their own bid, a floor, the fine, an offer accepted or declined; nor what their own roll
+brought them: rent, a tax, a card, a forced sale, the way to the pound. It stays until the next
 roll, a waited turn in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
 
 **Journal.** Every event in one line, newest first, sums in full.
