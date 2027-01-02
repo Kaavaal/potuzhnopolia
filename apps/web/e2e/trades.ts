@@ -17,7 +17,7 @@ import { still } from './auctions.js';
 
 export const ME: SeatId = 0;
 export const BUBLYK: SeatId = 2;
-export const [FOXTROT, COMFY, ROZETKA, OSCHAD, MONO, PRIVAT, ATB, FORA] = [26, 27, 29, 31, 32, 34, 19, 16];
+export const [FOXTROT, COMFY, ROZETKA, OSCHAD, MONO, PRIVAT, ATB] = [26, 27, 29, 31, 32, 34, 19];
 const CHANCE: Chance = { dice: [1, 2], card: 'grandma', nerve: 100 };
 const LONG = ['Щ'.repeat(12), 'Ж'.repeat(12), 'W'.repeat(12), 'Ю'.repeat(12)];
 export const RICH = 112_340_000;

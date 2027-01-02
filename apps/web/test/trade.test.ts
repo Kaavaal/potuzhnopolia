@@ -83,6 +83,24 @@ describe('the answer before the offer is sent', () => {
     expect(said(only, wish).slice(1)).toEqual(['У вас 1 млн ₴, ваші місця цього не покриють', null, 'anyway']);
   });
 
+  it.each([
+    ['ПриватБанк', 34, ROZETKA, { ...TECH, 34: ME, 31: BOT, 32: BOT }, 3_000_000, '1,7 млн ₴'],
+    ['Smartass', 37, 3, { 1: ME, 37: ME, 3: BOT, 39: BOT }, 500_000, '6,8 млн ₴'],
+  ] as const)('adds %s alone, and only then offers to ask for cash', (name, own, wanted, owners, cash, extra) => {
+    const state = table(owners, [cash]);
+    const { help } = verdict(state, deal(side(), side([wanted])), money);
+    expect(help).toEqual({ label: `Додати ${name}`, deal: deal(side([own]), side([wanted])) });
+    expect(said(state, help?.deal as Trade).slice(2)).toEqual([`Попросити ${extra}`, 'yes']);
+  });
+
+  it('counts the cash that is given already when it adds a place', () => {
+    const poor = table({ ...TECH, [ATB]: ME, [FORA]: BOT, [SILPO]: BOT }, [4_000_000]);
+    const help = (given: number) => verdict(poor, deal(side([], given), side([ROZETKA])), money).help;
+    expect(plain(help(1_000_000)?.label ?? '')).toBe('Додати АТБ і 2 млн ₴');
+    expect(help(1_000_000)?.deal.give).toEqual(side([ATB], 3_000_000));
+    expect(help(3_500_000)).toEqual({ label: 'Додати АТБ', deal: deal(side([ATB], 3_500_000), side([ROZETKA])) });
+  });
+
   it('asks for no more than the bot has to give', () => {
     const selling = table({ [FOXTROT]: BOT, [COMFY]: BOT, [ROZETKA]: ME }, [10_000_000, 30_000_000]);
     const greedy = deal(side([ROZETKA]), side([], 8_000_000));
