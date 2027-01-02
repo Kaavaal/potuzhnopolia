@@ -69,6 +69,9 @@ const act = (scene: Scene, event: GameEvent, after: GameState, { walk, quick }: 
 // 0 in the morning of the first round, 1 in the evening of the last one.
 const timeOf = ({ round, mode }: GameState) => Math.min(1, (round - 1) / (ROUND_LIMIT[mode] - 1));
 const DAWN = 3960;
+const FIXED = { day: 0.35, evening: 1 };
+// The light the person has just chosen comes faster.
+const CHOSEN = 1600;
 // Where nothing moves a throw and a walk need their own time on the screen: on a bot's turn and on a person's.
 const STILL: Partial<Record<GameEvent['type'], [number, number]>> = { rolled: [400, 900], moved: [250, 500] };
 
@@ -77,11 +80,17 @@ export interface SceneOptions {
   scene(): Scene | undefined;
   // The pieces walk on the screen: not on the still board, nor with reduced motion.
   walks(): boolean;
+  // «Час доби»: with the rounds, or always one.
+  light?(): 'game' | 'day' | 'evening';
   // The time of day, for the sounds of the town.
   dusk?(time: number): void;
 }
 
-export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
+export function sceneMoves(pace: Pace, { scene, walks, light = () => 'game', dusk }: SceneOptions) {
+  const time = (state: GameState) => {
+    const chosen = light();
+    return chosen === 'game' ? timeOf(state) : FIXED[chosen];
+  };
   // The call that is still running: one that was given up as too slow stays here until the next event.
   let running: object | null = null;
   // What the board has to show when everything heard is over.
@@ -95,7 +104,7 @@ export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
     board.reset(state);
     board.setFast(false);
     board.turn(state.status === 'active' ? state.turn : -1);
-    void board.day(timeOf(state));
+    void board.day(time(state));
   }
 
   async function move(board: Scene, event: GameEvent, shown: GameState, after: GameState) {
@@ -106,7 +115,7 @@ export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
     try {
       board.setFast(pace.hurried);
       if (event.type === 'turnStarted' && event.round !== shown.round) {
-        void board.day(timeOf(after), DAWN);
+        if (light() === 'game') void board.day(time(after), DAWN);
         if (event.round === ROUND_LIMIT[after.mode]) board.worldEvent('last');
       }
       await act(board, event, after, pace);
@@ -126,7 +135,7 @@ export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
     name: 'scene',
     hear(event, shown, after) {
       last = after;
-      dusk?.(timeOf(after));
+      dusk?.(time(after));
       const board = scene();
       const moved = board && move(board, event, shown, after);
       if (event.type === 'rolled') thrown = Promise.resolve(moved).catch(nothing);
@@ -136,11 +145,17 @@ export function sceneMoves(pace: Pace, { scene, walks, dusk }: SceneOptions) {
     },
     snapshot(state) {
       last = state;
-      dusk?.(timeOf(state));
+      dusk?.(time(state));
       put(state);
     },
     hurry() {
       if (running) scene()?.setFast(true);
+    },
+    // The person has chosen another light.
+    relight() {
+      if (!last) return;
+      dusk?.(time(last));
+      void scene()?.day(time(last), CHOSEN);
     },
     // The scene has loaded, maybe in the middle of an event: it shows how that one ends.
     arrived() {

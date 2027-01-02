@@ -1,0 +1,537 @@
+// The camera, the flight, the settings of the look, the town and the scene that rests (design-spec.md sections 4 and 5;
+// AC-29, AC-30, AC-55).
+import { BOARD, type GameState } from '@game/rules';
+import { expect, type Page, test } from '@playwright/test';
+import type { dev as Dev } from '../dev/over.js';
+import type { Scene } from '../src/scene/index.js';
+import { faults } from './faults.js';
+import { moment, showing } from './windows.helpers.js';
+import { covered, words } from './words.js';
+
+declare const dev: typeof Dev;
+// What the look has for checks.
+type Look = Omit<Scene, 'camera'> & {
+  limits(): { az: number; zoom: [number, number]; usual: number };
+  aim(az: number, zoom: number): void;
+  camera(): { az: number; tx: number; tz: number; r: number; zoom: number };
+  town: { things(): { id: string; x: number; y: number }[] };
+  world: { rareEvery(gap: [number, number]): void; frame(dt: number, calm: boolean): void };
+  post: { look: { uVig: { value: number } } };
+};
+declare const opened: { scene: Look; view: { shown: GameState | null; yourSeat: number } };
+
+test.describe.configure({ mode: 'parallel' });
+
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const home = (page: Page) => button(page, 'Звичний вигляд');
+const flight = (page: Page) => button(page, 'Пропустити політ над країною');
+const camera = (page: Page) =>
+  page.evaluate(() => {
+    const { az, tx, tz, zoom } = opened.scene.camera();
+    return { az, tx, tz, zoom };
+  });
+
+// The recorded game; from its second batch on it is the person's throw.
+async function recorded(page: Page, size = DESKTOP, batch = 1) {
+  await page.setViewportSize(size);
+  await page.goto(`/?recorded=${batch}`);
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+}
+async function openSettings(page: Page) {
+  await page.keyboard.press('m');
+  await page.getByRole('menuitem', { name: /Налаштування/ }).click();
+  return page.getByRole('dialog', { name: 'Налаштування' });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [868, 1070],
+  [1440, 900],
+  [2560, 1400],
+] as const) {
+  test(`from one building to the whole land every space has its name and price at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/dev/over.html');
+    await page.waitForSelector('body[data-ready]');
+    await page.evaluate(() => document.fonts.ready);
+    const { az, zoom, usual } = await page.evaluate(() => (dev.scene as unknown as Look).limits());
+    const [far, near] = [zoom[0] * usual, zoom[1] * usual];
+    const named = (await words(page)).length;
+    // The names, the sums of the 28 places, of the two fees and of the start.
+    expect(named).toBe(40 + 28 + 2 + 1);
+    const wrong: string[] = [];
+    for (let step = 0; step <= 8; step++) {
+      const at = far * (near / far) ** (step / 8);
+      // Near by it turns a little, from afar all the way round.
+      const most = at >= 1 ? az : az + ((1 - at) / (1 - far)) * (Math.PI - az);
+      for (const share of [0, 0.25, 0.5, 0.75, 1, -0.5]) {
+        await page.evaluate(([az, zoom]) => (dev.scene as unknown as Look).aim(az, zoom), [
+          most * share,
+          at / usual,
+        ] as const);
+        const where = `zoom ${at.toFixed(2)}, turned ${(most * share).toFixed(2)}`;
+        const seen = await page.evaluate(
+          () =>
+            [...document.querySelectorAll('.over-labels :is(b, .tag:not(.none))')].filter((word) =>
+              word.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+            ).length,
+        );
+        if (seen !== named) wrong.push(`${where}: ${seen} of ${named}`);
+        for (const pair of await covered(page)) wrong.push(`${where}: ${pair}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+}
+
+test('the mouse moves the camera: wheel, buttons, both drags and Space, and the way back', async ({ page }) => {
+  await recorded(page);
+  const start = await camera(page);
+  await expect(home(page)).toHaveCount(0);
+
+  await page.mouse.move(900, 400);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1.2);
+  await home(page).click();
+  expect(await camera(page)).toEqual(start);
+  await expect(home(page)).toHaveCount(0);
+
+  // One step at once, then on while it is held.
+  const nearer = (await button(page, 'Наблизити').boundingBox()) as { x: number; y: number };
+  await page.mouse.move(nearer.x + 20, nearer.y + 20);
+  await page.mouse.down();
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1.5);
+  await page.mouse.up();
+  const { zoom } = await camera(page);
+  await page.waitForTimeout(300);
+  expect((await camera(page)).zoom).toBeCloseTo(zoom, 1);
+
+  const drag = async (options?: { button: 'right' }) => {
+    await page.mouse.move(700, 250);
+    await page.mouse.down(options);
+    await page.mouse.move(760, 290, { steps: 3 });
+    await page.mouse.up(options);
+    return camera(page);
+  };
+  const before = await camera(page);
+  const turned = await drag();
+  expect(turned.az).not.toBeCloseTo(before.az, 2);
+  const moved = await drag({ button: 'right' });
+  expect(moved.az).toBe(turned.az);
+  expect(moved.tx).toBeLessThan(turned.tx - 0.2);
+
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.down(' ');
+  const spaced = await drag();
+  await page.keyboard.up(' ');
+  expect(spaced.az).toBe(turned.az);
+  expect(spaced.tx).toBeLessThan(moved.tx - 0.2);
+  // Letting Space go after a drag throws no dice.
+  await expect(page.locator('.roll')).toHaveText('Кинути кубики');
+  await expect(page.locator('.roll')).toBeEnabled();
+  await home(page).click();
+  expect(await camera(page)).toEqual(start);
+});
+
+test('the keys move the camera to both ends, and give it back', async ({ page }) => {
+  await recorded(page);
+  const start = await camera(page);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  const moved = await camera(page);
+  expect(moved.tx).toBeGreaterThan(start.tx);
+  expect(moved.tz).toBeLessThan(start.tz);
+  await page.keyboard.press('0');
+  expect(await camera(page)).toEqual(start);
+  const ends = [button(page, 'Віддалити'), button(page, 'Наблизити')] as const;
+  const { zoom } = await page.evaluate(() => opened.scene.limits());
+  for (const [key, end, limit] of [
+    ['-', ends[0], zoom[0]],
+    ['+', ends[1], zoom[1]],
+  ] as const) {
+    await expect(end).toHaveAttribute('aria-disabled', 'false');
+    for (let n = 0; n < 12; n++) await page.keyboard.press(key);
+    await expect(end).toHaveAttribute('aria-disabled', 'true');
+    expect((await camera(page)).zoom).toBeCloseTo(limit, 5);
+  }
+  // The button goes with its own press, the focus stays beside it.
+  await home(page).focus();
+  await page.keyboard.press('Enter');
+  expect(await camera(page)).toEqual(start);
+  await expect(ends[1]).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await camera(page)).zoom).toBeCloseTo(1.22, 2);
+  // In a window the keys are not the camera's.
+  await openSettings(page);
+  await page.keyboard.press('+');
+  await page.keyboard.press('Escape');
+  expect((await camera(page)).zoom).toBeCloseTo(1.22, 2);
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true });
+
+  test('one finger turns, two move and bring nearer, and one button gives the view back', async ({ page }) => {
+    await recorded(page, PHONE);
+    const start = await camera(page);
+    await expect(button(page, 'Наблизити')).toBeHidden();
+    await expect(home(page)).toHaveCount(0);
+    const cdp = await page.context().newCDPSession(page);
+    type Point = [number, number];
+    const fingers = async (from: Point[], to: Point[]) => {
+      const points = (k: number) =>
+        from.map(([x, y], id) => {
+          const [a, b] = to[id] as Point;
+          return { id, x: x + (a - x) * k, y: y + (b - y) * k };
+        });
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: ReturnType<typeof points>) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await send('touchStart', points(0));
+      for (const k of [0.25, 0.5, 0.75, 1]) await send('touchMove', points(k));
+      await send('touchEnd', []);
+      return camera(page);
+    };
+    const turned = await fingers([[150, 400]], [[200, 400]]);
+    expect(turned.az).not.toBeCloseTo(start.az, 2);
+    const further = await fingers(
+      [
+        [120, 300],
+        [280, 500],
+      ],
+      [
+        [170, 360],
+        [230, 440],
+      ],
+    );
+    expect(further.zoom).toBeLessThan(start.zoom * 0.7);
+    const moved = await fingers(
+      [
+        [170, 300],
+        [270, 400],
+      ],
+      [
+        [120, 300],
+        [220, 400],
+      ],
+    );
+    expect(moved.zoom).toBeCloseTo(further.zoom, 2);
+    expect(moved.tx).toBeGreaterThan(further.tx + 0.1);
+    await home(page).tap();
+    expect(await camera(page)).toEqual(start);
+    await expect(home(page)).toHaveCount(0);
+  });
+});
+
+for (const mode of ['all', 'follow'] as const) {
+  test(`the turns of the bots leave the camera alone in «${mode}»`, async ({ page }) => {
+    await page.addInitScript((camera) => localStorage.setItem('settings', JSON.stringify({ camera, speed: 0 })), mode);
+    await page.clock.install();
+    await recorded(page, DESKTOP, 0);
+    const start = await camera(page);
+    const places = new Set<string>();
+    await expect(async () => {
+      await page.clock.runFor(400);
+      expect(await camera(page)).toEqual(start);
+      places.add(await page.evaluate(() => [0, 1].map((seat) => opened.scene.tileOf(seat)).join()));
+      await expect(page.locator('.roll')).toHaveText('Кинути кубики', { timeout: 1 });
+    }).toPass({ intervals: [0] });
+    expect(places.size).toBeGreaterThan(1);
+  });
+}
+
+test('a viewer begins with the whole board on a phone too, and has no piece to go with', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await showing(page, moment(), null);
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  const corners = [0, 10, 20, 30].map((space) => page.locator(`.lab[data-space="${space}"]`));
+  for (const corner of corners) await expect(corner).toBeInViewport({ ratio: 0.9 });
+  const view = (await openSettings(page)).getByRole('group', { name: 'Камера' });
+  await expect(view.getByRole('button')).toHaveText(['Усе поле', 'Здалеку']);
+  await expect(view.getByRole('button', { name: 'Усе поле' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the camera, the time of day and the events change at once and are there after a reload', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await recorded(page);
+  const light = () => page.evaluate(() => opened.scene.post.look.uVig.value);
+  const calm = () =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const { world } = opened.scene;
+          const { frame } = world;
+          world.frame = (dt, calm) => {
+            world.frame = frame;
+            resolve(calm);
+            frame.call(world, dt, calm);
+          };
+        }),
+    );
+  const morning = await light();
+  expect(await calm()).toBe(false);
+  const window = await openSettings(page);
+  await window.getByRole('button', { name: 'Здалеку' }).click();
+  await window.getByRole('button', { name: 'Вечір' }).click();
+  await page.evaluate(() => {
+    const { world } = opened.scene;
+    const { rareEvery } = world;
+    world.rareEvery = (gap) => {
+      document.body.dataset.gap = gap.join();
+      rareEvery.call(world, gap);
+    };
+  });
+  await window.getByRole('button', { name: 'Рідко' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-gap', '105,135');
+  await window.getByRole('button', { name: 'Вимкнено' }).click();
+  expect(await calm()).toBe(true);
+  await expect.poll(async () => (await camera(page)).zoom).toBeLessThan(0.7);
+  await page.waitForTimeout(1700);
+  const evening = await light();
+  expect(evening).not.toBeCloseTo(morning, 2);
+
+  await page.reload();
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(light).toBeCloseTo(evening, 3);
+  expect((await camera(page)).zoom).toBeLessThan(0.7);
+  expect(await calm()).toBe(true);
+  await openSettings(page);
+  for (const name of ['Здалеку', 'Вечір', 'Вимкнено']) {
+    await expect(window.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await window.getByRole('button', { name: 'За грою' }).click();
+  await expect.poll(light).toBeCloseTo(morning, 3);
+  // The way back from the land is the table, and the settings say so.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('0');
+  await openSettings(page);
+  await expect(window.getByRole('button', { name: 'Усе поле' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('what has no effect is not offered: no events with reduced motion, no view at all without WebGL', async ({
+  page,
+}) => {
+  await recorded(page);
+  const window = await openSettings(page);
+  await expect(window.getByRole('group')).toHaveCount(3);
+  await expect(window.getByText('Події світу')).toHaveCount(0);
+  await expect(button(page, 'Наблизити')).toHaveCount(1);
+  // The graphics card gives up while the window is open.
+  await page.evaluate(() =>
+    document.querySelector('canvas')?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(),
+  );
+  await expect(window.getByText('Вигляд')).toHaveCount(0);
+  await expect(window.getByRole('group')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Відстань камери', includeHidden: true })).toHaveCount(0);
+});
+
+// Nobody has moved yet.
+const fresh = (change: Partial<GameState> = {}) => {
+  const state = moment({ round: 1, deeds: {}, ...change });
+  return { ...state, seats: state.seats.map((seat) => ({ ...seat, position: 0 })) };
+};
+
+test('the flight opens a new game once, and the key that ends it does nothing else', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize(DESKTOP);
+  await showing(page, fresh());
+  await expect(flight(page)).toBeFocused({ timeout: 30_000 });
+  await expect(page.locator('.head')).toBeHidden();
+  await expect(page.locator('.menu')).toBeHidden();
+  await expect(page.locator('.roll')).toHaveCount(0);
+  await expect(page.locator('.over-hint')).toBeHidden();
+  await page.keyboard.press('Shift');
+  await expect(flight(page)).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(flight(page)).toHaveCount(0);
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await expect(page.locator('.head')).toBeVisible();
+  await expect(page.locator('.over-hint')).toBeVisible();
+  await expect(page.locator('.roll')).toBeEnabled();
+  // The camera comes home.
+  for (const space of [0, 10, 20, 30]) {
+    await expect(page.locator(`.lab[data-space="${space}"]`)).toBeInViewport({ ratio: 0.9 });
+  }
+  await expect(home(page)).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await expect(flight(page)).toHaveCount(0);
+});
+
+test('a press ends the flight, left alone it ends by itself', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await showing(page, fresh());
+  await expect(flight(page)).toBeVisible({ timeout: 30_000 });
+  await page.mouse.click(300, 300);
+  await expect(flight(page)).toHaveCount(0);
+  await page.close();
+  const other = await context.newPage();
+  await other.emulateMedia({ reducedMotion: 'no-preference' });
+  await showing(other, fresh());
+  await expect(flight(other)).toBeVisible({ timeout: 30_000 });
+  await expect(flight(other)).toHaveCount(0, { timeout: 8000 });
+  await expect(other.locator('.roll')).toBeEnabled();
+});
+
+for (const [why, state, motion, hidden] of [
+  ['in a game that has begun', moment({ round: 1 }), 'no-preference', false],
+  ['with reduced motion', fresh(), 'reduce', false],
+  ['in a hidden tab', fresh(), 'no-preference', true],
+] as const) {
+  test(`there is no flight ${why}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    if (hidden) await page.addInitScript(() => Object.defineProperty(document, 'hidden', { get: () => true }));
+    await showing(page, state);
+    await expect(page.locator('.stage.ready canvas')).toBeAttached({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await expect(flight(page)).toHaveCount(0);
+    await expect(page.locator('.roll')).toBeEnabled();
+  });
+}
+
+test('a phone that nobody touches stops drawing, the hint included, and a touch wakes it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await recorded(page, PHONE);
+  const frames = () => page.evaluate(() => opened.scene.stats().frames);
+  await page.clock.runFor(1000);
+  expect(await frames()).toBeGreaterThan(10);
+  // The time without the frames between, then a frame for what was going on.
+  for (let n = 0; n < 4; n++) {
+    await page.clock.fastForward(9000);
+    await page.clock.runFor(1000);
+  }
+  await frames();
+  await page.clock.runFor(10_000);
+  expect(await frames()).toBe(0);
+  await page.mouse.click(60, 300);
+  await page.clock.runFor(1000);
+  expect(await frames()).toBeGreaterThan(10);
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await frames();
+  await page.clock.runFor(2000);
+  expect(await frames()).toBe(0);
+});
+
+test('with reduced motion nothing is drawn while nothing changes', async ({ page }) => {
+  await recorded(page);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => opened.scene.stats());
+  await page.waitForTimeout(10_000);
+  expect(await page.evaluate(() => opened.scene.stats().frames)).toBe(0);
+});
+
+test('a thing of the town answers a press, over no word, and its line goes away', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await recorded(page);
+  const line = page.locator('.over-town');
+  await expect(line).toBeHidden();
+  const { x, y } = await page.evaluate(
+    () => opened.scene.town.things().find(({ id }) => id === 'fountain') as { x: number; y: number },
+  );
+  await page.mouse.click(x, y);
+  await expect(line).toHaveText(/Плюсь|Бульк|Вода/);
+  await expect(line).toHaveAttribute('aria-hidden', 'true');
+  const box = (await line.boundingBox()) as { x: number; y: number; width: number; height: number };
+  for (const { quad } of await words(page)) {
+    for (const [px, py] of quad) {
+      expect(px > box.x && px < box.x + box.width && py > box.y && py < box.y + box.height).toBe(false);
+    }
+  }
+  await openSettings(page);
+  await expect(line).toBeHidden();
+});
+
+// The room sends the same state once more over a line that holds, so nothing of the page moves and brings the lot back.
+test('on a phone a snapshot during an auction leaves the lot in sight', async ({ page }) => {
+  const auction = { space: 25, price: 0, leader: null, seat: 0 as const, in: [0, 1, 2, 3] as const };
+  const state = { ...moment({ phase: 'auction' }), auction: { ...auction, in: [...auction.in] } };
+  let again = () => {};
+  await page.setViewportSize(PHONE);
+  await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+    let version = 0;
+    again = () =>
+      ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: ++version, state, recent: [] }));
+    ws.onMessage((message) => {
+      if (String(message).includes('"type":"hello"')) again();
+    });
+  });
+  await page.goto('/g/00000000-0000-4000-8000-000000000000');
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  const lot = page.locator('.lab[data-space="25"]');
+  await expect(lot).toBeInViewport({ ratio: 1 });
+  const before = await lot.getAttribute('style');
+  again();
+  await page.waitForTimeout(300);
+  await expect(lot).toBeInViewport({ ratio: 1 });
+  expect(await lot.getAttribute('style')).toBe(before);
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [868, 1070],
+  [390, 844],
+  [844, 390],
+  [360, 640],
+] as const) {
+  test(`the buttons and the settings of the view are whole at ${width}x${height}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.setViewportSize({ width, height });
+    await showing(page, { ...moment({ round: 40 }, true) });
+    await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await page.keyboard.press('+');
+    await expect(home(page)).toBeVisible();
+    const plates = ['.head', '.players', '.menu', '.roll', '.home'];
+    expect(await faults(page, '.camera-area, .head, .controls', plates)).toEqual([]);
+    if (width >= 868 && height > 500) {
+      expect(await faults(page, '.camera-area', [...plates, '.camera-area button:first-child'])).toEqual([]);
+    }
+    // From afar the sign of the turn stands under the board, and not on the button.
+    for (let n = 0; n < 8; n++) await page.keyboard.press('-');
+    await expect.poll(() => faults(page, '.over-hint', ['.over-hint', '.roll', '.home', '.menu'])).toEqual([]);
+    const window = await openSettings(page);
+    await expect(window.getByText('Події світу')).toBeVisible();
+    // It opens with a movement.
+    await expect.poll(() => faults(page, 'dialog')).toEqual([]);
+  });
+}
+
+// The fullest controls: every district to build in, and the choice in the pound.
+for (const [width, height] of [
+  [1440, 900],
+  [868, 1070],
+  [390, 844],
+  [844, 390],
+  [360, 640],
+] as const) {
+  test(`the way back stands clear of the floors and of the pound at ${width}x${height}`, async ({ page, context }) => {
+    const deeds = Object.fromEntries(
+      BOARD.flatMap(({ type, i }) => (type === 'street' ? [[i, { owner: 0 as const, floors: 0 }]] : [])),
+    );
+    const held = moment({}, true);
+    const jailed = held.seats.map((seat, i) => (i === 0 ? { ...seat, position: 10, inJail: true } : seat));
+    for (const [state, parts] of [
+      [moment({ phase: 'build', deeds }, true), ['.build']],
+      [{ ...held, seats: jailed }, ['.pound', '.quiet']],
+    ] as const) {
+      const next = state.phase === 'build' ? page : await context.newPage();
+      await next.setViewportSize({ width, height });
+      await showing(next, state);
+      await expect(next.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+      await next.keyboard.press('+');
+      await expect(home(next)).toBeVisible();
+      const apart = ['.home', ...parts, '.roll', '.head', '.players', '.menu'];
+      expect(await faults(next, '.camera-area', apart)).toEqual([]);
+    }
+  });
+}

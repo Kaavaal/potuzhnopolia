@@ -13,15 +13,35 @@ import { sceneMoves } from './listen/scene.js';
 import { sound } from './listen/sound.js';
 import { talk } from './listen/talk.js';
 import { toasts } from './listen/toasts.js';
+import { town } from './listen/town.js';
 import { mountOver } from './over/index.js';
-import { type LabelPlace, loadScene, PHONE, type Scene } from './scene/index.js';
+import { type CameraMode, type LabelPlace, loadScene, PHONE, type Scene, type ZoomInfo } from './scene/index.js';
 import { LABELS } from './scene/stillPlaces.js';
 import { pageSound } from './sound/page.js';
+import type { Camera } from './table/camera.js';
 import GameScreen from './table/GameScreen.svelte';
 import type { Switches } from './table/switches.js';
 
 // A press that moves further is a drag of the camera.
 const DRAG = 8;
+// A step of the camera's buttons and keys.
+const STEP = 1.22;
+// Seconds between the rare events of the world.
+const RARE: Record<string, [number, number] | null> = { often: [20, 40], seldom: [105, 135], off: null };
+const FLIGHT = 5300;
+const FLOWN = 'flown';
+
+// The flight is for a game that begins, once per tab, while somebody looks. Without a memory of it there is none.
+function flies({ round, phase, seats }: GameState) {
+  if (document.hidden || round > 1 || phase !== 'roll' || seats.some((seat) => seat.position !== 0)) return false;
+  try {
+    if (sessionStorage.getItem(FLOWN)) return false;
+    sessionStorage.setItem(FLOWN, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // What breaks on the board or over it is said in the console and stops neither the game nor the rest of the page.
 function safely(what: string, act: () => unknown) {
@@ -72,6 +92,63 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     };
   }
 
+  // What the 3D board says of its camera, and the quick view the person is in.
+  let zoom = $state.raw<ZoomInfo | null>(null);
+  let mode = $state<CameraMode>('all');
+  const camera: Camera = {
+    get mode() {
+      return mode;
+    },
+    get follows() {
+      const { shown, yourSeat } = store;
+      return yourSeat !== null && !shown?.seats[yourSeat]?.bankrupt;
+    },
+    get changed() {
+      return zoom?.changed ?? false;
+    },
+    get farthest() {
+      return zoom?.min ?? false;
+    },
+    get nearest() {
+      return zoom?.max ?? false;
+    },
+    choose(next) {
+      settings.set({ camera: next });
+      mode = next;
+      void scene?.setMode(next);
+    },
+    step: (direction) => scene?.zoomBy(direction > 0 ? STEP : 1 / STEP),
+    hold: (direction) => scene?.holdZoom(direction),
+    // From the land back to the table, else to the usual distance of the same view.
+    home() {
+      if (mode === 'far') camera.choose('all');
+      else void scene?.usualView();
+    },
+    pan: (x, y) => scene?.pan(x, y),
+    grab(on) {
+      if (scene) scene.space = on;
+    },
+  };
+
+  // The flight that opens the game: due until no window asks, then what ends it while it goes.
+  let due = $state(false);
+  let land = $state.raw<(() => void) | null>(null);
+  async function fly(board: Scene) {
+    const release = store.hold();
+    const landed = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    // The page has taken its place first: the room of the board ends a flight.
+    const settled = new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    const flown = settled.then(() => land && board.intro(FLIGHT));
+    await Promise.race([landed, flown]);
+    land = null;
+    release();
+    if (left) return;
+    void board.skipIntro();
+    board.worldEvent('start');
+  }
+
   const page = pageSound();
   const switches: Switches = {
     quiet: () => parts?.voices.quiet ?? false,
@@ -93,6 +170,12 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       get picture() {
         return scene && picture;
       },
+      get camera() {
+        return scene && zoom ? camera : undefined;
+      },
+      get flight() {
+        return land;
+      },
     };
     const table = mount(GameScreen, { target, props });
     // Now, not a moment later: the layer needs the elements of the table.
@@ -105,7 +188,12 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       card: table.card,
       plates: table.plates,
     });
-    const moves = sceneMoves(pace, { scene: () => scene, walks, dusk: (dusk) => page.around({ dusk }) });
+    const moves = sceneMoves(pace, {
+      scene: () => scene,
+      walks,
+      light: () => settings.now.light,
+      dusk: (dusk) => page.around({ dusk }),
+    });
     const sounds = sound(store, pace, page, () => ({ walks: walks(), quick: pace.quick }));
     const voices = talk(store, pace, over);
     const party = finale(store, { scene: () => scene, reduced: () => reduced.matches, cheer: sounds.cheer });
@@ -165,7 +253,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       },
       onView(places: LabelPlace[]) {
         safely('the layer over the board', () => over.places(places));
-        if (scene && !met) {
+        if (scene && !met && !land) {
           met = true;
           meet(stage, places);
         }
@@ -180,13 +268,26 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         table.toss();
       },
       onStep: sounds.step,
+      onTown: town(over.tell),
+      onZoom(next) {
+        zoom = next;
+      },
+      onLost() {
+        zoom = null;
+        land?.();
+      },
     });
     if (left) return made.dispose();
     scene = made;
+    if (made.kind !== '3d') zoom = null;
+    const { shown, yourSeat } = store;
+    const wanted = settings.now.camera ?? (matchMedia(PHONE).matches ? 'follow' : 'all');
+    mode = wanted === 'follow' && !camera.follows ? 'all' : wanted;
     safely('the board', () => {
-      void made.setMode(store.yourSeat !== null && matchMedia(PHONE).matches ? 'follow' : 'all');
+      void made.setMode(mode);
       moves.arrived();
     });
+    due = made.kind === '3d' && !reduced.matches && !!shown && yourSeat !== null && !store.playing && flies(shown);
   }
 
   let loading = false;
@@ -206,6 +307,19 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     $effect(() => {
       const { sound: on, fx, city } = settings.now;
       page.set({ on, fx, city });
+    });
+    $effect(() => {
+      void settings.now.light;
+      safely('the light', () => untrack(moves.relight));
+    });
+    $effect(() => {
+      if (scene) scene.rare = RARE[settings.now.rare] ?? null;
+    });
+    $effect(() => {
+      if (!due || !scene || table.asks()) return;
+      due = false;
+      const board = scene;
+      untrack(() => fly(board).catch((error) => console.error('the flight failed', error)));
     });
     // What an auction came to is read in its window; with «Чекати на мене» it outlives the window, over the board.
     const note = $derived(store.notice ?? (store.toast?.at === 'auction' && store.shown?.auction ? null : store.toast));
@@ -229,7 +343,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     let last: unknown;
     $effect(() => {
       const { pad, cover, bar, zoom } = table.room();
-      if (!pad) return;
+      if (!pad || land) return;
       document.body.style.setProperty('--z', String(zoom));
       safely('the room of the board', () => {
         over.setPad(pad);
@@ -259,6 +373,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     // Takes everything down. What breaks on the way does not keep the rest alive.
     leave() {
       left = true;
+      land?.();
       removeEventListener('online', session.wake);
       document.removeEventListener('visibilitychange', session.visibility);
       for (const end of [
