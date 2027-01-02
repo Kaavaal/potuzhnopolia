@@ -65,6 +65,8 @@ export interface GameView {
   readonly left: { seat: SeatId; seconds: number; soon: boolean } | null;
   // The stand-in plays for this person.
   readonly away: boolean;
+  // The stand-in has decided for this person since they last began a turn themselves.
+  readonly missed: boolean;
   // More than one person has a seat.
   readonly friends: boolean;
   // Events are still being shown.

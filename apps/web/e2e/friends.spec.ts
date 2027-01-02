@@ -31,7 +31,7 @@ async function room(page: Page, ...first: ServerMessage[]) {
   });
   await page.goto(`/g/${GAME}`);
   await page.evaluate(() => document.fonts.ready);
-  return { say, heard, answers };
+  return { say, heard, answers, drop: () => line?.close() };
 }
 
 // What is cut, covered, out of the window or too small for a finger, in words.
@@ -486,6 +486,47 @@ test.describe('a window', () => {
     await expect(card).toHaveCount(0);
     await expect(page.locator('.round')).toHaveText(uk.head.round(8, 20));
     await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+  });
+
+  test('of what a bot did while the line was lost stops nothing, and the next own card is shown', async ({ page }) => {
+    await page.clock.install();
+    const poor = game({ deeds: { 1: { owner: 0, floors: 0 } } }, { cash: 100_000 });
+    const { say, heard, answers, drop } = await room(page, snapshot(poor), table([0, 45]));
+    await expect(page.locator('.players')).toBeVisible();
+    const card: GameEvent[] = [
+      { type: 'rolled', seat: 0, dice: [1, 2] },
+      { type: 'cardDrawn', seat: 0, space: 7, card: 'grandma' },
+      { type: 'cardCollected', seat: 0, card: 'grandma', amount: 1_000_000 },
+    ];
+    answers.now = [
+      events(1, ...card, { type: 'turnStarted', seat: 1, round: 7 }),
+      events(
+        5,
+        { type: 'turnStarted', seat: 0, round: 8 },
+        { type: 'rolled', seat: 0, dice: [1, 3] },
+        { type: 'deedSold', seat: 0, space: 1, amount: 300_000 },
+        { type: 'taxPaid', seat: 0, space: 4, amount: 1_400_000 },
+        { type: 'turnStarted', seat: 1, round: 8 },
+      ),
+      table([1, 45]),
+    ];
+    drop();
+    await expect(async () => {
+      await page.clock.runFor(1000);
+      expect(heard.at(-1)).toMatchObject({ type: 'hello', after: 1 });
+    }).toPass();
+    await page.clock.runFor(12_000);
+    await expect(page.locator('.round')).toHaveText(uk.head.round(8, 20));
+    await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+
+    say(events(10, { type: 'turnStarted', seat: 0, round: 9 }), table([0, 45]));
+    await page.clock.runFor(6000);
+    await page.locator('.roll.move').click();
+    await expect.poll(() => heard.at(-1)?.type).toBe('act');
+    say(events(11, ...card, { type: 'turnStarted', seat: 1, round: 9 }), table([1, 45]));
+    await page.clock.runFor(6000);
+    await expect(page.getByRole('dialog', { name: 'Сповіщення' })).toBeVisible();
   });
 });
 

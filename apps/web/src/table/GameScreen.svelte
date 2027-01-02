@@ -203,7 +203,7 @@ $effect(() => {
   told = true;
 });
 $effect(() => {
-  if (!away) return;
+  if (!away && !view.missed) return;
   if (view.sale?.bankrupt === null) view.closeSale();
   if (view.drawn) view.closeDrawn();
 });
