@@ -1,0 +1,88 @@
+import { BOARD, type GameState, type SeatId } from '@game/rules';
+import { expect, type Page, test } from '@playwright/test';
+import type { Scene } from '../src/scene/index.js';
+import { still } from './auctions.js';
+import { faults } from './faults.js';
+import { misfits } from './misfits.js';
+import { moment, showing } from './windows.helpers.js';
+
+declare const opened: { scene: Scene; view: { shown: GameState } };
+
+test.describe.configure({ mode: 'parallel' });
+test.use({ actionTimeout: 5000 });
+const _ready = (page: Page) => expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+
+// The person holds `count` places, the others the rest, all with the longest names and five floors where they may be.
+function holding(count: number): GameState {
+  const places = BOARD.filter((space) => space.price);
+  const deeds = places.map(({ i, type }, n) => {
+    const owner = (n < count ? 0 : 1 + (n % 3)) as SeatId;
+    return [i, { owner, floors: type === 'street' && owner === 0 ? 5 : 0 }];
+  });
+  const state = moment({ deeds: Object.fromEntries(deeds) }, true);
+  return { ...state, seats: state.seats.map((seat) => ({ ...seat, name: 'Щ'.repeat(12) })) };
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`5, 12 and 20 places are whole in the standings and the places at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await still(page);
+    for (const count of [5, 12, 20]) {
+      await showing(page, holding(count));
+      const closed = page.locator('.line');
+      if (await closed.isVisible()) await closed.click();
+      const row = page.locator('li[data-seat="0"] .seat');
+      await expect(row.locator('.cash')).toContainText('112,34\u00a0млн');
+      if (width > 760) {
+        // What a hover tells has the names of all the places.
+        await row.hover();
+        await expect(page.locator('.tip')).toBeInViewport({ ratio: 1 });
+      }
+      expect(await faults(page, '.head, .line, .tip'), `the standings, ${count}`).toEqual([]);
+      expect(await cutSums(page, '.seat', '.worth, .cash b'), `the sums, ${count}`).toEqual([]);
+      await row.click();
+      const places = page.locator('dialog[open]');
+      await expect(places.locator('.row')).toHaveCount(count);
+      expect(await misfits(page, width < 760), `the places, ${count}`).toEqual([]);
+      expect(await cutSums(page, '.row', 'b, .sum, .up'), `the tiles, ${count}`).toEqual([]);
+      // The square of a district is never alone over its name.
+      const alone = await places.locator('h3').evaluateAll((heads) =>
+        heads.flatMap((head) => {
+          const words = document.createRange();
+          words.selectNodeContents(head);
+          const past = words.getClientRects()[0]?.left ?? 0;
+          return past < head.getBoundingClientRect().left + 13 ? [head.textContent] : [];
+        }),
+      );
+      expect(alone, `the squares, ${count}`).toEqual([]);
+    }
+  });
+}
+
+// The words that do not lie whole in the row that holds them.
+const cutSums = (page: Page, row: string, words: string) =>
+  page.evaluate(
+    async ([row, words]) => {
+      await document.fonts.ready;
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      return [...document.querySelectorAll(row)].flatMap((holder) => {
+        const out = holder.getBoundingClientRect();
+        return [...holder.querySelectorAll(words)]
+          .filter((word) => {
+            const box = word.getBoundingClientRect();
+            return box.width > 0 && (box.left < out.left || box.right > out.right || box.bottom > out.bottom + 0.5);
+          })
+          .map((word) => word.textContent?.trim());
+      });
+    },
+    [row, words] as const,
+  );

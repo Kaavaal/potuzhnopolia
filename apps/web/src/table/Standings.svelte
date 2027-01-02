@@ -455,6 +455,13 @@ const summary = $derived(
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border) 40%, transparent);
   }
 
+  /* the narrowest phone: the largest cash, the four pieces and the arrow in one line */
+  @media (max-width: 380px) {
+    .order {
+      gap: 2px;
+    }
+  }
+
   /* above the board the four stand side by side, still in their order */
   @media (max-width: 599.98px), (min-height: 500.02px) and (not ((min-width: 961px) and (min-aspect-ratio: 115/100))) {
     .players {
