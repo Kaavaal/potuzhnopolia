@@ -51,7 +51,8 @@ Windows larger than 1600x900 in landscape: everything on the page grows evenly, 
 кубики», «Сплатити 600 тис ₴ і кинути», «Завершити хід», «Далі» (playback waits), «Зіграти ще раз». In the bots' turns it is dark,
 «До мого ходу»; in a friend's turn grey, «Ходить {Name}». The dice can also be thrown by a press on them, by Space or by Enter. For 0.45 s
 after the button has changed a press does nothing, so a double click buys nothing. For as long after a window has opened Esc and a
-press beside it do not close it.
+press beside it do not close it, and the buttons of the result do nothing: a double press past the podium neither closes the
+result nor saves the picture.
 **While a window asks the person its two buttons are in that window and the main button is not there.** One yellow button on the
 screen at a time.
 
