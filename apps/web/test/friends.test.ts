@@ -303,6 +303,54 @@ describe('the recap after a stand-in', () => {
     expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
   });
 
+  // Back from the stand-in before their own turn: what they decide now is no news to them.
+  async function backAfterStandIn(turn?: SeatId, change?: (state: GameState) => void) {
+    const table_ = page(turn, change);
+    const { table, events } = table_;
+    table({ seat: ME, leftMs: 1000 });
+    events(...BOUGHT, { type: 'turnStarted', seat: FRIEND, round: 1 });
+    table(null, { [ME]: { online: true, away: true } });
+    table();
+    return table_;
+  }
+
+  const WON: GameEvent[] = [
+    { type: 'bidPassed', seat: 3, space: 1, reason: 'choice' },
+    { type: 'auctionWon', seat: ME, space: 1, amount: 100_000 },
+    { type: 'turnStarted', seat: 3, round: 2 },
+  ];
+  const BID: GameEvent = { type: 'bidPlaced', seat: ME, space: 1, amount: 100_000 };
+
+  it.each([
+    ['the person', 1],
+    ['the stand-in', 2],
+  ])('tells of an auction won by a bid of %s only when it was not the person', async (who, rows) => {
+    const { store, table, events, played } = await backAfterStandIn();
+    events(...auctionOf(FRIEND, [ME, 3]).slice(0, -1), { type: 'bidAsked', seat: ME });
+    table({ seat: ME, leftMs: 20_000 });
+    await played();
+    if (who === 'the person') store.act({ type: 'bid' });
+    events(BID);
+    events(...WON);
+    table();
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toHaveLength(rows);
+  });
+
+  it('has nothing of an offer the person accepted when they were back', async () => {
+    const { store, table, events, played } = await backAfterStandIn();
+    events({ type: 'tradeProposed', trade: OFFER });
+    table({ seat: ME, leftMs: 45_000 });
+    await played();
+    store.act({ type: 'acceptTrade' });
+    events({ type: 'tradeAccepted', trade: OFFER });
+    table();
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
+
   it('has nothing of what the person did themselves', async () => {
     const { store, table, events, played } = page();
     table();

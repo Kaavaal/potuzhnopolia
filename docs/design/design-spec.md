@@ -102,8 +102,9 @@ marked.
 **Recap.** When the turn comes back: who paid the person, what the others bought, built, swapped, won or lost. After a bot has
 played for the person (section 18) also what it did for them: places and floors bought and sold, rent, taxes, cards and the fine
 paid, the way to the pound, the offer of a deal it declined for them; not the salary or a turn waited there, they cost
-nothing. It stays until the next roll, a waited turn
-in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
+nothing. Never what the person decided themselves:
+a place bought or won at auction by their own bid, a floor, the fine, an offer accepted or declined. It stays until the next
+roll, a waited turn in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
 
 **Journal.** Every event in one line, newest first, sums in full.
 
@@ -461,8 +462,8 @@ under the title, and the seconds that are left stand on the yellow button. A gif
 While a lost connection, a game that is gone or an outdated page is being said, the window is not shown, so that the bar or the
 plate can be pressed; it comes back with the line.
 
-**After a deal:** colours, flags and rents on the board, coins between the players, a journal row, a line in the recap, a remark
-in the bot's voice. The toast is «{Name}: по руках!» with the district that became whole, «Ви зібрали «Техніка». Потужно!», or
+**After a deal:** colours, flags and rents on the board, coins between the players, a journal row, a line in the recap (none for an offer
+the person accepted), a remark in the bot's voice. The toast is «{Name}: по руках!» with the district that became whole, «Ви зібрали «Техніка». Потужно!», or
 with what the person got. Of two others it is «{A} і {B} помінялися». A refusal: «{Name} відмовляється», «Нова пропозиція в
 наступному колі»; of the person's own «Ви відмовляєтеся від обміну». The answer to an offer with the person in it is shown at
 «Миттєво» too.
