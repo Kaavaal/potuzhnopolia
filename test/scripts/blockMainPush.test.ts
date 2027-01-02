@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
 const HOOK = fileURLToPath(new URL('../../.claude/hooks/block-main-push.sh', import.meta.url));
+// A git hook or `rebase --exec` sets GIT_DIR and friends, which would aim these calls at the real repository.
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
 
 function repoOn(branch: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'push-hook-'));
-  spawnSync('git', ['init', '-q', '-b', branch, dir]);
+  spawnSync('git', ['init', '-q', '-b', branch, dir], { env });
   return dir;
 }
 
@@ -18,7 +20,8 @@ const onMain = repoOn('main');
 const onBranch = repoOn('fix/x');
 
 function run(cwd: string, command: string) {
-  return spawnSync(HOOK, { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: 'utf8' }).status;
+  const input = JSON.stringify({ cwd, tool_input: { command } });
+  return spawnSync(HOOK, { input, env, encoding: 'utf8' }).status;
 }
 
 it.each([
