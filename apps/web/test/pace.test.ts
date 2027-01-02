@@ -328,6 +328,29 @@ describe('«Чекати на мене»', () => {
     expect([store.stopped, store.toast]).toEqual([false, null]);
   });
 
+  const ROLL = 'Пампушка: 1 + 3 = 4';
+  const TAX = 'Комуналка: −1 500 000 ₴. Пампушка';
+  it.each([
+    ['as it comes and not again at the stop', USUAL, false, [ROLL, TAX]],
+    ['at the stop, when a press has hurried the turn', USUAL, true, [TAX]],
+    ['at the stop, when the bots are quick', QUICK, false, [TAX]],
+  ])("says the last message of a bot's turn %s", async (_, speed, pressed, said) => {
+    const { store, playback, play, until } = page();
+    const heard = vi.spyOn(store, 'heard', 'set');
+    const tax: GameEvent = { type: 'taxPaid', seat: 1, space: 4, amount: 1_500_000 };
+    playback.choose(speed, true);
+    play({ type: 'rolled', seat: 1, dice: [1, 3] }, { type: 'moved', seat: 1, from: 0, to: 4 }, tax, {
+      type: 'turnStarted',
+      seat: 2,
+      round: 1,
+    });
+    if (pressed) playback.hurryTurn();
+    await until(() => store.stopped);
+    await pass(60_000);
+    expect(heard.mock.calls.map(([text]) => text.replaceAll('\u00a0', ' '))).toEqual(said);
+    expect(store.said.has(tax)).toBe(true);
+  });
+
   const silentEnds: [string, GameEvent[], string][] = [
     [
       'the start of building',

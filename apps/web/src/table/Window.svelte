@@ -35,8 +35,8 @@ function leave() {
 }
 
 // A button that goes off or away under the focus gives it to what is left beside it, else to the title: a window that
-// waits for an answer keeps the keyboard.
-const ON = 'button:enabled, input:enabled';
+// waits for an answer keeps the keyboard. Never to a text field: on a phone its keyboard would cover the window.
+const ON = 'button:enabled, input:is([type="radio"], [type="range"]):enabled';
 const gone = (node: Element) => !node.isConnected || node.matches(':disabled');
 function held(dialog: HTMLDialogElement) {
   let last = dialog.contains(document.activeElement) ? document.activeElement : null;

@@ -192,12 +192,13 @@ export function createPlayback(
   function hurry() {
     go?.();
     pace.hurry();
-    finish();
+    each('hurry');
   }
 
   function stop() {
     const release = pace.hold();
     store.stopped = true;
+    each('stopped');
     go = () => {
       go = null;
       store.stopped = false;
@@ -205,13 +206,12 @@ export function createPlayback(
     };
   }
 
-  // What moves now ends at once.
-  function finish() {
+  function each(call: 'hurry' | 'stopped') {
     for (const subscriber of subscribers) {
       try {
-        subscriber.hurry?.();
+        subscriber[call]?.();
       } catch (error) {
-        console.error(`${subscriber.name} failed to hurry`, error);
+        console.error(`${subscriber.name} failed on ${call}`, error);
       }
     }
   }
@@ -304,7 +304,7 @@ export function createPlayback(
         return go();
       }
       if (store.queue.length === 0) return;
-      if (!pace.botsTurn) return finish();
+      if (!pace.botsTurn) return each('hurry');
       pace.rushing = true;
       hurry();
     },

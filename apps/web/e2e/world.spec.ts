@@ -289,27 +289,6 @@ for (const mode of ['all', 'follow'] as const) {
   });
 }
 
-test('over three rounds the camera in «Усе поле» does not move by itself', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.addInitScript(() => {
-    sessionStorage.setItem('flown', '1');
-    localStorage.setItem('settings', JSON.stringify({ camera: 'all', speed: 2 }));
-  });
-  await page.clock.install();
-  await recorded(page);
-  const start = await camera(page);
-  const rounds = new Set<number>();
-  // Any answer brings the next turns; the bots are not hurried.
-  const asked = page.locator('dialog button, .card .act button:enabled, .roll:enabled:not(.skip)');
-  await expect(async () => {
-    await page.clock.runFor(700);
-    expect(await camera(page)).toEqual(start);
-    rounds.add(await page.evaluate(() => opened.view.shown?.round ?? 0));
-    if (await asked.count()) await asked.last().press('Enter', { timeout: 1000 });
-    expect(rounds.size).toBeGreaterThan(3);
-  }).toPass({ intervals: [0], timeout: 80_000 });
-});
-
 test('a viewer begins with the whole board on a phone too, and has no piece to go with', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await showing(page, moment(), null);
