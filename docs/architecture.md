@@ -140,9 +140,9 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL; podium.ts is its finale
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound, the table, its windows and the finale in Chromium:
+  e2e/                          the scene, the layer, the sound, the table, its windows, the tour and the finale in Chromium:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
-                                both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
+                                both shells, both lengths, friends at one table, the windows of the menu, the tour, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
                                 no sound, ten games left, a lost graphics card.
                                 world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
