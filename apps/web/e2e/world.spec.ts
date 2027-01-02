@@ -90,6 +90,24 @@ for (const [width, height] of [
   });
 }
 
+test('on a desktop the sums on the board have their whole ₴', async ({ page }) => {
+  await recorded(page);
+  // As large as the number beside it: smaller, down to a dot, is for a board with no room. The sums of the 28 places,
+  // of the two fees and of the start.
+  await expect
+    .poll(() =>
+      page
+        .locator('.over-labels .cur')
+        .evaluateAll((all) =>
+          all.map((cur) => {
+            const size = (of: Element) => Number.parseFloat(getComputedStyle(of).fontSize);
+            return Number((size(cur) / size(cur.parentElement as Element)).toFixed(2));
+          }),
+        ),
+    )
+    .toEqual(Array(28 + 2 + 1).fill(1));
+});
+
 test('the mouse moves the camera: wheel, buttons, both drags and Space, and the way back', async ({ page }) => {
   await recorded(page);
   const start = await camera(page);
