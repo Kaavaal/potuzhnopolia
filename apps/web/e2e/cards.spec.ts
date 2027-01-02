@@ -178,7 +178,7 @@ test('after a card of a bot «Чекати на мене» still stops at «Да
 
 test('the window of the card holds the playback at «Миттєво» too', async ({ page }) => {
   await chosen(page, { speed: 3 });
-  const play = await open(page, cardSpace(0), { after: [1] });
+  await open(page, cardSpace(0), { after: [1] });
   await press(page, uk.button.roll);
   // Longer than playback waits for anything else. Much longer would end the connection of the fake room.
   await pass(page);
