@@ -297,6 +297,7 @@ test('the host starts with the keyboard alone', async ({ page }) => {
 test('a double Enter on «Почати» starts the game and does not leave the table', async ({ page }) => {
   const { heard } = await room(page, gathering(0, 2));
   const start = page.getByRole('button', { name: uk.friends.start });
+  await expect(page.getByRole('button', { name: uk.friends.copy })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(start).toBeFocused();
   await page.waitForTimeout(500);
