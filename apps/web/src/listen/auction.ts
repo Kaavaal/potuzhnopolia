@@ -1,5 +1,5 @@
-// An auction as it goes (design-spec.md section 8): what each seat did last, for its window, and every bid for the live
-// region. How it opens and ends is said by toasts.ts.
+// An auction as it goes (design-spec.md section 8): what each seat did last, for its window, and for the live region the
+// bids that spoken.ts lets through. How it opens and ends is said by toasts.ts.
 import { type GameEvent, type GameState, nextBid } from '@game/rules';
 import type { Pace } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
