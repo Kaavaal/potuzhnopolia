@@ -57,8 +57,9 @@ async function press(page: Page) {
     const y = quad.reduce((sum, [, py]) => sum + py, 0) / 4;
     if (!name || x < 0 || y < 0 || x >= width || y >= height) continue;
     await page.evaluate(() => dev.tiles.splice(0));
-    // Firefox cuts a press to whole pixels, and from afar that is enough to be on the space above: the nearest one.
-    await page.mouse.click(...(engine === 'firefox' ? ([Math.round(x), Math.round(y)] as const) : ([x, y] as const)));
+    // Firefox and WebKit cut a press to whole pixels, and from afar that is enough to be on the space above: the nearest
+    // one.
+    await page.mouse.click(...(engine === 'chromium' ? ([x, y] as const) : ([Math.round(x), Math.round(y)] as const)));
     const got = await page.evaluate(() => dev.tiles[0]);
     if (got !== space) wrong.push(`${space} gave ${got}`);
     pressed++;

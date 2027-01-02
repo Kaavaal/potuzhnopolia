@@ -194,6 +194,8 @@ export function createLabels(stage: Element) {
   }
   measure();
   document.fonts.addEventListener('loadingdone', measure);
+  // WebKit may load them without that event.
+  void document.fonts.ready.then(measure);
 
   function write(i: number, state: GameState) {
     const tag = tagOf(state, i);
