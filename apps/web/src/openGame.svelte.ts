@@ -97,14 +97,14 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
   let mode = $state<CameraMode>('all');
   const camera: Camera = {
     get mode() {
-      return mode;
+      return mode === 'follow' && !camera.follows ? 'all' : mode;
     },
     get follows() {
       const { shown, yourSeat } = store;
       return yourSeat !== null && !shown?.seats[yourSeat]?.bankrupt;
     },
     get changed() {
-      return zoom?.changed ?? false;
+      return !!zoom && (zoom.changed || (zoom.mode === 'follow' && !camera.follows));
     },
     get farthest() {
       return zoom?.min ?? false;
@@ -122,7 +122,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     // From the land back to the table, else to the usual distance of the same view.
     home() {
       if (mode === 'far') camera.choose('all');
-      else void scene?.usualView();
+      else void scene?.setMode(camera.mode);
     },
     pan: (x, y) => scene?.pan(x, y),
     grab(on) {
@@ -130,7 +130,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     },
   };
 
-  // The flight that opens the game: due until no window asks, then what ends it while it goes.
+  // The flight that opens the game: due until no window is open, then what ends it while it goes.
   let due = $state(false);
   let land = $state.raw<(() => void) | null>(null);
   async function fly(board: Scene) {
@@ -281,10 +281,9 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     scene = made;
     if (made.kind !== '3d') zoom = null;
     const { shown, yourSeat } = store;
-    const wanted = settings.now.camera ?? (matchMedia(PHONE).matches ? 'follow' : 'all');
-    mode = wanted === 'follow' && !camera.follows ? 'all' : wanted;
+    mode = settings.now.camera ?? (matchMedia(PHONE).matches ? 'follow' : 'all');
     safely('the board', () => {
-      void made.setMode(mode);
+      void made.setMode(camera.mode);
       moves.arrived();
     });
     due = made.kind === '3d' && !reduced.matches && !!shown && yourSeat !== null && !store.playing && flies(shown);

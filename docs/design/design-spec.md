@@ -137,13 +137,15 @@ move on the board, with reduced motion as soon as nothing changes, and a hidden 
   and the right button or two fingers move it, the left button (with Space it moves it) or one finger turns it. The keys are the
   camera's only while no window is open
 - only the person moves it. «За фішкою» goes with the person's own piece, never with a bot's. A viewer has no piece and begins
-  with «Усе поле», on a phone too
+  with «Усе поле», on a phone too. When the person goes bankrupt in «За фішкою», the camera stays where it is: the chosen view
+  reads as «Усе поле», and the button back to the usual view and 0 lead there. The saved choice stays for the next game
 - a chosen space, a purchase and an auction bring their space into sight if it is out of it, and the board makes room for the window
 - on a phone the buttons are not shown, two fingers do it; the button back to the usual view appears when the view was changed.
   It and 0 lead to the chosen quick view as it was, from «Здалеку» to «Усе поле»
-- the flight over the country opens a game once per tab, after the gift of a short game and before the first turn; any press or key
-  ends it («Пропустити») and does nothing else. None with reduced motion, in a hidden tab, for a viewer and in a game that has begun.
-  With friends it takes none of the person's time: while their own clock runs there is no flight, and one that goes ends
+- the flight over the country opens a game once per tab, after the gift of a short game and before the first turn, and waits
+  until an open window of the menu is closed; any press or key ends it («Пропустити») and does nothing else. None with reduced
+  motion, in a hidden tab, for a viewer and in a game that has begun. With friends it takes none of the person's time: while
+  their own clock runs there is no flight, and one that goes ends
 
 ## 6. The bots' turns
 

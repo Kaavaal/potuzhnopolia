@@ -110,9 +110,10 @@ test('the mouse moves the camera: wheel, buttons, both drags and Space, and the 
   await page.waitForTimeout(300);
   expect((await camera(page)).zoom).toBeCloseTo(zoom, 1);
 
-  const drag = async (options?: { button: 'right' }) => {
+  const drag = async (options?: { button: 'right' }, held?: string) => {
     await page.mouse.move(700, 250);
     await page.mouse.down(options);
+    if (held) await page.keyboard.down(held);
     await page.mouse.move(760, 290, { steps: 3 });
     await page.mouse.up(options);
     return camera(page);
@@ -126,13 +127,13 @@ test('the mouse moves the camera: wheel, buttons, both drags and Space, and the 
 
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.down(' ');
-  const spaced = await drag();
+  const spaced = await drag(undefined, ' ');
   await page.keyboard.up(' ');
   expect(spaced.az).toBe(turned.az);
   expect(spaced.tx).toBeLessThan(moved.tx - 0.2);
   // Letting Space go after a drag throws no dice.
   await expect(page.locator('.roll')).toHaveText('Кинути кубики');
-  await expect(page.locator('.roll')).toBeEnabled();
+  expect(await page.locator('.roll').isEnabled()).toBe(true);
   await home(page).click();
   expect(await camera(page)).toEqual(start);
 });
@@ -252,6 +253,42 @@ test('a viewer begins with the whole board on a phone too, and has no piece to g
   const view = (await openSettings(page)).getByRole('group', { name: 'Камера' });
   await expect(view.getByRole('button')).toHaveText(['Усе поле', 'Здалеку']);
   await expect(view.getByRole('button', { name: 'Усе поле' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('at a bankruptcy the camera stays, and the way back from the piece that is gone is the whole board', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ camera: 'follow' })));
+  await page.setViewportSize(PHONE);
+  let say = (_state: GameState) => {};
+  const state = moment({ turn: 1, deeds: {} });
+  await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+    let version = 0;
+    say = (state) =>
+      ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: ++version, state, recent: [] }));
+    ws.onMessage((message) => {
+      if (String(message).includes('"type":"hello"')) say(state);
+    });
+  });
+  await page.goto('/g/00000000-0000-4000-8000-000000000000');
+  await expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(home(page)).toHaveCount(0);
+  const places = () =>
+    page.locator('.lab').evaluateAll((labels) => labels.map((label) => (label as HTMLElement).style.transform));
+  const before = await places();
+  say({ ...state, seats: state.seats.map((seat) => (seat.id === 0 ? { ...seat, cash: 0, bankrupt: true } : seat)) });
+  await expect(home(page)).toBeVisible();
+  expect(await places()).toEqual(before);
+  const view = (await openSettings(page)).getByRole('group', { name: 'Камера' });
+  await expect(view.getByRole('button')).toHaveText(['Усе поле', 'Здалеку']);
+  await expect(view.getByRole('button', { name: 'Усе поле' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('0');
+  for (const space of [0, 10, 20, 30]) {
+    await expect(page.locator(`.lab[data-space="${space}"]`)).toBeInViewport({ ratio: 0.9 });
+  }
+  await expect(home(page)).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('settings') ?? '{}').camera)).toBe('follow');
 });
 
 test('the camera, the time of day and the events change at once and are there after a reload', async ({ page }) => {
@@ -378,6 +415,27 @@ test('a press ends the flight, left alone it ends by itself', async ({ page, con
   await expect(other.locator('.roll')).toBeEnabled();
 });
 
+test('the flight waits for an open window of the menu', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize(DESKTOP);
+  let arrive = () => {};
+  const slow = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route(/\/table-scene\.js/, async (route) => {
+    await slow;
+    await route.continue();
+  });
+  await showing(page, fresh());
+  const window = await openSettings(page);
+  arrive();
+  await expect(page.locator('.stage.ready canvas')).toBeAttached({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await expect(flight(page)).toHaveCount(0);
+  await window.getByRole('button', { name: 'Закрити' }).click();
+  await expect(flight(page)).toBeFocused();
+});
+
 for (const [why, state, motion, hidden] of [
   ['in a game that has begun', moment({ round: 1 }), 'no-preference', false],
   ['with reduced motion', fresh(), 'reduce', false],
@@ -435,11 +493,8 @@ test('a phone that nobody touches stops drawing, the hint included, and a touch 
   const frames = () => page.evaluate(() => opened.scene.stats().frames);
   await page.clock.runFor(1000);
   expect(await frames()).toBeGreaterThan(10);
-  // The time without the frames between, then a frame for what was going on.
-  for (let n = 0; n < 4; n++) {
-    await page.clock.fastForward(9000);
-    await page.clock.runFor(1000);
-  }
+  // Frame by frame: what the pieces do by themselves every few seconds does not count as a move.
+  await page.clock.runFor(40_000);
   await frames();
   await page.clock.runFor(10_000);
   expect(await frames()).toBe(0);
@@ -454,6 +509,24 @@ test('a phone that nobody touches stops drawing, the hint included, and a touch 
   await frames();
   await page.clock.runFor(2000);
   expect(await frames()).toBe(0);
+});
+
+test('a touch while the dice hop keeps the phone drawing for its whole half a minute', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await recorded(page, PHONE);
+  await page.clock.runFor(1000);
+  await page.mouse.click(60, 300);
+  await page.clock.runFor(2000);
+  await page.clock.fastForward(24_000);
+  await page.evaluate(() => void opened.scene.hop());
+  await page.clock.runFor(200);
+  await page.mouse.click(60, 300);
+  await page.clock.runFor(1000);
+  await page.clock.fastForward(7000);
+  await page.evaluate(() => opened.scene.stats());
+  await page.clock.runFor(500);
+  expect(await page.evaluate(() => opened.scene.stats().frames)).toBeGreaterThan(5);
 });
 
 test('with reduced motion nothing is drawn while nothing changes', async ({ page }) => {

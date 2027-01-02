@@ -17,6 +17,7 @@ export function createTroupe(parent, { reduced = () => false, phone = false } = 
     pieces, puffs,
     add(kind, color) { const p = new Piece(kind, TREATS[kind], color, { reduced, phone, puffs }); pieces.push(p); parent.add(p.object); return p; },
     remove(p) { pieces.splice(pieces.indexOf(p), 1); p.dispose(); },
+    get asked() { return !!trip || jobs.size > 0 || pieces.some((p) => p.run || p.act || p.carried); },
     get busy() { return !!trip || jobs.size > 0 || pieces.some((p) => p.busy); },
     update(dt) {
       dt = Math.min(dt, 0.1); for (const j of [...jobs]) { j.t += dt; const k = Math.min(1, j.t / j.time); j.f(k); if (k === 1) { jobs.delete(j); j.done(); } }
