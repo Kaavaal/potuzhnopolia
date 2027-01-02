@@ -204,6 +204,7 @@ inside the web:      table, listen  ->  game, over, scene, talk, sound, finale; 
 | no `Math.random`, `Date` or `performance` in the code of `packages/rules/src`: chance and time are arguments | the same test |
 | no Cyrillic in the code of `apps/web/src` outside `i18n/`, `talk/` and `scene/`; comments do not count | the same test |
 | no colour literal in the code of `apps/web/src` outside `tokens.css` and `scene/` | the same test, for a hex, a colour function, and a common colour name written directly after a property that takes a colour. Review: other names, conditional or multi-line values, a hex of letters only (`#abcdef`) held in a variable |
+| no sum written by hand in the code of `apps/web/src` outside `i18n/money.ts` and `scene/` | the same test, for a number formatted by the browser, and «₴», «тис» or «млн» written after a digit or joined to a value |
 | no promise is left unhandled in the TypeScript of `apps/` and `packages/`, `scene/look/` aside | Biome `noFloatingPromises` in `pnpm check`. It reads the types of our own code and `fetch`, not the promises of the DOM or Node APIs (`play()`, `readFile`), nor a handler written in the markup of a component: review |
 | a rule is decided only in `packages/rules` | review: no price, rent or phase check in `apps/` |
 | state changes only in `evolve` | the invariant test "state equals the fold of events" (rules.md section 12) |
