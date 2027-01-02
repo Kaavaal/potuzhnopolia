@@ -74,7 +74,9 @@ const fit = (_groups: PlacesGroup[]) => (grid: HTMLElement) => {
       word.style.transform = (wide[i] as number) < 1 ? `scaleX(${(wide[i] as number).toFixed(3)})` : '';
     });
   };
-  const sizes = new ResizeObserver(measure);
+  measure();
+  // In the next frame: a word that changes the grid in the middle of its own measuring is an error in WebKit's console.
+  const sizes = new ResizeObserver(() => requestAnimationFrame(measure));
   sizes.observe(grid);
   void document.fonts.ready.then(measure);
   return () => sizes.disconnect();
