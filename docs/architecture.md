@@ -120,6 +120,7 @@ apps/web/                       @game/web
   src/table/                    Svelte components: Start, Gathering, GameScreen, Gift, Standings, MainButton, Menu, Window, Panel,
                                 Places, Settings, PlaceCard, SaleWindow, Auction, BuildBar, BuildButton, TradeWindow, OfferWindow,
                                 CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
+                                Sum is a short sum that a screen reader gets in full;
                                 mainButton, standings, card, build, auction, trade, placesList (.ts) are pure functions; Person is the
                                 name and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
                                 gift.ts reads the gift off the first state and remembers that it was told; Tour lights the real
@@ -128,7 +129,8 @@ apps/web/                       @game/web
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, flying coins,
                                 the line of the town, the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
-                                finale.ts; town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck
+                                finale.ts; spoken.ts: what the live region says at once;
+                                town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the rows of the result and who is first (two or more in a draw), the facts of this game, the line of
@@ -302,8 +304,8 @@ them to `listen/sound.ts`: the footsteps, from the scene's `onStep`, so they kee
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
 | `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes, an auction opens or the person goes on; what an auction came to moves there from its window), the live region; what the windows of the own card and of a forced sale show | only its reading time |
-| `listen/auction.ts` | the last answer of each seat for the auction window, the live region | no |
-| `listen/journal.ts` | one line in the journal, the recap | no |
+| `listen/auction.ts` | the last answer of each seat for the auction window, the live region: collected until the next seat is asked or the auction ends, so that it is said in one piece. It comes after `toasts.ts` | no |
+| `listen/journal.ts` | one line in the journal, the recap; the live region gets the lines of it that were not said before | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
 | `listen/book.ts` | remembers the events of this game for the facts of the result; none when the page has missed a part | no |

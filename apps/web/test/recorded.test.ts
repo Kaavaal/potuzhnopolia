@@ -19,7 +19,7 @@ function session(at: number) {
     open: recordedRoom(at),
     token: () => null,
     hidden: () => false,
-    subscribers: (store, pace) => [toasts(store, pace), journal(store)],
+    subscribers: (store, pace) => [toasts(store, pace), journal(store, pace)],
   });
   const played = async () => {
     do await vi.advanceTimersByTimeAsync(1000);

@@ -220,7 +220,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         moves,
         toasts(store, pace, moves.settled),
         auction(store, pace),
-        journal(store),
+        journal(store, pace),
         voices,
         sounds,
         over,

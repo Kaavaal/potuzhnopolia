@@ -280,7 +280,7 @@ test('by keyboard alone: the title, «Підняти», «Пас», and nothing 
   await expect(passes).toBeEnabled();
   await expect(title).toBeFocused();
   await expect(page.locator('.over-heard')).toHaveText(
-    'WWWWWWWWWWWW ставить 2 100 000 гривень. Ваша черга: підняти до 2 600 000 гривень або пас',
+    'Пампушка пасує. Ваша черга: підняти до 2 600 000 гривень або пас',
   );
 
   // Keys meant for the turn before: they bid nothing and pass nothing.

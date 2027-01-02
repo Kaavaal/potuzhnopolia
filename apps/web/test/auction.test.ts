@@ -84,15 +84,16 @@ describe('the subscriber', () => {
     { type: 'bidAsked', seat: ME },
   ];
 
-  function play(list: GameEvent[], { hurried = false, mine = 15_000_000 } = {}) {
+  function play(list: GameEvent[], { hurried = false, quick = false, mine = 15_000_000, ended = '' } = {}) {
     const store = new Store();
     store.yourSeat = ME;
-    const subscriber = auction(store, { hurried });
+    const subscriber = auction(store, { hurried, quick });
     const said: string[] = [];
     let state: GameState = { ...bidding({}, { turn: ME, cash: mine }), phase: 'buy', auction: null };
     for (const event of list) {
       const after = evolve(state, event);
-      store.heard = '';
+      // What toasts.ts says before it.
+      store.heard = event.type === 'auctionWon' ? ended : '';
       subscriber.hear(event, state, after);
       if (store.heard) said.push(plain(store.heard));
       state = after;
@@ -102,10 +103,34 @@ describe('the subscriber', () => {
 
   it('says every bid and every pass in full sums, and the person’s turn with the bid before it', () => {
     expect(play(events).said).toEqual([
-      'Калач ставить 1 000 000 гривень',
-      'Гречка пасує',
-      'Бублик пасує',
+      'Калач ставить 1 000 000 гривень. Гречка пасує',
+      'Бублик пасує. Ваша черга: підняти до 1 200 000 гривень або пас',
+    ]);
+  });
+
+  it('says a bid and the turn of the person after it in one piece, each once', () => {
+    const [start, , bid] = events as [GameEvent, GameEvent, GameEvent];
+    expect(play([start, bid, { type: 'bidAsked', seat: ME }]).said).toEqual([
       'Калач ставить 1 000 000 гривень. Ваша черга: підняти до 1 200 000 гривень або пас',
+    ]);
+  });
+
+  it('leaves the bids of quick bots to the turn of the person', () => {
+    const { said } = play(events, { quick: true });
+    expect(said).toEqual(['Калач ставить 1 000 000 гривень. Ваша черга: підняти до 1 200 000 гривень або пас']);
+  });
+
+  it('says how it went for the person and how it ended in one piece, when the bots are quick', () => {
+    const [start, , bid] = events as [GameEvent, GameEvent, GameEvent];
+    const list: GameEvent[] = [
+      start,
+      bid,
+      { type: 'bidPassed', seat: ME, space: 5, reason: 'cash' },
+      { type: 'bidAsked', seat: 1 },
+      { type: 'auctionWon', seat: 3, space: 5, amount: 1_000_000 },
+    ];
+    expect(play(list, { quick: true, mine: 900_000, ended: 'Калач забирає Київстар' }).said).toEqual([
+      'На наступну ставку бракує 300 000 гривень. Калач забирає Київстар',
     ]);
   });
 
@@ -118,14 +143,15 @@ describe('the subscriber', () => {
     const [start, , bid] = events as [GameEvent, GameEvent, GameEvent];
     const asked: GameEvent = { type: 'bidAsked', seat: ME };
     const own = { type: 'bidPlaced', seat: ME, space: 5, amount: 1_000_000 } as const;
-    expect(play([start, asked, own]).said).toEqual([
+    const next: GameEvent = { type: 'bidAsked', seat: 3 };
+    expect(play([start, asked, own, next]).said).toEqual([
       'Ваша черга: поставити 1 000 000 гривень або пас',
       'Ваша ставка найвища',
     ]);
     const pass = (reason: 'choice' | 'cash'): GameEvent => ({ type: 'bidPassed', seat: ME, space: 5, reason });
-    expect(play([start, bid, pass('choice')]).said.at(-1)).toBe('Ви спасували');
-    expect(play([start, bid, pass('cash')], { mine: 900_000 }).said.at(-1)).toBe(
-      'На наступну ставку бракує 300 000 гривень',
+    expect(play([start, bid, asked, pass('choice'), next]).said.at(-1)).toBe('Ви спасували');
+    expect(play([start, bid, pass('cash'), next], { mine: 900_000 }).said.at(-1)).toBe(
+      'Калач ставить 1 000 000 гривень. На наступну ставку бракує 300 000 гривень',
     );
   });
 

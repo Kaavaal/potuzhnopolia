@@ -9,6 +9,8 @@ export type { ConnectionState };
 export interface Toast {
   title: string;
   note?: string;
+  // The title with its sums in full, for the window of an auction.
+  full?: string;
   // Whose colour it takes.
   seat?: SeatId;
   // 'auction': in its window while that is open, then over the board.
@@ -23,6 +25,8 @@ export type Bids = Partial<Record<SeatId, number | 'choice' | 'cash'>>;
 export interface RecapRow {
   seat: SeatId;
   text: string;
+  // The same with its sums in full.
+  full: string;
   sum: number;
 }
 

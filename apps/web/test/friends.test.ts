@@ -35,7 +35,7 @@ function page(turn: SeatId = ME, change: (state: GameState) => void = () => {}) 
     hidden: () => false,
     subscribers: (store, given) => {
       pace = given;
-      return [toasts(store, pace), journal(store)];
+      return [toasts(store, pace), journal(store, pace)];
     },
   });
   const state: GameState = structuredClone(recording.start);
