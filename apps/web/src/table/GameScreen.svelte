@@ -322,11 +322,10 @@ $effect(() => {
   return view.hold(!view.friends);
 });
 // What opens by itself meanwhile, after a snapshot, takes its place; what asked before the tour waits under it.
-const gone = $derived(view.connection === 'gone' || view.connection === 'outdated');
 let under: unknown;
 $effect(() => {
   const window = asking?.show;
-  if (touring && (gone || (window && window !== under))) opened = null;
+  if (touring && (over || (window && window !== under))) opened = null;
   under = window;
 });
 
@@ -550,7 +549,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
       />
     {/if}
   {/if}
-  {#if view.gathering && view.connection !== 'gone' && view.connection !== 'outdated'}
+  {#if view.gathering && !over}
     <Gathering {view} table={view.gathering} {gameId} />
   {/if}
   <ConnectionPlate {view} />

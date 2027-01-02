@@ -2,7 +2,7 @@
 import type { GameState } from '@game/rules';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { table } from './auctions.js';
-import { asksChromium, launched, test } from './engine.js';
+import { asksChromium, launched, TAB, test } from './engine.js';
 import { moment, showing } from './windows.helpers.js';
 
 test.use({
@@ -179,7 +179,7 @@ for (const name of ['Місця', 'Журнал', 'Налаштування', '�
     }
     await open(page, name);
     for (let press = 0; press < 40; press++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(TAB);
       const outside = await page.evaluate(
         () => document.activeElement !== document.body && !document.activeElement?.closest('dialog'),
       );

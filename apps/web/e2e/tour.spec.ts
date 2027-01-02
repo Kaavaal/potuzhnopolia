@@ -2,7 +2,7 @@
 // seen it (playwright.config.ts).
 import type { GameEvent, GameState } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
-import { waitUntil } from './engine.js';
+import { TAB, waitUntil } from './engine.js';
 import { faults } from './faults.js';
 import { ENDS } from './finales.js';
 import { moment } from './windows.helpers.js';
@@ -220,7 +220,7 @@ test('by the keyboard alone: the focus stays in the card, goes back after, and e
   await expect(page.getByRole('dialog', { name: 'Поле' })).toHaveAccessibleDescription(/^Ходіть, купуйте місця/);
   const said = tour(page).getByRole('status');
   for (let n = 0; n < 5; n++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     // Past the last one is the browser's own bar, where the page has no focus.
     expect((await page.evaluate(() => document.activeElement === document.body)) || (await inCard(page))).toBe(true);
   }
