@@ -1,4 +1,6 @@
 // The start screen of a phone, upright and on its side: all in sight, nothing over anything (design-spec.md section 7).
+// And what a browser loads for it, by the budget of docs/PRD.md section 6.
+import { gzipSync } from 'node:zlib';
 import { expect } from '@playwright/test';
 import { test } from '../engine.js';
 import { startServer } from './server.js';
@@ -48,3 +50,28 @@ for (const [width, height] of [
     }
   });
 }
+
+test('the start screen loads at most 700 KB compressed', async ({ page }) => {
+  const server = await startServer('the Node spare', 'evening');
+  try {
+    // By the name of the file: the icon of the tab is a piece of the screen once more, out of the cache.
+    const answers = new Map<string, Promise<number>>();
+    page.on('response', (answer) => {
+      const name = new URL(answer.url()).pathname;
+      // Pictures and fonts are compressed already and go as they are.
+      const packed = /\.(webp|woff2)$/.test(name);
+      answers.set(
+        name,
+        answer.body().then((body) => (packed ? body : gzipSync(body)).length / 1000),
+      );
+    });
+    await page.goto(server.url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const sizes = await Promise.all(answers.values());
+    // The still board lies behind the window: without it the page was weighed too early.
+    expect([...answers.keys()]).toContain('/img/board.webp');
+    expect(sizes.reduce((all, one) => all + one, 0)).toBeLessThanOrEqual(700);
+  } finally {
+    await server.stop();
+  }
+});
