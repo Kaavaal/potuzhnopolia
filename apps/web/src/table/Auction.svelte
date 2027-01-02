@@ -11,7 +11,7 @@ import { bidderState, biddingOrder, opening, rentOfWhole } from './auction.js';
 import { cardFacts } from './card.js';
 import { clock } from './mainButton.js';
 import PlaceCard from './PlaceCard.svelte';
-import { settling } from './press.js';
+import { focusFree, settling } from './press.js';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
@@ -35,8 +35,9 @@ const leader = $derived(lot.leader === null ? undefined : shown.seats[lot.leader
 const next = $derived(nextBid(shown));
 const mayBid = $derived(view.choices().some((choice) => choice.type === 'bid'));
 const mayPass = $derived(view.choices().some((choice) => choice.type === 'pass'));
+const question = $derived(mayPass ? next : 0);
 // Every ask has a sum of its own, so the buttons wake up anew with each, and when the line is back.
-const ask = $derived(mayPass && view.ready ? next : 0);
+const ask = $derived(view.ready ? question : 0);
 // Who thinks now: nobody while the last bid or pass is being shown.
 const asked = $derived(lot.seat !== lot.leader && lot.in.includes(lot.seat) ? lot.seat : null);
 const still = $derived(me !== undefined && lot.in.includes(me.id));
@@ -70,8 +71,12 @@ const phone = new MediaQuery(PHONE);
 let more = $state(false);
 
 // The title takes the focus each time the person is asked, so that a key meant for something else cannot bid.
-const focusTitle = (ask: number) => (node: HTMLElement) => {
-  if (!ask || document.querySelector('dialog[open]')) return;
+let lastQuestion = 0;
+const focusTitle = (question: number, ready: boolean) => (node: HTMLElement) => {
+  const first = question !== lastQuestion;
+  lastQuestion = question;
+  if (!question || !ready || document.querySelector('dialog[open]')) return;
+  if (!first && !focusFree(node)) return;
   const title = node.closest('.card')?.querySelector('h2') as HTMLElement;
   title.tabIndex = -1;
   (title.querySelector('button') ?? title).focus({ preventScroll: true });
@@ -115,7 +120,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
       {#if !phone.current}<p class="rent">{rent}</p>{/if}
       {#if me && still}
         <p class="left">{left < 0 ? uk.auction.youShort(money(-left)) : uk.card.cashLeft(money(left, true))}</p>
-        <div class="act" {@attach settling(ask, SETTLES_IN)} {@attach focusTitle(ask)}>
+        <div class="act" {@attach settling(ask, SETTLES_IN)} {@attach focusTitle(question, view.ready)}>
           <button class="primary" type="button" disabled={!mayBid || !view.ready} onclick={() => view.act({ type: 'bid' })}>
             {leader ? uk.auction.raise(money(next)) : uk.auction.open(money(next))}
             {#if time && mayBid}<small><TimeLeft {view} /></small>{/if}

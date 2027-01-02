@@ -11,7 +11,7 @@ import BuildButton from './BuildButton.svelte';
 import { floorCard } from './build.js';
 import { cardFacts } from './card.js';
 import { placeName } from './places.js';
-import { settling } from './press.js';
+import { focusFree, settling } from './press.js';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 import TradeEntry from './TradeEntry.svelte';
@@ -126,6 +126,15 @@ const fit = (_name: string) => (title: HTMLElement) => {
 };
 
 let card = $state<HTMLElement>();
+
+let appeared = false;
+function focusBuy(button: HTMLElement) {
+  const first = !appeared;
+  appeared = true;
+  // Again when the line is back: a button that was off has lost it.
+  if (!view.ready || document.querySelector('dialog[open]')) return;
+  if (first || focusFree(button)) button.focus({ preventScroll: true });
+}
 
 $effect.pre(() => {
   if (build && 'offer' in build) return;
@@ -256,10 +265,7 @@ function key(event: KeyboardEvent) {
           onbuy?.();
           view.act({ type: 'buy' });
         }}
-        {@attach (button: HTMLElement) => {
-          // Again when the line is back: a button that was off has lost it.
-          if (view.ready && !document.querySelector('dialog[open]')) button.focus({ preventScroll: true });
-        }}
+        {@attach focusBuy}
       >
         {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
       </button>

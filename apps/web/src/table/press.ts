@@ -22,3 +22,6 @@ export const settling =
       node.removeEventListener('keydown', once, true);
     };
   };
+
+export const focusFree = (node: HTMLElement) =>
+  document.activeElement === document.body || !!node.closest('.card')?.contains(document.activeElement);

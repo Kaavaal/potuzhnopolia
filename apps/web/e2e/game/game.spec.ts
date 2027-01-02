@@ -1,7 +1,7 @@
 // A seeded game in the published page against the real room, from the start screen to the result.
 import { expect } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
-import { test } from '../engine.js';
+import { engine, test } from '../engine.js';
 import { myThrow, play, result, rows, sameMoney, start } from './play.js';
 import { SHELLS, type Shell, startServer } from './server.js';
 
@@ -46,7 +46,7 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
       await expect(page.locator('body.finale')).toHaveCount(1);
       await expect(page.locator('dialog dt')).toHaveText([uk.result.facts.richest]);
       // Firefox says it of the lost line only later.
-      expect(errors.filter((text) => !text.includes('/socket'))).toEqual([]);
+      expect(errors.filter((text) => engine !== 'firefox' || !text.includes('/socket'))).toEqual([]);
     } finally {
       await server.stop();
     }

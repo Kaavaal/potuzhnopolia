@@ -1,6 +1,7 @@
 // The tour over the real room, in a browser that has not seen it (AC-57).
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { asked, sameMoney } from './play.js';
 import { startServer } from './server.js';
 

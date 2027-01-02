@@ -301,6 +301,23 @@ for (const [name, phase] of Object.entries(PHASES)) {
   });
 }
 
+for (const name of ['an open purchase', 'an auction that asks the person']) {
+  test(`${name}: the menu opened on a lost line keeps the focus when the line is back`, async ({ page, context }) => {
+    const served = await arrive(page, context, PHASES[name] as Phase);
+    await served.cut();
+    await page.clock.runFor(3000);
+    await expect(bar(page)).toContainText(uk.connection.lost);
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowDown');
+    const item = page.getByRole('menuitem').nth(1);
+    await expect(item).toBeFocused();
+    served.is.down = false;
+    await back(page);
+    await expect(page.locator(ACTS).first()).toBeEnabled();
+    await expect(item).toBeFocused();
+  });
+}
+
 // What the page says when there is no line or no game, over every window that asks, with the longest names and sums.
 // `PICTURES=<folder>` keeps a picture of each.
 const pictures = process.env.PICTURES;
