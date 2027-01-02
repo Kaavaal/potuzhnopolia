@@ -13,11 +13,17 @@ test.describe.configure({ mode: 'parallel' });
 const SEED = 'b';
 const BY_THEMSELVES = ['turn', 'purchase', 'auction', 'offer', 'build', uk.sale.title];
 
-async function begin(page: Page, keys: Keyboard, mode: 'long' | 'short') {
+async function begin(page: Page, keys: Keyboard, mode: 'long' | 'short', flies = false) {
   await page.clock.install();
   await keys.see('the start');
   await keys.read('the start');
   await keys.press(new RegExp(uk.start[mode]));
+  // The flight hides the screen for about as long as an assertion waits: a key ends it.
+  if (flies) {
+    await expect(page.getByRole('button', { name: uk.camera.skipFlight })).toBeFocused({ timeout: 30_000 });
+    await keys.see('the flight');
+    await keys.key('Enter');
+  }
   await expect(page.locator('.players')).toBeVisible();
 }
 
@@ -63,8 +69,9 @@ test('a long game to the result, with every window of the menu and a trade on th
   const keys = await keyboard(page);
   try {
     await page.goto(server.url);
-    await begin(page, keys, 'long');
-    await expect(page.locator('.stage canvas')).toHaveCount(info.project.name === '3d' ? 1 : 0);
+    const in3d = info.project.name === '3d';
+    await begin(page, keys, 'long', in3d);
+    await expect(page.locator('.stage canvas')).toHaveCount(in3d ? 1 : 0);
     const fourth = uk.head.round(4, 40);
     const asked = await playByKeys(
       keys,
