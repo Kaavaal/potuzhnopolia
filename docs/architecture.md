@@ -300,7 +300,8 @@ them to `listen/sound.ts`: the footsteps, from the scene's `onStep`, so they kee
 
 Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
 other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right
-after a reload too. The windows of the own card and of a forced sale tell of an event, so a snapshot closes them.
+after a reload too. The windows of the own card and of a forced sale tell of an event, so a snapshot closes them; with
+friends the end of the person's time does too ([design-spec.md](design/design-spec.md) section 18).
 
 **Pace.** `playback.ts` holds the look's `Pace`: the four steps with their factors, the reading time of a toast, the walking
 speed of a piece. Every pause goes through its `sleep()` or `read()`, every movement gets its factor; a long walk gets a higher
@@ -315,7 +316,7 @@ window and the live region come together.
 | «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
-| an open window, the tour | playback waits before its next event, with no time limit (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
+| an open window, the tour | playback waits before its next event until the window is closed (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 | 15 s are left to the person | the queue is played to its end, so that they see what they decide. `session.ts` counts four times a second from the `leftMs` of `table`, by the clock of this page |
 

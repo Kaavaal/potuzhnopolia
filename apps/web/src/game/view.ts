@@ -18,7 +18,8 @@ export interface Toast {
 // The last thing each seat did in the auction that is open: the sum it bid, or why it passed.
 export type Bids = Partial<Record<SeatId, number | 'choice' | 'cash'>>;
 
-// What happened to the others since the person's turn. `sum` is what it was to the person: got, lost or 0.
+// What happened since the person's turn: to the others, and what the stand-in did for the person. `sum` is what it was to
+// the person: got, lost or 0.
 export interface RecapRow {
   seat: SeatId;
   text: string;
