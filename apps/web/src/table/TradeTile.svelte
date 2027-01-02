@@ -188,6 +188,7 @@ const fit = (_name: string) => (word: HTMLElement) => {
     background: var(--color-surface);
   }
   [aria-pressed="true"]::after {
+    content: "✓";
     content: "✓" / "";
     position: absolute;
     right: 5px;

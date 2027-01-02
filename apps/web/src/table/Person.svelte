@@ -153,6 +153,7 @@ function type(event: Event & { currentTarget: HTMLInputElement }) {
     transform: scale(1.06);
   }
   .face:has(:checked)::after {
+    content: "✓";
     content: "✓" / "";
     position: absolute;
     right: 8px;
