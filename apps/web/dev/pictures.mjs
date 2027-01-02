@@ -42,7 +42,9 @@ try {
     canvas.remove();
     const spaces = await window.icons();
     Math.random = () => 0.5; // a piece starts its idle movement at a random moment: one pose, eyes open, every run
-    return { pts: q.pts.map(at), labels, board, spaces, faces: await window.faces() };
+    const faces = [];
+    for (const color of SEAT_COLORS) faces.push(await window.faces(color));
+    return { pts: q.pts.map(at), labels, board, spaces, faces };
   });
 
   const save = (name, url) => {
@@ -53,8 +55,11 @@ try {
   };
   save('board', drawn.board);
   save('spaces', drawn.spaces);
-  ['varenyk', 'melon', 'mug', 'corn'].forEach((piece, k) => {
-    save(`piece-${piece}`, drawn.faces[k]);
+  drawn.faces.forEach((faces, seat) => {
+    ['varenyk', 'melon', 'mug', 'corn'].forEach((piece, k) => {
+      // The first seat's has no number: the start screen and the icon of the tab show it.
+      save(seat ? `piece-${piece}-${seat}` : `piece-${piece}`, faces[k]);
+    });
   });
   const rows = (list) => list.map((r) => `  [${r.join(', ')}],`).join('\n');
   writeFileSync(
