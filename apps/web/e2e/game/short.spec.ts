@@ -3,7 +3,7 @@ import { createGame, drawDeal, type GameState, netWorth, standings } from '@game
 import { expect, type Page } from '@playwright/test';
 import { money } from '../../src/i18n/money.js';
 import { uk } from '../../src/i18n/uk.js';
-import { test } from '../engine.js';
+import { TAB, test } from '../engine.js';
 import { asked, myThrow, play, result, rows, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 
@@ -151,13 +151,13 @@ test('the gift is closed with the keyboard alone, and nothing moves with reduced
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(server.url);
     await expect(page.locator('.go[value="long"]')).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     await page.keyboard.press('Enter');
     const go = gift(page).getByRole('button', { name: uk.gift.go });
     await expect(go).toBeFocused();
     expect(await gift(page).evaluate((dialog) => dialog.getAnimations({ subtree: true }).length)).toBe(0);
     // Nothing behind the window takes the focus.
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     expect(await page.evaluate(() => !!document.activeElement?.closest('.table > :not(dialog)'))).toBe(false);
     await go.focus();
     // A press just after a button has appeared does nothing.

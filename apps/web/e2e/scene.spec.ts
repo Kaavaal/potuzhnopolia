@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
+import { asksChromium } from './engine.js';
 
 declare const dev: typeof Dev;
 
@@ -154,6 +155,7 @@ for (const size of [
 
 // AC-60. One scene that stays behind holds about 220 MB, so a few megabytes of warm-up are no leak.
 test('a scene that is left gives its memory back', async ({ page }) => {
+  test.skip(...asksChromium);
   await open(page, '?empty');
   const cdp = await page.context().newCDPSession(page);
   const heaps: number[] = [];

@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { bidsAfter } from '../src/listen/auction.js';
 import { FakeRoom, recording } from '../test/helpers/room.js';
 import { bid, ENDS, GAME, ME, open, pass, type Shown, STATES, still, table } from './auctions.js';
+import { AIR } from './engine.js';
 
 test.describe.configure({ mode: 'parallel' });
 test.use({ actionTimeout: 5000 });
@@ -20,56 +21,60 @@ const SIZES = [
 // What of the window is cut, out of the screen, over something else or too small for a finger, in words. A name may end
 // with dots.
 const faults = (page: Page, phone: boolean) =>
-  page.evaluate((phone) => {
-    const found: string[] = [];
-    const card = document.querySelector('.card') as HTMLElement;
-    const whole = card.getBoundingClientRect();
-    const said = (node: Element) => node.textContent?.trim().slice(0, 30);
-    const inside = (a: DOMRect, b: DOMRect) =>
-      a.left >= b.left - 0.5 && a.top >= b.top - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
-    const over = (a: DOMRect, b: DOMRect) =>
-      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
-      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-    if (!inside(whole, new DOMRect(0, 0, innerWidth, innerHeight))) found.push('the window leaves the screen');
-    if (card.scrollHeight > card.clientHeight + 1) found.push(`it scrolls: ${card.scrollHeight}/${card.clientHeight}`);
-    for (const other of document.querySelectorAll('.roll, .burger, .bar, .players')) {
-      if (over(whole, other.getBoundingClientRect())) found.push(`the window lies over ${other.className}`);
-    }
-    // Every piece of text where its letters are.
-    const texts: { text: string; box: DOMRect }[] = [];
-    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement as HTMLElement;
-      const text = node.textContent?.trim();
-      if (!text || getComputedStyle(parent).display === 'none') continue;
-      if (parent.closest('.who, .leader')) {
-        if (parent.clientWidth < 30) found.push(`no room for a name: ${parent.clientWidth}`);
-        continue;
+  page.evaluate(
+    ([phone, air]) => {
+      const found: string[] = [];
+      const card = document.querySelector('.card') as HTMLElement;
+      const whole = card.getBoundingClientRect();
+      const said = (node: Element) => node.textContent?.trim().slice(0, 30);
+      const inside = (a: DOMRect, b: DOMRect) =>
+        a.left >= b.left - 0.5 && a.top >= b.top - 0.5 && a.right <= b.right + 0.5 && a.bottom <= b.bottom + 0.5;
+      const over = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > air;
+      if (!inside(whole, new DOMRect(0, 0, innerWidth, innerHeight))) found.push('the window leaves the screen');
+      if (card.scrollHeight > card.clientHeight + 1)
+        found.push(`it scrolls: ${card.scrollHeight}/${card.clientHeight}`);
+      for (const other of document.querySelectorAll('.roll, .burger, .bar, .players')) {
+        if (over(whole, other.getBoundingClientRect())) found.push(`the window lies over ${other.className}`);
       }
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const box = range.getBoundingClientRect();
-      texts.push({ text, box });
-      if (!inside(box, whole)) found.push(`out of the window: ${text}`);
-      if (parent.scrollWidth > parent.clientWidth + 1 && getComputedStyle(parent).display !== 'inline') {
-        found.push(`cut: ${text}`);
+      // Every piece of text where its letters are.
+      const texts: { text: string; box: DOMRect }[] = [];
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement as HTMLElement;
+        const text = node.textContent?.trim();
+        if (!text || getComputedStyle(parent).display === 'none') continue;
+        if (parent.closest('.who, .leader')) {
+          if (parent.clientWidth < 30) found.push(`no room for a name: ${parent.clientWidth}`);
+          continue;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        texts.push({ text, box });
+        if (!inside(box, whole)) found.push(`out of the window: ${text}`);
+        if (parent.scrollWidth > parent.clientWidth + 1 && getComputedStyle(parent).display !== 'inline') {
+          found.push(`cut: ${text}`);
+        }
       }
-    }
-    for (const [i, a] of texts.entries()) {
-      for (const b of texts.slice(i + 1)) if (over(a.box, b.box)) found.push(`${a.text} on ${b.text}`);
-    }
-    for (const button of card.querySelectorAll('.act button')) {
-      const box = button.getBoundingClientRect();
-      const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      if (!button.contains(at)) found.push(`covered: ${said(button)}`);
-    }
-    for (const button of phone ? document.querySelectorAll('button') : []) {
-      const { width, height } = button.getBoundingClientRect();
-      if (width && (width < 43.5 || height < 43.5)) found.push(`small: ${said(button)} ${width}x${height}`);
-    }
-    if ((document.scrollingElement?.scrollWidth ?? 0) > innerWidth) found.push('the page scrolls sideways');
-    return found;
-  }, phone);
+      for (const [i, a] of texts.entries()) {
+        for (const b of texts.slice(i + 1)) if (over(a.box, b.box)) found.push(`${a.text} on ${b.text}`);
+      }
+      for (const button of card.querySelectorAll('.act button')) {
+        const box = button.getBoundingClientRect();
+        const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!button.contains(at)) found.push(`covered: ${said(button)}`);
+      }
+      for (const button of phone ? document.querySelectorAll('button') : []) {
+        const { width, height } = button.getBoundingClientRect();
+        if (width && (width < 43.5 || height < 43.5)) found.push(`small: ${said(button)} ${width}x${height}`);
+      }
+      if ((document.scrollingElement?.scrollWidth ?? 0) > innerWidth) found.push('the page scrolls sideways');
+      return found;
+    },
+    [phone, AIR] as const,
+  );
 
 // The one line, the buttons and what is left of each state; none: the person has nothing to answer any more.
 const SAID: Record<string, [line: string, buttons: [string, string] | null, left?: string]> = {

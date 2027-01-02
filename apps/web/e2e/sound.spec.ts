@@ -1,6 +1,7 @@
 // The page's sound in a real Chromium: it waits for a press, is silent on a hidden page and leaves nothing behind.
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/sound.js';
+import { asksChromium } from './engine.js';
 
 declare const dev: typeof Dev;
 declare const seen: { contexts: AudioContext[]; sources: number; timers: Set<unknown> };
@@ -116,6 +117,7 @@ test('moving a volume adds no sound, and the sea comes back with its volume', as
 });
 
 test('ten mounts and stops leave no audio context, timer or listener behind', async ({ page }) => {
+  test.skip(...asksChromium);
   await open(page);
   const cdp = await page.context().newCDPSession(page);
   const listeners = async () => {

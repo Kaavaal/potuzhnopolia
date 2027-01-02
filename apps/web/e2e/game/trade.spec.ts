@@ -1,8 +1,9 @@
 // Trades against the real room: alone with the bots, and two people in a browser of their own each (AC-22, AC-48, AC-54).
 // The table of friends is gathered over HTTP and the socket, its windows have tests of their own.
 import { type GameState, RULES_VERSION, type SeatId } from '@game/rules';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { asked, myThrow, play, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 

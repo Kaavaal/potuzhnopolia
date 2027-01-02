@@ -6,6 +6,7 @@ import { bare, money } from '../src/i18n/money.js';
 import { uk } from '../src/i18n/uk.js';
 import { district } from '../test/helpers/district.js';
 import { GAME, ME, still } from './auctions.js';
+import { TAB, WHOLE } from './engine.js';
 
 test.describe.configure({ mode: 'parallel' });
 test.use({ actionTimeout: 5000 });
@@ -99,7 +100,7 @@ for (const [how, size] of [
       await expect(page.locator('.roll')).toHaveText(uk.button.endTurn);
       if (how === 'keyboard') {
         for (let presses = 0; presses < 20; presses++) {
-          await page.keyboard.press('Tab');
+          await page.keyboard.press(TAB);
           if (
             await bar(page)
               .first()
@@ -354,7 +355,7 @@ for (const [width, height] of SIZES) {
       await told(page);
       expect(await faults(page, '.build', phone), what).toEqual([]);
       // A whole district needs no scrolling.
-      for (const button of await bar(page).all()) await expect(button, what).toBeInViewport({ ratio: 1 });
+      for (const button of await bar(page).all()) await expect(button, what).toBeInViewport({ ratio: WHOLE });
     }
     expect(table.acts).toEqual([]);
   });
@@ -372,7 +373,7 @@ for (const [width, height] of SIZES) {
       card.scrollTop = card.scrollHeight;
     });
     expect(await faults(page, '.card', phone)).toEqual([]);
-    await expect(page.locator('.card .floors')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.card .floors')).toBeInViewport({ ratio: WHOLE });
   });
 }
 

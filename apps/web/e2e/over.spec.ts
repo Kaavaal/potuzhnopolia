@@ -5,6 +5,7 @@ import type { dev as Dev } from '../dev/over.js';
 import { money } from '../src/i18n/money.js';
 import { uk } from '../src/i18n/uk.js';
 import { PIECE_TALK, REPLIES, TALK } from '../src/talk/talk.js';
+import { asksChromium, engine } from './engine.js';
 import { AIR, covered, depth, type Quad, words } from './words.js';
 
 declare const dev: typeof Dev;
@@ -56,7 +57,8 @@ async function press(page: Page) {
     const y = quad.reduce((sum, [, py]) => sum + py, 0) / 4;
     if (!name || x < 0 || y < 0 || x >= width || y >= height) continue;
     await page.evaluate(() => dev.tiles.splice(0));
-    await page.mouse.click(x, y);
+    // Firefox cuts a press to whole pixels, and from afar that is enough to be on the space above: the nearest one.
+    await page.mouse.click(...(engine === 'firefox' ? ([Math.round(x), Math.round(y)] as const) : ([x, y] as const)));
     const got = await page.evaluate(() => dev.tiles[0]);
     if (got !== space) wrong.push(`${space} gave ${got}`);
     pressed++;
@@ -399,6 +401,7 @@ test('a recorded game is played with its toasts, and the page stays quiet', asyn
 });
 
 test('ten mounts leave no nodes, listeners or timers behind', async ({ page }) => {
+  test.skip(...asksChromium);
   await page.addInitScript(() => {
     const running = new Set<unknown>();
     const [start, stop] = [window.setInterval, window.clearInterval];
@@ -555,6 +558,7 @@ test('the line of a bot that went bankrupt goes from its piece to its row', asyn
 });
 
 test('under a modal window a line is neither shown nor in the accessibility tree', async ({ page }) => {
+  test.skip(...asksChromium);
   await open(page, '?page');
   const cdp = await page.context().newCDPSession(page);
   const readable = async () => {

@@ -1,6 +1,6 @@
 // Ten games opened and left in one page leave nothing behind (AC-60).
 import { expect, type Page } from '@playwright/test';
-import { test } from '../engine.js';
+import { engine, test } from '../engine.js';
 import { startServer } from './server.js';
 
 interface Left {
@@ -84,13 +84,14 @@ test('ten games opened and left leave nothing behind', async ({ page }, { projec
     await page.addInitScript(count);
     await page.addInitScript(() => localStorage.setItem('toured', '1'));
     await page.goto(server.url);
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Performance.enable');
+    // The heap, the nodes and the listeners are told by Chromium alone, what the page has open by every engine.
+    const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : null;
+    await cdp?.send('Performance.enable');
     const measure = async () => {
       await page.waitForTimeout(500);
-      await cdp.send('HeapProfiler.collectGarbage');
-      const { metrics } = await cdp.send('Performance.getMetrics');
-      const of = (name: string) => metrics.find((metric) => metric.name === name)?.value ?? 0;
+      await cdp?.send('HeapProfiler.collectGarbage');
+      const metrics = (await cdp?.send('Performance.getMetrics'))?.metrics;
+      const of = (name: string) => metrics?.find((metric) => metric.name === name)?.value ?? 0;
       const left = await page.evaluate(() => (window as unknown as { left(): Left }).left());
       return { ...left, listeners: of('JSEventListeners'), nodes: of('Nodes'), megabytes: of('JSHeapUsedSize') / 1e6 };
     };

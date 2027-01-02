@@ -15,7 +15,7 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
     const server = await startServer(shell, 'evening');
     try {
       await start(page, server.url);
-      await expect(page.locator('.stage canvas')).toHaveCount(project.name === '3d' ? 1 : 0);
+      await expect(page.locator('.stage canvas')).toHaveCount(project.name === '3d' ? 1 : 0, { timeout: 30_000 });
 
       const inRound = (round: number) => async () =>
         (await page.locator('.round').innerText()).startsWith(`${uk.head.round(round, 40)}`) && (await myThrow(page));
@@ -45,7 +45,8 @@ for (const shell of Object.keys(SHELLS) as Shell[]) {
       // The podium was seen and stays beside the result. The page was opened in the middle: one fact is certain.
       await expect(page.locator('body.finale')).toHaveCount(1);
       await expect(page.locator('dialog dt')).toHaveText([uk.result.facts.richest]);
-      expect(errors).toEqual([]);
+      // Firefox says it of the lost line only later.
+      expect(errors.filter((text) => !text.includes('/socket'))).toEqual([]);
     } finally {
       await server.stop();
     }

@@ -4,6 +4,7 @@ import { evolve, type GameEvent, type GameState, type SeatId } from '@game/rules
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { FakeRoom, recording } from '../test/helpers/room.js';
+import { asksChromium, engine, TAB, WHOLE } from './engine.js';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -51,11 +52,16 @@ const answers = (page: Page) =>
 async function byKeyboard(page: Page, target: Locator) {
   const focused = () => target.evaluate((element) => element === document.activeElement);
   // The person's move answers Space while nothing has the focus; «До мого ходу» does not.
-  const onBody = await page.evaluate(() => document.activeElement === document.body);
+  const away = () => page.evaluate(() => document.activeElement === document.body);
+  const onBody = await away();
   if (onBody && (await target.evaluate((element) => element.matches('.roll.move')))) {
     return page.keyboard.press('Space');
   }
-  for (let presses = 0; presses < 20 && !(await focused()); presses++) await page.keyboard.press('Tab');
+  for (let presses = 0; presses < 20 && !(await focused()); presses++) {
+    await page.keyboard.press(TAB);
+    // WebKit without a window: the last control has gone with the focus, and after it there is no address bar to go on to.
+    if (engine === 'webkit' && (await away())) await page.keyboard.press('Alt+Shift+Tab');
+  }
   expect(await focused()).toBe(true);
   await page.keyboard.press('Enter');
 }
@@ -216,6 +222,7 @@ async function showing(
   recent: GameEvent[] = [],
   answer?: GameEvent[],
   yourSeat: SeatId | null = 0,
+  until: 'load' | 'commit' = 'load',
 ) {
   await page.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
     ws.onMessage((message) => {
@@ -226,7 +233,7 @@ async function showing(
       ws.send(JSON.stringify({ type: 'snapshot', yourSeat, host: 0, version: 1, state, recent }));
     });
   });
-  await page.goto(`/g/${GAME}`);
+  await page.goto(`/g/${GAME}`, { waitUntil: until });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -344,7 +351,12 @@ for (const [width, height] of [
       const line = page.locator('.line');
       await expect(line.locator('.flash')).toHaveText('−11,24\u00a0млн');
       await expect(line.locator('strong')).toHaveText('101,1\u00a0млн\u00a0₴');
-      const past = await line.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]);
+      const past = await line.evaluate((e) => {
+        // Firefox counts the empty edge behind the last thing in, the others do not.
+        const last = Number.parseFloat(getComputedStyle(e).paddingRight);
+        const wide = Math.max(0, e.scrollWidth - e.clientWidth - (navigator.userAgent.includes('Firefox') ? last : 0));
+        return [wide, e.scrollHeight - e.clientHeight];
+      });
       expect(past).toEqual([0, 0]);
       expect((await line.boundingBox())?.height).toBeCloseTo(44, 0);
       for (const piece of await line.locator('.order [data-seat]').all()) {
@@ -355,7 +367,7 @@ for (const [width, height] of [
     const mine = page.locator('li[data-seat="0"] .low');
     await expect(mine.locator('.flash')).toHaveText('−11,24\u00a0млн');
     await expect(mine.locator('b')).toHaveText('101,1\u00a0млн');
-    await expect(mine.locator('b')).toBeInViewport({ ratio: 1 });
+    await expect(mine.locator('b')).toBeInViewport({ ratio: WHOLE });
     await expect(page.locator('li[data-seat="1"] .held')).toHaveText('штраф');
     expect(await faults(page, ['.players'])).toEqual([]);
   });
@@ -661,6 +673,7 @@ for (const [width, height, insets] of [
 ] as const) {
   test(`nothing stands under the notch at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    test.skip(...asksChromium);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
     const under = async (...parts: string[]) => {
@@ -1019,9 +1032,9 @@ test('on a phone the hint gives way to the open menu before the board has come',
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error.stack)));
   await page.setViewportSize({ width: 390, height: 844 });
-  // Never answered: the board stays on its way.
+  // Never answered: the board stays on its way, and in Firefox the page is never said to be loaded.
   await page.route('**/table-scene.js*', () => {});
-  await showing(page, { ...crowded(), phase: 'roll' });
+  await showing(page, { ...crowded(), phase: 'roll' }, [], undefined, 0, 'commit');
   const hint = page.locator('.over-hint');
   await expect(hint).toBeVisible();
   await page.getByRole('button', { name: 'Меню' }).click();

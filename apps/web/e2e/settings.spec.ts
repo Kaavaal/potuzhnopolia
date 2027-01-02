@@ -4,7 +4,7 @@ import { createGame, drawDeal, type GameEvent, type GameState, type SeatId } fro
 import { expect, type Page } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
-import { launched, test } from './engine.js';
+import { launched, TAB, test } from './engine.js';
 import { faults } from './faults.js';
 
 test.describe.configure({ mode: 'parallel' });
@@ -98,22 +98,22 @@ test('everything is chosen by the keyboard alone and is there after a reload', a
   await expect(dialog(page).getByRole('button', { name: 'Закрити' })).toBeFocused();
   await expect(speed(page)).toHaveAttribute('aria-valuetext', 'Звичайно');
   // The part that scrolls, then the slider.
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(TAB);
+  await page.keyboard.press(TAB);
   await page.keyboard.press('ArrowRight');
   await expect(speed(page)).toHaveAttribute('aria-valuetext', 'Швидко');
   await expect(dialog(page)).toContainText('Швидкість ботів: Швидко');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(TAB);
+  await page.keyboard.press(TAB);
   await page.keyboard.press('Enter');
   const after = dialog(page).getByRole('group', { name: 'Після ходу бота' });
   await expect(after.getByRole('button', { name: 'Чекати на мене' })).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(TAB);
   await page.keyboard.press('Space');
   await expect(page.getByRole('switch', { name: 'Тиша ботів' })).toBeChecked();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(TAB);
   await page.keyboard.press('End');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(TAB);
   await page.keyboard.press('Home');
   await page.clock.runFor(700);
   await page.keyboard.press('Escape');
