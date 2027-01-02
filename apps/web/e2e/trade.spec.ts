@@ -427,6 +427,16 @@ test.describe('with a friend', () => {
     await expect(page.locator('.roll')).toBeEnabled();
   });
 
+  test('the time of the person stands in their window, and with its end the window closes', async ({ page }) => {
+    const room = await open(page, table(friendly), { deadline: { seat: ME, leftMs: 45_000 } });
+    await menu(page);
+    await expect(dialog(page)).toContainText(/Ваш хід · 0:\d\d/);
+    const seats = [ME, 1, BUBLYK, 3].map((seat) => ({ online: true, away: seat === ME }));
+    room.tell({ type: 'table', seats, deadline: null });
+    await expect(dialog(page)).toHaveCount(0);
+    expect(room.acts).toEqual([]);
+  });
+
   test('who is away cannot be asked', async ({ page }) => {
     await open(page, table(friendly), { away: [BUBLYK] });
     await menu(page);
