@@ -145,6 +145,7 @@ test('everything is chosen by the keyboard alone and is there after a reload', a
   await page.keyboard.press('End');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Home');
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await expect(button(page, 'Меню')).toBeFocused();
@@ -174,6 +175,7 @@ test('a browser that blocks storage has the settings for as long as the page', a
   await openSettings(page);
   await speed(page).fill('3');
   await page.getByRole('switch').click();
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await page.clock.runFor(1000);
   await expect(main(page)).toHaveText('Кинути кубики');

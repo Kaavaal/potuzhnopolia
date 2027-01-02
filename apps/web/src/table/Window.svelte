@@ -2,6 +2,7 @@
      phone and a press beside it; without, it waits for one of its own buttons. The focus goes back where it was. -->
 <script lang="ts">
 import type { Snippet } from 'svelte';
+import { SETTLES_IN } from './press.js';
 
 let {
   labelledby,
@@ -18,6 +19,11 @@ let {
   beside?: boolean;
   children: Snippet;
 } = $props();
+
+const since = performance.now();
+function leave() {
+  if (performance.now() - since >= SETTLES_IN) onclose?.();
+}
 
 const open = (dialog: HTMLDialogElement) => {
   const from = document.activeElement;
@@ -42,7 +48,7 @@ function keydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return;
   event.preventDefault();
   event.stopPropagation();
-  if (!event.repeat) onclose?.();
+  if (!event.repeat) leave();
 }
 
 function press(event: MouseEvent) {
@@ -51,7 +57,7 @@ function press(event: MouseEvent) {
   const beside =
     event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
   // A press on the backdrop is a press on the dialog itself; one made by the keyboard has no place.
-  if (event.target === dialog && beside && event.detail > 0) onclose?.();
+  if (event.target === dialog && beside && event.detail > 0) leave();
 }
 </script>
 

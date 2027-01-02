@@ -17,6 +17,12 @@ const places = (page: Page) => page.getByRole('dialog', { name: 'Місця' });
 const filter = (page: Page, name: string) => places(page).getByRole('button', { name, exact: true });
 const tile = (page: Page, space: number) => places(page).locator(`.row[data-space="${space}"]`);
 
+// A window is not closed by a key or a press in its first moment.
+async function esc(page: Page) {
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+}
+
 async function open(page: Page, name: string) {
   await burger(page).click();
   await item(page, name).click();
@@ -147,8 +153,11 @@ for (const name of ['Місця', 'Журнал', 'Налаштування', '�
     await showing(page, moment());
     for (const close of [
       (dialog: Locator) => dialog.getByRole('button', { name: 'Закрити' }).click(),
-      () => page.keyboard.press('Escape'),
-      () => page.mouse.click(4, 600),
+      () => esc(page),
+      async () => {
+        await page.waitForTimeout(500);
+        await page.mouse.click(4, 600);
+      },
     ]) {
       const dialog = await open(page, name);
       await expect(dialog.getByRole('button', { name: 'Закрити' })).toBeFocused();
@@ -217,7 +226,7 @@ test('a row of the standings opens the places of that player', async ({ page }) 
   await expect(filter(page, 'Оля 4')).toHaveAttribute('aria-pressed', 'true');
   await expect(places(page).locator('.row')).toHaveCount(4);
   await expect(places(page).getByText('у гравця Оля 1 з 4')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await esc(page);
   await expect(row(3)).toBeFocused();
   // The own row is the filter that is always there.
   await row(0).click();
@@ -240,7 +249,7 @@ test('a place opens its card, which closes back to that place', async ({ page })
   await expect(tile(page, 34)).toBeFocused();
   await expect(tile(page, 34)).toBeInViewport({ ratio: 1 });
   // The list once closed is closed.
-  await page.keyboard.press('Escape');
+  await esc(page);
   await expect(page.locator('dialog, .card')).toHaveCount(0);
 });
 
@@ -258,7 +267,7 @@ test('Esc closes the window over a card and not the card under it', async ({ pag
   say([{ type: 'deedBought', seat: 3, space: 3, price: 800_000 }]);
   await expect(tile(page, 3)).toHaveCount(0);
   await expect(page.locator('body')).toBeFocused();
-  await page.keyboard.press('Escape');
+  await esc(page);
   await expect(places(page)).toHaveCount(0);
   await expect(card).toBeVisible();
   await page.keyboard.press('Escape');
@@ -314,7 +323,7 @@ test('the rules from the start screen', async ({ page }) => {
   const ask = page.getByRole('button', { name: 'Правила' });
   await ask.click();
   await expect(page.getByRole('dialog', { name: 'Правила' }).locator('li')).toHaveCount(8);
-  await page.keyboard.press('Escape');
+  await esc(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ask).toBeFocused();
   await expect(page).toHaveURL('/');
@@ -465,12 +474,12 @@ for (const [width, height] of [
       await expect(places(page).locator('.row')).toHaveCount(28);
       expect(await faults(page)).toEqual([]);
       if (width >= 868 && height >= 800) expect(await room()).toBe(0);
-      await page.keyboard.press('Escape');
+      await esc(page);
     }
     for (const name of ['Правила', 'Журнал']) {
       await open(page, name);
       expect(await faults(page)).toEqual([]);
-      await page.keyboard.press('Escape');
+      await esc(page);
     }
   });
 }
@@ -505,7 +514,7 @@ test('twenty times the places leave nothing behind', async ({ page }) => {
     await page.keyboard.press('m');
     await page.keyboard.press('Enter');
     await expect(places(page)).toBeVisible();
-    await page.keyboard.press('Escape');
+    await esc(page);
     await expect(places(page)).toHaveCount(0);
   };
   for (let time = 0; time < 3; time++) await round();

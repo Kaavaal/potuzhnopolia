@@ -132,6 +132,7 @@ test('a game from the start screen to the result by mouse', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Ще одна звичайна гра' })).toBeFocused();
 
   // Esc closes the result, the main button then plays again.
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await page.clock.runFor(700);
   await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
@@ -168,6 +169,7 @@ test('a game from the start screen to the result by keyboard alone', async ({ pa
   await expect(page.getByRole('menuitem', { name: /Журнал/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Журнал' })).toBeVisible();
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Меню' })).toBeFocused();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
@@ -726,6 +728,7 @@ test('a lost connection leaves the button of a new game after the end', async ({
   const cut = await cuttable(page, snapshot(recording.end, recording.yourSeat, 1));
   await page.goto(`/g/${GAME}`);
   await expect(page.locator('#result-title')).toBeVisible();
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   await cut();
   await page.clock.runFor(3000);

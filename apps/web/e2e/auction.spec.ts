@@ -475,6 +475,7 @@ test('a name with a tag is text all through an auction', async ({ page }) => {
   await page.keyboard.press('m');
   await page.getByRole('menuitem', { name: /Журнал/ }).click();
   await expect(page.getByRole('dialog', { name: 'Журнал' })).toContainText('<b id=x> забирає Буковель за 2 100 000 ₴');
+  await page.clock.runFor(700);
   await page.keyboard.press('Escape');
   room.after([{ type: 'gameFinished', winner: 1, reason: 'round_limit', standings: standings(state) }]);
   await page.clock.runFor(3000);

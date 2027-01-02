@@ -134,8 +134,12 @@ export async function open(page: Page, { state, recent = [], yourSeat = ME, dead
   await page.goto(`/g/${GAME}`);
   await page.locator('.players').waitFor();
   await page.evaluate(() => document.fonts.ready);
+  const tell = (deadline: Deadline | null = null) =>
+    send({ type: 'table', seats: state.seats.map(() => ({ online: true, away: false })), deadline });
   return {
     acts,
+    // The room's word of who is here and how long is left.
+    tell,
     // Another state on the same page, as after a hello: the board stays.
     draw(next: Shown) {
       const seats = next.state.seats.map(() => ({ online: true, away: false }));
@@ -154,8 +158,7 @@ export async function open(page: Page, { state, recent = [], yourSeat = ME, dead
       const from = version;
       version += events.length;
       send({ type: 'events', from, version, events });
-      const seats = state.seats.map(() => ({ online: true, away: false }));
-      if (deadline) send({ type: 'table', seats, deadline });
+      if (deadline) tell(deadline);
     },
   };
 }
