@@ -1,6 +1,7 @@
 <!-- Further, nearer and back to the usual view, with the keys of the camera (design-spec.md section 5). On a phone two
      fingers do it, and only the way back is a button. -->
 <script lang="ts">
+import { untrack } from 'svelte';
 import { uk } from '../i18n/uk.js';
 import type { Camera } from './camera.js';
 
@@ -41,6 +42,16 @@ const held = (direction: 1 | -1) => ({
     if (!event.detail) camera.step(direction);
   },
   oncontextmenu: (event: Event) => event.preventDefault(),
+});
+
+// They go with the finale: what is held at that moment is let go.
+$effect(() => {
+  // Once: a step of the zoom is not their end.
+  const { hold, grab } = untrack(() => camera);
+  return () => {
+    hold(0);
+    grab(false);
+  };
 });
 
 function home(event: MouseEvent) {

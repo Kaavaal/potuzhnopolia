@@ -321,6 +321,89 @@ test.describe('on the board in 3D', () => {
       .toBeLessThan(3);
   });
 
+  const cameraButtons = (page: Page) => page.getByRole('group', { name: 'Відстань камери', includeHidden: true });
+
+  test('a closed result gives back the chosen view, its buttons and the time of day', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ camera: 'far', light: 'day' })));
+    const room = await open(page, ENDS.wins);
+    await ready(page);
+    await expect(cameraButtons(page)).toBeVisible();
+    const corners = () =>
+      page.evaluate(() =>
+        [0, 10, 20, 30].flatMap((space) => {
+          const label = document.querySelector(`.lab[data-space="${space}"]`) as HTMLElement;
+          const { e, f } = new DOMMatrix(label.style.transform);
+          return [e, f];
+        }),
+      );
+    // How light the land is at the left edge of the window, 0 to 255: nothing else lies there.
+    const light = async () => {
+      const shot = await page.screenshot({ clip: { x: 0, y: 300, width: 150, height: 300 } });
+      return page.evaluate(
+        async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: 150, height: 300 });
+          const x = canvas.getContext('2d') as CanvasRenderingContext2D;
+          x.drawImage(image, 0, 0);
+          const { data } = x.getImageData(0, 0, 150, 300);
+          return data.reduce((sum, value, k) => (k % 4 === 3 ? sum : sum + value), 0) / (150 * 300 * 3);
+        },
+        `data:image/png;base64,${shot.toString('base64')}`,
+      );
+    };
+    await page.waitForTimeout(800);
+    const [stood, lit] = [await corners(), await light()];
+    last(room, ENDS.wins);
+    await expect(skip(page)).toBeVisible();
+    await expect(cameraButtons(page)).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Enter');
+    await expect(title(page)).toBeVisible();
+    await expect(cameraButtons(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await expect(cameraButtons(page)).toBeVisible();
+    await expect
+      .poll(async () => Math.hypot(...(await corners()).map((value, k) => value - (stood[k] as number))))
+      .toBeLessThan(3);
+    await expect.poll(async () => Math.abs((await light()) - lit)).toBeLessThan(5);
+  });
+
+  test('a camera button held when the finale comes is let go', async ({ page }) => {
+    const room = await open(page, ENDS.wins);
+    await ready(page);
+    const nearer = page.getByRole('button', { name: 'Наблизити' });
+    await nearer.hover();
+    await page.mouse.down();
+    last(room, ENDS.wins);
+    await expect(cameraButtons(page)).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    await page.mouse.up();
+    await page.keyboard.press('Enter');
+    await expect(title(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    // Held on, it would be as near as it can.
+    await expect(nearer).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  test('the line of the town does not stand over the podium', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const room = await open(page, ENDS.wins);
+    await ready(page);
+    await page.waitForTimeout(800);
+    // The fountain.
+    await page.mouse.click(1097, 396);
+    const line = page.locator('.over-town');
+    await expect(line).toHaveText(/Плюсь|Бульк|Вода/);
+    await expect(line).toBeVisible();
+    last(room, ENDS.wins);
+    await expect(page.locator('body.finale')).toHaveCount(1);
+    expect(await line.isVisible()).toBe(false);
+  });
+
   test('ten finales one after another leave nothing in the scene', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/dev/scene.html');
