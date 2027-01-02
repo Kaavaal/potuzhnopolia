@@ -12,7 +12,7 @@ interface Step {
   walk: number;
 }
 // The look's four speeds of the bots: «Спокійно», «Звичайно», «Швидко», «Миттєво». Of the last only the results of
-// auctions are seen, all else is hurried.
+// auctions and the finale are seen, all else is hurried.
 const BOTS: readonly Step[] = [
   { pause: 3, letter: 75, walk: 0.8 },
   { pause: 1.8, letter: 45, walk: 1.65 },
