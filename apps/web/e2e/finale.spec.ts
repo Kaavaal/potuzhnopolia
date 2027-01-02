@@ -1,4 +1,4 @@
-// The end of a game in a real Chromium (design-spec.md section 12, AC-16, AC-17, AC-49): every ending at every size, the
+// The end of a game in a real browser (design-spec.md section 12, AC-16, AC-17, AC-49): every ending at every size, the
 // ways past the podium, the picture to keep. On the still board where the 3D one proves nothing.
 import { readFile } from 'node:fs/promises';
 import { createGame, evolve, type GameEvent, type GameState, standings } from '@game/rules';

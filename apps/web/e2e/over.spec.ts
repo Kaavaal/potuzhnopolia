@@ -1,4 +1,4 @@
-// The layer over the board in a real Chromium: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
+// The layer over the board in a real browser: `pnpm --filter @game/web test:browser`. Not a part of `pnpm check`.
 import type { BotProfile } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/over.js';

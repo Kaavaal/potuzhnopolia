@@ -1,4 +1,4 @@
-// The page's sound in a real Chromium: it waits for a press, is silent on a hidden page and leaves nothing behind.
+// The page's sound in a real browser: it waits for a press, is silent on a hidden page and leaves nothing behind.
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/sound.js';
 import { asksChromium } from './engine.js';

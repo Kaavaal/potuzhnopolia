@@ -1,4 +1,4 @@
-// Building in a real Chromium (design-spec.md sections 9 and 10; AC-06, AC-07, AC-10, AC-56). The room answers every
+// Building in a real browser (design-spec.md sections 9 and 10; AC-06, AC-07, AC-10, AC-56). The room answers every
 // action with what the engine's `apply` says, so no rule is written here.
 import { type Action, apply, BOARD, evolve, type GameEvent, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
