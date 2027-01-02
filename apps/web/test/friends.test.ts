@@ -362,6 +362,51 @@ describe('the recap after a stand-in', () => {
     expect(store.recap).toEqual([]);
   });
 
+  const rolledTo = (to: number): GameEvent[] => [
+    { type: 'rolled', seat: ME, dice: [1, 3] },
+    { type: 'moved', seat: ME, from: to - 4, to },
+  ];
+  it.each<[string, GameEvent[]]>([
+    ['a tax', [...rolledTo(4), { type: 'taxPaid', seat: ME, space: 4, amount: 2_000_000 }]],
+    [
+      'a rent with a forced sale',
+      [
+        ...rolledTo(6),
+        { type: 'deedSold', seat: ME, space: 1, amount: 300_000 },
+        { type: 'rentPaid', seat: ME, to: FRIEND, space: 6, amount: 100_000 },
+      ],
+    ],
+    ['the pound', [...rolledTo(30), { type: 'sentToJail', seat: ME }]],
+  ])('has the offer the bot declined, and not %s of the roll of the person before it', async (_what, rolled) => {
+    const { store, table, events, played } = page(ME, (state) => {
+      state.deeds[1] = { owner: ME, floors: 0 };
+      state.deeds[3] = { owner: ME, floors: 0 };
+      state.deeds[6] = { owner: FRIEND, floors: 0 };
+    });
+    table({ seat: ME, leftMs: 45_000 });
+    store.act({ type: 'roll' });
+    events(
+      ...rolled,
+      { type: 'turnStarted', seat: 3, round: 1 },
+      { type: 'rolled', seat: 3, dice: [1, 2] },
+      { type: 'rentPaid', seat: 3, to: ME, space: 3, amount: 40_000 },
+      { type: 'turnStarted', seat: FRIEND, round: 2 },
+    );
+    table();
+    events({ type: 'tradeProposed', trade: OFFER });
+    table({ seat: ME, leftMs: 1000 });
+    await played();
+    events({ type: 'tradeDeclined', trade: OFFER });
+    table(null, { [ME]: { online: true, away: true } });
+    events(MY_TURN);
+    await played();
+    expect(store.missed).toBe(true);
+    expect(store.recap).toMatchObject([
+      { seat: 3, sum: 40_000 },
+      { seat: ME, text: 'Ви відмовляєтеся від обміну' },
+    ]);
+  });
+
   it('has what the bot did when the press of the person came too late', async () => {
     const { room, store, table, events, played } = page();
     table({ seat: ME, leftMs: 100 });
@@ -372,6 +417,22 @@ describe('the recap after a stand-in', () => {
     events(MY_TURN);
     await played();
     expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
+
+  it('has the tax of a roll the bot made just before the press of the person came', async () => {
+    const { room, store, table, events, played } = page();
+    table({ seat: ME, leftMs: 100 });
+    store.act({ type: 'roll' });
+    events(
+      ...rolledTo(4),
+      { type: 'taxPaid', seat: ME, space: 4, amount: 2_000_000 },
+      { type: 'turnStarted', seat: FRIEND, round: 1 },
+    );
+    table(null, { [ME]: { online: true, away: true } });
+    room.socket.receive({ type: 'refused', code: 'conflict', message: '' });
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/2\sмлн/) }]);
   });
 
   // The person presses, the line is lost, and the next hello brings the batch that began where they pressed.

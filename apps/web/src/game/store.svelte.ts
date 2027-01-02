@@ -95,8 +95,8 @@ export class Store implements GameView, BoardView {
   #acted: { version: number; type: Action['type'] } | null = null;
   // The batches after a `hello`: who was away in them is not told.
   #catching = false;
-  // A batch has a decision of this seat: the next `table` tells whose it was.
-  #decided = false;
+  // The batch with a decision of this seat: the next `table` tells whose it was.
+  #decided: GameEvent[] = [];
   // Given by the session; false when there is no line.
   send: (message: ClientMessage) => boolean = () => false;
   // Given by the session: the gate of the playback.
@@ -124,14 +124,13 @@ export class Store implements GameView, BoardView {
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
-        const decided = message.events.filter((event) => decidedBy(event, this.yourSeat));
-        const decisions = decided.map(({ type }) => type);
+        const decisions = message.events.filter((event) => decidedBy(event, this.yourSeat)).map(({ type }) => type);
         if (decisions.length === 0) return;
         const acted = this.#acted;
         const own = message.from === acted?.version && decisions.join() === EVENT_OF[acted.type];
-        if (own) for (const event of decided) this.own.add(event);
+        if (own) for (const event of message.events) if (seatOf(event) === this.yourSeat) this.own.add(event);
         if (!own && (this.#catching || this.away)) this.missed = true;
-        else this.#decided = true;
+        else this.#decided = message.events;
         return;
       }
       case 'gathering':
@@ -145,8 +144,12 @@ export class Store implements GameView, BoardView {
           seat: message.deadline.seat,
           until: performance.now() + message.deadline.leftMs,
         };
-        if (this.#decided && this.away) this.missed = true;
-        this.#catching = this.#decided = false;
+        if (this.#decided.length > 0 && this.away) {
+          this.missed = true;
+          for (const event of this.#decided) this.own.delete(event);
+        }
+        this.#catching = false;
+        this.#decided = [];
         return;
       case 'refused':
         this.waiting = false;
