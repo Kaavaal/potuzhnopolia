@@ -18,6 +18,30 @@ export const PAUSE = 700;
 // A game where nothing can be pressed for this much real time stands still: it fails here, not at the test's limit.
 const STILL = 20_000;
 
+// What the room has not answered yet on the line of a page. A `pong` answers a ping and nothing else.
+const unanswered = new WeakMap<Page, Set<'line' | 'ping' | 'message'>>();
+
+// Before the page opens its line: `answered` needs it.
+export function watchLine(page: Page) {
+  unanswered.set(page, new Set());
+  page.on('websocket', (socket) => {
+    // A page has one line: the one of an address that was left is never said to be closed.
+    const open = new Set<'line' | 'ping' | 'message'>(['line']);
+    unanswered.set(page, open);
+    socket.on('framesent', ({ payload }) => open.add(payload === 'ping' ? 'ping' : 'message'));
+    socket.on('framereceived', ({ payload }) => {
+      open.delete('line');
+      open.delete(payload === 'pong' ? 'ping' : 'message');
+    });
+    socket.on('close', () => open.clear());
+  });
+}
+
+// After the clock of a page has run. It is faster than the real room, and the page drops a line that is silent for 10 s
+// of that clock: so it goes no further before the room has answered. Until then a question that was answered still
+// stands on the screen.
+export const answered = (page: Page) => expect.poll(() => unanswered.get(page)?.size, { intervals: [10] }).toBe(0);
+
 export async function start(page: Page, url: string, mode: Mode = 'long') {
   await page.clock.install();
   // As in a tab that has seen the flight over the country: it takes 5 seconds (e2e/world.spec.ts, leave.spec.ts).

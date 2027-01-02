@@ -2,6 +2,7 @@
 // every key and every pause it is looked at where the focus is, what a screen reader gets and what moves.
 import type { Page } from '@playwright/test';
 import { TAB } from '../engine.js';
+import { answered, watchLine } from './play.js';
 
 // Longer than a button waits after it has come (table/press.ts).
 const SETTLED = 500;
@@ -77,6 +78,7 @@ interface Said {
 }
 
 export async function keyboard(page: Page) {
+  watchLine(page);
   const wrong: string[] = [];
   // The windows a screen reader has been through, by their titles.
   const trees = new Set<string>();
@@ -116,6 +118,7 @@ export async function keyboard(page: Page) {
   }
   async function wait(ms = PAUSE) {
     await page.clock.runFor(ms);
+    await answered(page);
     return see('a pause');
   }
   // Tab as far as it takes.
