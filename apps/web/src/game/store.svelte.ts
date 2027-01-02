@@ -16,6 +16,7 @@ const EVENT_OF: Partial<Record<Action['type'], GameEvent['type']>> = {
   decline: 'purchaseDeclined',
   bid: 'bidPlaced',
   pass: 'bidPassed',
+  build: 'floorBuilt',
 };
 const DECISIONS = Object.values(EVENT_OF);
 const decidedBy = (event: GameEvent, seat: SeatId | null) =>

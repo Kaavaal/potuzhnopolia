@@ -28,6 +28,7 @@ describe('the bar', () => {
 
   it('keeps «Завершити хід», off, while a floor of the person is shown', () => {
     expect(mainButton(state(), ME, { playing: true, ready: true })).toMatchObject({
+      seat: ME,
       label: 'Завершити хід',
       off: true,
     });

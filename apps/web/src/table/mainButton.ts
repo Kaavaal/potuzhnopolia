@@ -47,7 +47,7 @@ export function mainButton(
   const mine = legalActions(shown, yourSeat);
   // A floor is being shown: the turn is still there to be ended.
   if (playing && mine.some((action) => action.type === 'endTurn')) {
-    return { kind: 'move', label: LABELS.endTurn(), action: { type: 'endTurn' }, off: true };
+    return { kind: 'move', label: LABELS.endTurn(), action: { type: 'endTurn' }, off: true, seat: yourSeat };
   }
   if (!playing) {
     if (mine.some((action) => ASKED.includes(action.type))) return null;
