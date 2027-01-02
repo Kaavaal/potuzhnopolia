@@ -1,12 +1,13 @@
 // The menu and the windows it opens (AC-27, AC-28), on the still board: none of them asks anything of the 3D one.
 import type { GameState } from '@game/rules';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { table } from './auctions.js';
+import { launched, test } from './engine.js';
 import { moment, showing } from './windows.helpers.js';
 
 test.use({
   actionTimeout: 5000,
-  launchOptions: { args: ['--disable-3d-apis', '--mute-audio'] },
+  ...launched({ webgl: false }),
 });
 test.describe.configure({ mode: 'parallel' });
 

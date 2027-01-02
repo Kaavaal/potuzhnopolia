@@ -1,6 +1,7 @@
 // The game goes on without what a browser may not have or may lose.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { myThrow, play, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 

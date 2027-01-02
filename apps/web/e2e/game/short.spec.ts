@@ -1,8 +1,9 @@
 // The two lengths in the published page against the real room: the start screen, the gift and a short game to its result.
 import { createGame, drawDeal, type GameState, netWorth, standings } from '@game/rules';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { money } from '../../src/i18n/money.js';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { asked, myThrow, play, result, rows, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 

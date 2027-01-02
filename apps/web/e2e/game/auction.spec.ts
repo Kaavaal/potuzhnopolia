@@ -1,7 +1,8 @@
 // Auctions against the real room: a reload in the middle of one, then bids of the person until one is won (AC-22, AC-24).
 import { type GameState, nextBid } from '@game/rules';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { inFull, money } from '../../src/i18n/money.js';
+import { test } from '../engine.js';
 import { asked, myThrow, play, sameMoney, start } from './play.js';
 import { startServer } from './server.js';
 

@@ -1,13 +1,14 @@
 // The settings, the speed of the bots and the button of the sound on the recorded game (AC-25, AC-58), over the still
 // board: nothing here needs the 3D one.
 import { createGame, drawDeal, type GameEvent, type GameState, type SeatId } from '@game/rules';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
+import { launched, test } from './engine.js';
 import { faults } from './faults.js';
 
 test.describe.configure({ mode: 'parallel' });
-test.use({ launchOptions: { args: ['--disable-3d-apis', '--mute-audio'] } });
+test.use({ ...launched({ webgl: false }) });
 
 type Opened = { opened: { view: { shown: GameState | null } } };
 

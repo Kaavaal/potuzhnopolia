@@ -1,6 +1,7 @@
 // A seeded game in the published page against the real room, from the start screen to the result.
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { myThrow, play, result, rows, sameMoney, start } from './play.js';
 import { SHELLS, type Shell, startServer } from './server.js';
 
