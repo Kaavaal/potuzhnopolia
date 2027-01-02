@@ -598,7 +598,7 @@ export const uk = {
     // The button that helps, and the one that sends.
     add: (what: string) => `Додати ${what}`,
     giveOnly: (sum: string) => `Дати лише ${sum}`,
-    giveInstead: (sum: string) => `Дати ${sum}`,
+    giveInstead: (what: string) => `Дати ${what}`,
     ask: (sum: string) => `Просити ${sum}`,
     askMore: (sum: string) => `Попросити ${sum}`,
     askNothing: 'Не просити грошей',

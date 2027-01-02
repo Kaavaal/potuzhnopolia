@@ -434,7 +434,8 @@ their sign: «бракує» and the sign. A press beside the window, Esc and th
 The second line of the answer says what comes out: «Ви зберете «Техніка». У вас лишиться 2,3 млн ₴». Sent to a friend, the window
 closes and the main button says «Чекаємо на відповідь · 0:32».
 
-The left button is also «Додати {place}» for an own place that closes the gap, «Просити …» or «Не просити грошей» when the bot
+The left button is also «Додати {place}» for an own place that closes the gap, «Дати …» in place of «Додати …» when the press
+also lowers the cash the person asks for, «Просити …» or «Не просити грошей» when the bot
 gives less or nothing, and «Очистити» when the bot takes the offer just as it is. What helps is
 always the engine's answer, the page counts no price.
 
