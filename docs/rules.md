@@ -20,6 +20,7 @@ holdsDistrict(state: GameState, seat: SeatId, space: number): boolean   // a str
 nextBid(state: GameState): number                              // the only sum that can be bid now
 canOffer(state: GameState, seat: SeatId): boolean              // may this seat propose a trade now
 canTrade(state: GameState, space: number): boolean             // may this place change hands in a trade
+tradeAllowed(state: GameState, trade: Trade): boolean          // does the deal itself pass section 14
 tradeAnswer(state: GameState, trade: Trade): TradeAnswer       // what a bot would say, and the cash it misses
 netWorth(state: GameState, seat: SeatId): number
 standings(state: GameState): Standing[]                        // the order of the standings block and of the result
@@ -254,7 +255,7 @@ other street of the district has fewer floors (build evenly), and cash covers th
 at the end of its own turn, as many floors as it can pay for.
 
 `legalActions` returns every legal action of the table, with one `build` per street that passes the build rule. It does not list
-deals: there are too many. Whether the seat may offer at all is `canOffer`.
+deals: there are too many. Whether the seat may offer at all is `canOffer`, whether a deal passes is `tradeAllowed`.
 
 ## 6. Order of effects
 
