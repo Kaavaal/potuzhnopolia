@@ -51,7 +51,7 @@ finds an error.
 | `pnpm check` | format, lint, types, tests, `arch:check`: the gate before a commit |
 | `pnpm test:coverage` | the aimed tests of the rules, without the whole games of the simulation and the saved game, with their coverage floors; CI runs it as a job beside `check` |
 | `pnpm test:game` | builds the page and plays whole games in Chromium against both shells, on the still board (`--project still`, a CI job of its own, it needs no graphics card) and on the 3D one (`--project 3d`) |
-| `pnpm run release` | publishes; needs the owner's Cloudflare account, started by hand. Not `pnpm deploy`: that is a command of pnpm itself |
+| `pnpm run release` | publishes the head of `main` from a clean tree, `--dry-run` without an account or an upload; needs the owner's Cloudflare account, started by hand ([release.md](release.md)). Not `pnpm deploy`: that is a command of pnpm itself |
 
 ## 2. Packages and folders
 
@@ -154,6 +154,8 @@ apps/web/                       @game/web
   src/fonts.css                 the @font-face rules of public/fonts, imported once by the page and by dev/
 
 openapi.yaml, redocly.yaml      the HTTP contract and its lint rules
+scripts/release.mjs             `pnpm run release`
+.github/workflows/release.yml   the same, started by hand in GitHub, after the jobs of ci.yml
 docs/                           these documents
 monitoring/                     compose.yaml with Prometheus and Grafana, the dashboard of the adoption metric
 ```
@@ -532,8 +534,9 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 ## 15. Production shape
 
 - `pnpm run release` publishes the Worker, the object classes and the built web files; the address is a free `workers.dev` name
-  until there is a domain
-- static files are compressed and have a long cache for hashed names
+  until there is a domain. How, and how to go back: [release.md](release.md)
+- Cloudflare compresses static files and a browser revalidates each by its ETag, the default: no long cache. With the fallback
+  to `index.html` a long cache on `/assets/*` would also keep the page that is given for a file that is gone
 - a new version does not necessarily close sockets; games stay, and a page with other rules than the room's is told to reload
   ([protocol.md](protocol.md) section 3)
 - `/health` asks a room's database; `/metrics` reads the shared counter
@@ -546,7 +549,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
   `X-Forwarded-For` only from a proxy on the same machine; behind another one all people would be one address
 - Prometheus and Grafana run from `monitoring/` on the laptop and read `/metrics` of the published or the local game
 - configuration: `CHANCE_SEED` for tests and demos. `SHORT_GAME_GIFT` (rules.md section 8) is a constant in `room.ts`, not a
-  setting. There are no secrets
+  setting. The game has no secrets; publishing takes two, kept in GitHub
 - the spare: `pnpm start:node` behind any proxy with TLS, `PORT` and `DATA_DIR`. It reads the built page from the disk on every
   request and sends it uncompressed with `no-cache`: compression and a long cache are the proxy's part
 
