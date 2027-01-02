@@ -434,10 +434,10 @@ their sign: «бракує» and the sign. A press beside the window, Esc and th
 The second line of the answer says what comes out: «Ви зберете «Техніка». У вас лишиться 2,3 млн ₴». Sent to a friend, the window
 closes and the main button says «Чекаємо на відповідь · 0:32».
 
-The left button is also «Додати {place}» for an own place that closes the gap, «Дати …» in place of «Додати …» when the press
-also lowers the cash the person asks for, «Просити …» or «Не просити грошей» when the bot
-gives less or nothing, and «Очистити» when the bot takes the offer just as it is. What helps is
-always the engine's answer, the page counts no price.
+The left button is also «Додати {place}» for an own place that closes the gap, with the sum when cash has to go with it; «Дати …»
+in place of «Додати …» when the press also lowers the cash the person asks for; «Не просити грошей» when the bot gives none. When
+the bot would take less than the offer, it is «Попросити …» for the cash the bot would add or «Прибрати гроші» when none is needed,
+and «Очистити» when the bot takes the offer just as it is. What helps is always the engine's answer, the page counts no price.
 
 **An offer to the person.** «{Name} пропонує обмін» with the bot's line, «Ви даєте» and «Ви отримуєте», one line of effect for
 each side, **«Погодитись»** and «Ні, дякую». Esc is «Ні, дякую». The focus starts on the title, so an Enter meant for the game
