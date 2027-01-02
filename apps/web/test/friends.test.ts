@@ -190,6 +190,23 @@ describe('the recap after a stand-in', () => {
     expect(store.recap).toBeNull();
   });
 
+  it('has the fine the bot paid to leave the pound', async () => {
+    const { store, table, events, played } = page(ME, (state) => {
+      Object.assign(state.seats[ME] as object, { inJail: true, position: 10 });
+    });
+    table({ seat: ME, leftMs: 1000 });
+    events(
+      { type: 'finePaid', seat: ME, amount: 600_000 },
+      { type: 'rolled', seat: ME, dice: [4, 6] },
+      { type: 'moved', seat: ME, from: 10, to: 20 },
+      { type: 'turnStarted', seat: FRIEND, round: 1 },
+    );
+    table(null, { [ME]: { online: true, away: true } });
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви сплачуєте штраф 600/) }]);
+  });
+
   it('has it too when the line was lost and the missed batches come after the hello', async () => {
     const { room, store, table, events, played, hello } = page();
     table();

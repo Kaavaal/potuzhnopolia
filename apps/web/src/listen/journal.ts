@@ -97,8 +97,10 @@ const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): 
   live: text(inFull),
 });
 
-// What the stand-in did for the person that they have to know when they are back.
+// What the stand-in did for the person that they have to know when they are back. The salary and a turn waited out in
+// the pound are not told on purpose: they cost nothing.
 const STAND_IN: readonly GameEvent['type'][] = [
+  'finePaid',
   'deedBought',
   'auctionWon',
   'rentPaid',
