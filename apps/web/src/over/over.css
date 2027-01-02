@@ -428,6 +428,6 @@
 }
 
 /* the podium has the square for itself */
-body.finale :is(.over-labels, .over-note, .over-say, .over-values) {
+body.finale :is(.over-labels, .over-note, .over-say, .over-town, .over-values) {
   visibility: hidden;
 }

@@ -242,6 +242,7 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= DRAG) store.hurry();
   });
 
+  const pressed = town(over.tell);
   let met = false;
   async function bring(state: GameState) {
     const made = await loadScene({
@@ -268,7 +269,9 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
         table.toss();
       },
       onStep: sounds.step,
-      onTown: town(over.tell),
+      onTown(thing) {
+        if (!store.finale) pressed(thing);
+      },
       onZoom(next) {
         zoom = next;
       },
@@ -325,7 +328,12 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     });
     $effect(() => {
       document.body.classList.toggle('finale', store.finale);
-      if (!store.finale) safely('the end of the finale', party.stop);
+      if (store.finale) return;
+      untrack(() => {
+        safely('the end of the finale', party.stop);
+        // The party has lit its own evening.
+        safely('the light', moves.relight);
+      });
     });
     $effect(() => {
       const taken = table.beside();

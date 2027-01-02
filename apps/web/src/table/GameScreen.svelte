@@ -432,7 +432,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
             else opened = item;
           }}
         /></div>
-      {#if camera}<div class="camera-area"><CameraButtons {camera} /></div>{/if}
+      {#if camera && !view.finale}<div class="camera-area"><CameraButtons {camera} /></div>{/if}
     </div>
   {/if}
 
