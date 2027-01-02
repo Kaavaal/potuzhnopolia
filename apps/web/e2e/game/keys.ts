@@ -1,6 +1,7 @@
 // A person who plays with the keyboard alone: keys are pressed one by one, nothing is focused or clicked by code. After
 // every key and every pause it is looked at where the focus is, what a screen reader gets and what moves.
 import type { Page } from '@playwright/test';
+import { TAB } from '../engine.js';
 
 // Longer than a button waits after it has come (table/press.ts).
 const SETTLED = 500;
@@ -99,7 +100,7 @@ export async function keyboard(page: Page) {
     now = await page.evaluate(look);
     moving = Math.max(moving, now.moving);
     // Behind the last thing of a modal window are the buttons of the browser, then the first thing again.
-    if (after === 'Tab' && !now.focus) return now;
+    if (after === TAB && !now.focus) return now;
     const lost = before.round && before.focus && !now.focus ? [`the focus is lost, it was on: ${before.focus}`] : [];
     wrong.push(...[...now.wrong, ...lost].map((what) => `${what} («${now.window || now.round}», after ${after})`));
     return now;
@@ -116,7 +117,7 @@ export async function keyboard(page: Page) {
   async function to(what: RegExp) {
     for (let tabs = 0; !what.test(now.focus); tabs++) {
       if (tabs > 60) throw new Error(`Tab does not lead to ${what}, it is on «${now.focus}» in «${now.window}»`);
-      await key('Tab');
+      await key(TAB);
     }
   }
   async function press(what: RegExp) {
@@ -127,7 +128,7 @@ export async function keyboard(page: Page) {
   // Once round a window, back to where it began.
   async function round(name: string) {
     const way = [now.focus];
-    while ((await key('Tab')).focus !== way[0]) {
+    while ((await key(TAB)).focus !== way[0]) {
       way.push(now.focus);
       if (way.length > 80) throw new Error(`Tab does not come back in «${name}»: ${way.join(', ')}`);
     }

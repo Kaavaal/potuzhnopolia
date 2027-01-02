@@ -1,8 +1,9 @@
 // Whole games with the keyboard alone against the real room (AC-34, design-spec.md section 14): the focus goes into
 // every window, stays there, is always seen and comes back; a screen reader finds the sums in full and hears the news
 // once.
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { uk } from '../../src/i18n/uk.js';
+import { test } from '../engine.js';
 import { type Keyboard, keyboard, playByKeys } from './keys.js';
 import { sameMoney } from './play.js';
 import { startServer } from './server.js';
