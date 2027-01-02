@@ -25,15 +25,25 @@ const EVENT_OF: Partial<Record<Action['type'], GameEvent['type']>> = {
   bid: 'bidPlaced',
   pass: 'bidPassed',
   build: 'floorBuilt',
+  proposeTrade: 'tradeProposed',
+  acceptTrade: 'tradeAccepted',
+  declineTrade: 'tradeDeclined',
 };
 const DECISIONS = Object.values(EVENT_OF);
+// An offer is of the seat it comes from, the answer of the one it was made to.
+function seatOf(event: GameEvent): SeatId | null {
+  if ('trade' in event) return event.type === 'tradeProposed' ? event.trade.from : event.trade.to;
+  return 'seat' in event ? event.seat : null;
+}
 const decidedBy = (event: GameEvent, seat: SeatId | null) =>
-  'seat' in event &&
-  event.seat === seat &&
+  seat !== null &&
+  seatOf(event) === seat &&
   DECISIONS.includes(event.type) &&
   !(event.type === 'bidPassed' && event.reason === 'cash');
 
 export class Store implements GameView, BoardView {
+  // What the press of the person brought about, as against the stand-in deciding for them.
+  readonly own = new WeakSet<GameEvent>();
   #shown = $state.raw<GameState | null>(null);
   // The same value outside the rune, for over/ and the scene.
   board: GameState | null = null;
@@ -114,10 +124,12 @@ export class Store implements GameView, BoardView {
         this.version = message.version;
         this.queue = [...this.queue, message.events];
         this.waiting = false;
-        const decisions = message.events.filter((event) => decidedBy(event, this.yourSeat)).map(({ type }) => type);
+        const decided = message.events.filter((event) => decidedBy(event, this.yourSeat));
+        const decisions = decided.map(({ type }) => type);
         if (decisions.length === 0) return;
         const acted = this.#acted;
         const own = message.from === acted?.version && decisions.join() === EVENT_OF[acted.type];
+        if (own) for (const event of decided) this.own.add(event);
         if (!own && (this.#catching || this.away)) this.missed = true;
         else this.#decided = true;
         return;

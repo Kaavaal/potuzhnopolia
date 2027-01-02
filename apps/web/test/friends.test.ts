@@ -1,7 +1,7 @@
 // A game with a friend as one page hears it: the time that is left, who is here, and what the stand-in did. Seat 2 is the
 // person of this browser, seat 0 a friend; the clock is fake, the room follows docs/protocol.md.
 import type { Deadline, ServerMessage, TableSeat } from '@game/protocol';
-import type { Action, GameEvent, GameState, SeatId } from '@game/rules';
+import type { Action, GameEvent, GameState, SeatId, Trade } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pace } from '../src/game/playback.js';
 import { createSession } from '../src/game/session.js';
@@ -256,6 +256,52 @@ describe('the recap after a stand-in', () => {
       expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
     });
   }
+
+  const OFFER: Trade = { from: FRIEND, to: ME, give: { deeds: [], cash: 600_000 }, take: { deeds: [3], cash: 0 } };
+  const offered = (state: GameState) => {
+    state.deeds[3] = { owner: ME, floors: 0 };
+    state.trade = OFFER;
+  };
+
+  it('has the offer the bot declined for the person', async () => {
+    const { store, table, events, played } = page(FRIEND, offered);
+    table({ seat: ME, leftMs: 1000 });
+    events({ type: 'tradeDeclined', trade: OFFER });
+    table(null, { [ME]: { online: true, away: true } });
+    events(MY_TURN);
+    await played();
+    expect(store.missed).toBe(true);
+    expect(store.recap).toMatchObject([{ seat: ME, text: 'Ви відмовляєтеся від обміну' }]);
+  });
+
+  it('has nothing of an offer the person declined themselves', async () => {
+    const { store, table, events, played } = page(FRIEND, offered);
+    table({ seat: ME, leftMs: 45_000 });
+    store.act({ type: 'declineTrade' });
+    events({ type: 'tradeDeclined', trade: OFFER });
+    table();
+    events(MY_TURN);
+    await played();
+    expect(store.missed).toBe(false);
+    expect(store.recap).toEqual([]);
+  });
+
+  it('has nothing of an offer the person declined when they were back', async () => {
+    const { store, table, events, played } = page();
+    table({ seat: ME, leftMs: 1000 });
+    events(...BOUGHT, { type: 'turnStarted', seat: FRIEND, round: 1 });
+    table(null, { [ME]: { online: true, away: true } });
+    table();
+    events({ type: 'tradeProposed', trade: OFFER });
+    table({ seat: ME, leftMs: 45_000 });
+    await played();
+    store.act({ type: 'declineTrade' });
+    events({ type: 'tradeDeclined', trade: OFFER });
+    table();
+    events(MY_TURN);
+    await played();
+    expect(store.recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви купуєте/) }]);
+  });
 
   it('has nothing of what the person did themselves', async () => {
     const { store, table, events, played } = page();

@@ -145,6 +145,11 @@ export function journal(store: Store): Subscriber {
   function recap(event: GameEvent, after: GameState) {
     const me = store.yourSeat;
     if (me !== null && event.type === 'tradeAccepted') return swapped(event.trade, after, me);
+    // The stand-in says no for the person.
+    if (me !== null && event.type === 'tradeDeclined' && event.trade.to === me && !store.own.has(event)) {
+      rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
+      return;
+    }
     if (me === null || !('seat' in event)) return;
     const { seat } = event;
     const other = who(after.seats[seat] as GameState['seats'][number], me);
