@@ -2,11 +2,11 @@
      while it is off, so that a second Space does not fall through to «Завершити хід». -->
 <script lang="ts">
 import type { GameView } from '../game/view.js';
-import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import type { Offer } from './build.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 
 let {
   view,
@@ -37,7 +37,7 @@ function press() {
   {@attach settling(changes)}
 >
   <span>{placeName(offer.space)}<span class="sr">,</span></span>
-  <small>{uk.build.about(offer.floor, money(offer.cost))}</small>
+  <small><Sum say={(sum) => uk.build.about(offer.floor, sum(offer.cost))} /></small>
 </button>
 
 <style>

@@ -8,6 +8,7 @@ import { uk } from '../i18n/uk.js';
 import { CARD_TEXT } from '../talk/places.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Window from './Window.svelte';
 
@@ -24,7 +25,7 @@ let {
 const effect = $derived(cardEffect(drawn.card, money));
 </script>
 
-<Window labelledby="drawn-title">
+<Window labelledby="drawn-title" describedby="drawn-text drawn-effect">
   <div class="drawn">
     <div class="show">
       <span
@@ -47,8 +48,8 @@ const effect = $derived(cardEffect(drawn.card, money));
     </div>
     <div class="words">
       <h2 id="drawn-title">{placeName(drawn.space)}</h2>
-      <p class="text">{CARD_TEXT[drawn.card]}</p>
-      <p class={['effect', effect.tone]}>{effect.text}</p>
+      <p class="text" id="drawn-text">{CARD_TEXT[drawn.card]}</p>
+      <p class={['effect', effect.tone]} id="drawn-effect"><Sum say={(sum) => cardEffect(drawn.card, sum).text} /></p>
       <TimeLeft {view} line />
       <button class="primary" type="button" data-focus onclick={() => view.closeDrawn()} {@attach settling()}>
         {uk.sale.ok}

@@ -4,10 +4,10 @@
 <script lang="ts">
 import type { GameState, SeatId, Trade, TradeSide } from '@game/rules';
 import type { GameView } from '../game/view.js';
-import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { OFFER_LINE } from '../talk/talk.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 import TradeTile from './TradeTile.svelte';
@@ -37,13 +37,13 @@ const decline = () => view.act({ type: 'declineTrade' });
     <h3>{title}</h3>
     <div class={['tray', { many: side.deeds.length > 2 }]}>
       {#each side.deeds as space (space)}<TradeTile {space} {owner} />{/each}
-      {#if side.cash}<span class="chip">{money(side.cash)}</span>{/if}
+      {#if side.cash}<span class="chip"><Sum say={(sum) => sum(side.cash)} /></span>{/if}
       {#if !side.deeds.length && !side.cash}<p>{uk.trade.nothingHere}</p>{/if}
     </div>
   </section>
 {/snippet}
 
-<Window labelledby="offer-title" size="offer" asks onclose={decline}>
+<Window labelledby="offer-title" describedby="offer-deal offer-after" size="offer" asks onclose={decline}>
   <div class="offer">
     <header>
       <Token seat={from.id} piece={from.piece} />
@@ -52,13 +52,13 @@ const decline = () => view.act({ type: 'declineTrade' });
         {#if from.bot}<p>«{OFFER_LINE[from.bot]}»</p>{/if}
       </div>
     </header>
-    <div class="two">
+    <div class="two" id="offer-deal">
       {@render tray(uk.trade.youGive, trade.take, me)}
       {@render tray(uk.trade.youGet, trade.give, from)}
     </div>
-    <ul>
+    <ul id="offer-after">
       {#each [me, from] as seat (seat.id)}
-        <li><Token seat={seat.id} piece={seat.piece} /><span>{effectOf(shown, trade, seat.id, me.id, money)}</span></li>
+        <li><Token seat={seat.id} piece={seat.piece} /><span><Sum say={(sum) => effectOf(shown, trade, seat.id, me.id, sum)} /></span></li>
       {/each}
     </ul>
   </div>
@@ -90,10 +90,6 @@ const decline = () => view.act({ type: 'declineTrade' });
       800 21px/1.15 var(--font-display);
     letter-spacing: -0.04em;
     overflow-wrap: anywhere;
-  }
-  h2:focus-visible {
-    outline: 0;
-    box-shadow: none;
   }
   header p {
     margin-top: 2px;

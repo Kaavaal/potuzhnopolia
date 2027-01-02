@@ -70,7 +70,7 @@ describe('a deal as it is played', () => {
     store.receive({ type: 'snapshot', yourSeat: ME, host: ME, version: 0, state, recent: [] });
     const pace = new Pace();
     const seen: string[] = [];
-    const list = [toasts(store, pace), journal(store)];
+    const list = [toasts(store, pace), journal(store, pace)];
     const hear = {
       name: 'watch',
       hear: () => void seen.push(pace.hurried ? 'hurried' : plain(store.toast?.title ?? '')),
@@ -108,9 +108,12 @@ describe('a deal as it is played', () => {
 
   it('says the whole deal to a screen reader, and the recap tells of it', async () => {
     const { store } = await played(BOT, ME, 1, 'tradeAccepted');
-    expect(plain(store.heard)).toBe('Бублик: по руках!. Обмін: Бублик отримує Rozetka, ви отримуєте 600 000 ₴');
+    expect(plain(store.heard)).toBe('Бублик: по руках! Обмін: Бублик отримує Rozetka, ви отримуєте 600 000 ₴');
     const after = store.shown as GameState;
-    const lines = journal(store);
+    // A deal that was hurried past is said in the recap.
+    const hurried = new Pace();
+    hurried.hurry();
+    const lines = journal(store, hurried);
     lines.hear(
       { type: 'tradeAccepted', trade: { from: BOT, to: ME, give: side([], 600_000), take: side([ROZETKA]) } },
       after,

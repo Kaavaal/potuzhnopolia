@@ -219,7 +219,7 @@ test('in the pound the person pays and throws', async ({ page }) => {
   await open(page, pound());
   await expect(page.locator('.pound')).toHaveText(uk.cards.waitFree);
   await expect(page.getByRole('button', { name: uk.button.wait })).toBeEnabled();
-  await press(page, /^Сплатити 600 тис ₴ і кинути$/);
+  await press(page, /^Сплатити 600\s000 ₴ і кинути$/);
   await pass(page);
   await cashIs(page, START_CASH - 600_000);
   await expect(page.locator('.roll')).toHaveText(uk.button.roll);

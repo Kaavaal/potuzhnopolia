@@ -5,6 +5,7 @@ import { ROUND_LIMIT } from '@game/rules';
 import type { GameView } from '../game/view.js';
 import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
+import Sum from './Sum.svelte';
 import Token from './Token.svelte';
 
 let { view, shown }: { view: GameView; shown: GameState } = $props();
@@ -24,8 +25,8 @@ const last = $derived(shown.round >= ROUND_LIMIT[shown.mode]);
       {#each rows as row}
         <li>
           <Token seat={row.seat} piece={shown.seats[row.seat]?.piece ?? 'varenyk'} />
-          <span>{row.text}</span>
-          {#if row.sum}<b class={row.sum > 0 ? 'up' : 'down'}>{row.sum > 0 ? '+' : '−'}{money(Math.abs(row.sum))}</b>{/if}
+          <span><Sum say={(sum) => (sum === money ? row.text : row.full)} /></span>
+          {#if row.sum}<b class={row.sum > 0 ? 'up' : 'down'}><Sum say={(sum) => `${row.sum > 0 ? '+' : '−'}${sum(Math.abs(row.sum))}`} /></b>{/if}
         </li>
       {/each}
     </ul>

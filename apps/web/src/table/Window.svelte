@@ -6,6 +6,7 @@ import { SETTLES_IN } from './press.js';
 
 let {
   labelledby,
+  describedby,
   onclose,
   wide = false,
   size,
@@ -14,6 +15,8 @@ let {
   children,
 }: {
   labelledby: string;
+  // What a screen reader says after the title when the window opens: the page behind it is not heard any more.
+  describedby?: string;
   onclose?: () => void;
   wide?: boolean;
   // The window of the menu: its head stays, the part under it scrolls; on a phone it is the whole screen. Not `offer`, it
@@ -31,6 +34,35 @@ function leave() {
   if (performance.now() - since >= SETTLES_IN) onclose?.();
 }
 
+// A button that goes off or away under the focus gives it to what is left beside it, else to the title: a window that
+// waits for an answer keeps the keyboard.
+const ON = 'button:enabled, input:enabled';
+function held(dialog: HTMLDialogElement) {
+  let last: Element | null = null;
+  const keep = () => {
+    const at = document.activeElement;
+    if (at !== document.body && !at?.matches(':disabled')) return;
+    // A press beside everything takes the focus away too, and nothing is lost by it.
+    if (last?.isConnected && !last.matches(':disabled')) return;
+    let near = last?.isConnected ? last : null;
+    while (near && near !== dialog && !near.querySelector(ON)) near = near.parentElement;
+    const title = dialog.querySelector('h2') as HTMLElement;
+    const next = near && near !== dialog ? near.querySelector<HTMLElement>(ON) : title;
+    if (next === title) title.tabIndex = -1;
+    next?.focus({ preventScroll: true });
+  };
+  const seen = ({ target }: FocusEvent) => {
+    last = target as Element;
+  };
+  dialog.addEventListener('focusin', seen);
+  const changes = new MutationObserver(keep);
+  changes.observe(dialog, { subtree: true, childList: true, attributeFilter: ['disabled'] });
+  return () => {
+    changes.disconnect();
+    dialog.removeEventListener('focusin', seen);
+  };
+}
+
 const open = (dialog: HTMLDialogElement) => {
   const from = document.activeElement;
   const show = () => {
@@ -44,7 +76,9 @@ const open = (dialog: HTMLDialogElement) => {
   };
   show();
   dialog.addEventListener('close', closed);
+  const free = held(dialog);
   return () => {
+    free();
     dialog.removeEventListener('close', closed);
     dialog.close();
     // After the element is gone, so that the browser does not move the focus once more.
@@ -70,7 +104,7 @@ function press(event: MouseEvent) {
 }
 </script>
 
-<dialog aria-labelledby={labelledby} class={[size, { wide, beside, menu: size && size !== 'offer' }]} onkeydown={keydown} onclick={press} {@attach open}>
+<dialog aria-labelledby={labelledby} aria-describedby={describedby} class={[size, { wide, beside, menu: size && size !== 'offer' }]} onkeydown={keydown} onclick={press} {@attach open}>
   {@render children()}
 </dialog>
 

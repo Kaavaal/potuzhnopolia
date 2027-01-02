@@ -11,6 +11,7 @@ import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import type { Pad } from '../scene/index.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import Token from './Token.svelte';
 import Window from './Window.svelte';
 
@@ -40,6 +41,7 @@ let {
   onclose: () => void;
 } = $props();
 
+type Write = (amount: number) => string;
 const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
 const rows = $derived(resultRows(shown));
 const first = $derived(firstSeats(shown));
@@ -58,18 +60,19 @@ const title = $derived.by(() => {
   return winner.seat === view.yourSeat ? uk.result.yours(name) : uk.result.winner(name);
 });
 
-const line = $derived.by(() => {
+const line = (sum: Write) => {
   if (!mine) return '';
   if (mine.bankrupt) return bankruptRound === null ? uk.result.lost : uk.result.bankrupt(bankruptRound);
   if (mine.place === 1 && first.length > 1) return uk.result.drawLine;
   const gap = mine.place === 1 ? top - (rows[1]?.netWorth ?? top) : top - mine.netWorth;
   if (gap === 0) return uk.result.byCash;
-  if (mine.place === 1) return uk.result.ahead(money(gap));
-  return uk.result.behind(mine.place as 2 | 3 | 4, money(gap));
-});
+  if (mine.place === 1) return uk.result.ahead(sum(gap));
+  return uk.result.behind(mine.place as 2 | 3 | 4, sum(gap));
+};
 const said = $derived(winnersLine(shown));
 
-const facts = $derived(large ? factsOf(shown, view.book, large.seat, view.yourSeat) : []);
+const factsIn = (sum: Write) => (large ? factsOf(shown, view.book, large.seat, view.yourSeat, sum) : []);
+const facts = $derived(factsIn(money));
 
 // The picture, drawn at the first press and kept for the next one.
 const shares = canShare();
@@ -149,12 +152,12 @@ const place = (content: HTMLElement) => {
 };
 </script>
 
-<Window labelledby="result-title" beside {onclose}>
+<Window labelledby="result-title" describedby="result-line result-why" beside {onclose}>
   <div class="result" {@attach place}>
     <h2 id="result-title">{title}</h2>
     {#if said}<p class="said">«{said}»</p>{/if}
-    {#if line}<p class="line">{line}</p>{/if}
-    <p class="why">
+    {#if line(money)}<p class="line" id="result-line"><Sum say={line} /></p>{/if}
+    <p class="why" id="result-why">
       {shown.result?.reason === 'round_limit'
         ? uk.result.roundLimit(ROUND_LIMIT[shown.mode])
         : uk.result.lastStanding}
@@ -166,7 +169,7 @@ const place = (content: HTMLElement) => {
           <b>{seat(large.seat).name}</b>
           <small>{uk.standings.rank(large.place)}, {uk.pieces[seat(large.seat).piece]}</small>
         </span>
-        <strong>{money(large.netWorth)}</strong>
+        <strong><Sum say={(sum) => sum(large.netWorth)} /></strong>
       </div>
     {/if}
     <ol>
@@ -175,14 +178,14 @@ const place = (content: HTMLElement) => {
           <i class="bar" style:width="{top ? (row.netWorth / top) * 100 : 0}%"></i>
           <Token seat={row.seat} piece={seat(row.seat).piece} />
           <b class="who">{row.place}. {seat(row.seat).name}</b>
-          <b class="worth">{money(row.netWorth)}</b>
+          <b class="worth"><Sum say={(sum) => sum(row.netWorth)} /></b>
           <small>
             {#if row.bankrupt}
               {uk.result.bankruptRow}
             {:else}
-              <span>{uk.result.cash} {money(row.cash)}</span>
-              <span>+ {uk.result.places} {money(row.places)}</span>
-              <span>+ {uk.result.floors} {money(row.floors)}</span>
+              <span>{uk.result.cash} <Sum say={(sum) => sum(row.cash)} /></span>
+              <span>+ {uk.result.places} <Sum say={(sum) => sum(row.places)} /></span>
+              <span>+ {uk.result.floors} <Sum say={(sum) => sum(row.floors)} /></span>
             {/if}
           </small>
         </li>
@@ -190,8 +193,8 @@ const place = (content: HTMLElement) => {
     </ol>
     {#if facts.length > 0}
       <dl>
-        {#each facts as { title, value, note } (title)}
-          <div><dt>{title}</dt><dd>{value}<small>{note}</small></dd></div>
+        {#each facts as { title, note }, i (title)}
+          <div><dt>{title}</dt><dd><Sum say={(sum) => factsIn(sum)[i]?.value ?? ''} /><small>{note}</small></dd></div>
         {/each}
       </dl>
     {/if}

@@ -2,7 +2,7 @@
      While it asks, Tab stays in it and Esc does not refuse. -->
 <script lang="ts">
 import { canTrade, type GameState, SALARY, type SeatId } from '@game/rules';
-import type { Snippet } from 'svelte';
+import { type Snippet, tick } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { bare, money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
@@ -12,6 +12,7 @@ import { floorCard } from './build.js';
 import { cardFacts } from './card.js';
 import { placeName } from './places.js';
 import { focusFree, settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 import TradeEntry from './TradeEntry.svelte';
@@ -59,7 +60,7 @@ const floors = $derived(shown.deeds[space]?.floors ?? 0);
 const build = $derived(asks ? null : floorCard(shown, space, view.yourSeat));
 // Whom a card that is read leads to a trade with.
 const partner = $derived(!asks && trade !== undefined && owner && owner.id !== view.yourSeat ? owner.id : null);
-const why = $derived.by(() => {
+const why = (sum: (amount: number) => string) => {
   const words = uk.build;
   switch (build?.kind) {
     case 'missing':
@@ -71,14 +72,14 @@ const why = $derived.by(() => {
     case 'uneven':
       return words.uneven(placeName(build.place));
     case 'cash':
-      return words.cash(money(build.missing));
+      return words.cash(sum(build.missing));
     default:
-      return undefined;
+      return '';
   }
-});
+};
 const dice = $derived(type === 'connection');
 // A connection place: what one point of the dice costs.
-const rent = $derived(dice ? money(facts.rent).replace('₴', '×') : money(facts.rent, true));
+const rent = (sum: (amount: number) => string) => (dice ? sum(facts.rent).replace('₴', '×') : money(facts.rent, true));
 
 const about = $derived.by(() => {
   const words = uk.card.about;
@@ -142,6 +143,19 @@ function focusBuy(button: HTMLElement) {
   if (first || focusFree(button)) lost?.focus({ preventScroll: true });
 }
 
+// The answer is given: its button goes off or goes away, and the focus stays in the window, on its title.
+$effect.pre(() => {
+  void [shown, view.ready, sold];
+  if (!asks || !card?.querySelector('.act')?.contains(document.activeElement)) return;
+  void tick().then(() => {
+    const at = document.activeElement;
+    if (at !== document.body && !(at instanceof HTMLButtonElement && at.disabled)) return;
+    const title = card?.querySelector('h2');
+    if (title) title.tabIndex = -1;
+    title?.focus({ preventScroll: true });
+  });
+});
+
 $effect.pre(() => {
   if (build && 'offer' in build) return;
   if (card?.querySelector('.floor')?.contains(document.activeElement)) {
@@ -185,6 +199,7 @@ function key(event: KeyboardEvent) {
   role={asks ? 'dialog' : 'region'}
   aria-label={lower && uk.auction.label(name)}
   aria-labelledby={lower ? undefined : 'card-title'}
+  aria-describedby={buying ? 'card-sums card-left' : undefined}
   data-group={facts.group?.key}
 >
   <div class="show">
@@ -212,14 +227,14 @@ function key(event: KeyboardEvent) {
   {#if lower}
     {@render lower()}
   {:else if price}
-    <dl class="big">
+    <dl class="big" id="card-sums">
       <div>
         <dt>{uk.card.price}</dt>
         <dd>{money(price, true)}</dd>
       </div>
       <div>
         <dt>{buying ? uk.card.rentAfter : owner ? uk.card.rentNow : uk.card.rent}</dt>
-        <dd>{rent}{#if dice}&nbsp;<small>{uk.card.dice}</small>{/if}</dd>
+        <dd><Sum say={rent} />{#if dice}&nbsp;<small>{uk.card.dice}</small>{/if}</dd>
       </div>
     </dl>
     <div class="rise">
@@ -228,11 +243,13 @@ function key(event: KeyboardEvent) {
         {#each facts.steps as step}
           <div class={{ on: step.now }}>
             {#if type === 'street'}
-              <dt aria-label={uk.card.floors(step.count)}>{@render tower(step.count)}{step.count}</dt>
+              <dt>
+                <span aria-hidden="true">{@render tower(step.count)}{step.count}</span><span class="sr">{uk.card.floors(step.count)}</span>
+              </dt>
             {:else}
               <dt>{dice ? (step.count === 1 ? uk.card.onePlace : uk.card.bothPlaces) : uk.places(step.count)}</dt>
             {/if}
-            <dd>{bare(step.rent)}</dd>
+            <dd><Sum short={bare} say={(sum) => sum(step.rent)} /></dd>
           </div>
         {/each}
       </dl>
@@ -243,13 +260,13 @@ function key(event: KeyboardEvent) {
   {/if}
   {#if build || partner !== null}
     <div class="floors">
-      {#if why}<p id="card-floors">{why}</p>{/if}
+      {#if why(money)}<p id="card-floors"><Sum say={why} /></p>{/if}
       {#if build && 'offer' in build}
         <BuildButton
           {view}
           offer={build.offer}
           off={build.kind !== 'build'}
-          describedby={why && 'card-floors'}
+          describedby={why(money) && 'card-floors'}
         />
       {/if}
       {#if partner !== null}
@@ -261,7 +278,7 @@ function key(event: KeyboardEvent) {
     </div>
   {/if}
   {#if buying}
-    <p class="foot">{uk.card.cashLeft(money(facts.cashLeft ?? 0, true))}</p>
+    <p class="foot" id="card-left">{uk.card.cashLeft(money(facts.cashLeft ?? 0, true))}</p>
     <div class="act" {@attach settling(view.ready)}>
       <button
         class="primary"
@@ -274,7 +291,7 @@ function key(event: KeyboardEvent) {
         }}
         {@attach focusBuy}
       >
-        {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
+        {uk.card.buy} <small><Sum say={(sum) => uk.card.buyFor(sum(price ?? 0))} />{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
       </button>
       <button
         class="quiet"
@@ -479,6 +496,7 @@ function key(event: KeyboardEvent) {
       600 15px/1.2 var(--font-text);
   }
   .steps {
+    position: relative;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
@@ -492,7 +510,8 @@ function key(event: KeyboardEvent) {
     border-radius: 9px;
     text-align: center;
   }
-  .steps dt {
+  .steps dt,
+  .steps dt > :first-child {
     display: grid;
     justify-items: center;
   }

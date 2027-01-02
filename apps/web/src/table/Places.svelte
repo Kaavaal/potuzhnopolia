@@ -3,12 +3,13 @@
 <script lang="ts">
 import type { GameState, SeatId } from '@game/rules';
 import type { GameView } from '../game/view.js';
-import { bare, inFull, money } from '../i18n/money.js';
+import { bare, inFull } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import Panel from './Panel.svelte';
 import { placeName } from './places.js';
 import { countPlaces, type PlacesFilter, type PlacesGroup, type PlaceTile, placesGroups } from './placesList.js';
+import Sum from './Sum.svelte';
 import Token from './Token.svelte';
 import TradeEntry from './TradeEntry.svelte';
 
@@ -100,7 +101,7 @@ function choose(next: PlacesFilter) {
     <div class="swap"><TradeEntry closed={trade && uk.trade.closed(trade)} onopen={() => ontrade(partner)} /></div>
   {/if}
   {#if cash !== undefined}
-    <p class="purse"><small>{uk.list.youHave}</small> <b>{money(cash)}</b></p>
+    <p class="purse"><small>{uk.list.youHave}</small> <b><Sum say={(sum) => sum(cash)} /></b></p>
   {/if}
 {/snippet}
 

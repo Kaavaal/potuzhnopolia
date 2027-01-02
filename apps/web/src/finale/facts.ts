@@ -59,6 +59,7 @@ export function factsOf(
   book: readonly GameEvent[] | null,
   about: SeatId,
   yourSeat: SeatId | null,
+  sumOf = money,
 ): Fact[] {
   const t = uk.result.facts;
   const by = (seat: SeatId) => who(state.seats[seat] as GameState['seats'][number], yourSeat);
@@ -70,25 +71,25 @@ export function factsOf(
   const richest = largest(Object.keys(state.deeds).map(Number), (space) => worth(state, space));
   const owner = richest === undefined ? undefined : state.deeds[richest]?.owner;
   if (richest !== undefined && owner !== undefined) {
-    const value = `${placeName(richest)}, ${money(worth(state, richest))}`;
+    const value = `${placeName(richest)}, ${sumOf(worth(state, richest))}`;
     facts.push({ title: t.richest, value, note: t.owner(by(owner)) });
   }
 
   const rents = events.filter((event) => event.type === 'rentPaid');
   const rent = largest(rents, ({ amount }) => amount);
   if (rent) {
-    const value = t.rentValue(money(rent.amount), placeAcc(rent.space));
+    const value = t.rentValue(sumOf(rent.amount), placeAcc(rent.space));
     facts.push({ title: t.rent, value, note: t.pays(by(rent.seat)) });
   }
 
   const loss = largest(moments(lossOf), ({ sum }) => sum);
-  if (loss) facts.push({ title: t.worst, value: `−${money(loss.sum)}`, note: loss.note });
+  if (loss) facts.push({ title: t.worst, value: `−${sumOf(loss.sum)}`, note: loss.note });
   else if (events.some((event) => event.type === 'sentToJail' && event.seat === about)) {
     facts.push({ title: t.worst, value: t.towed, note: t.towedNote });
   }
 
   const gain = largest(moments(gainOf), ({ sum }) => sum);
-  if (gain) facts.push({ title: t.best, value: `+${money(gain.sum)}`, note: gain.note });
+  if (gain) facts.push({ title: t.best, value: `+${sumOf(gain.sum)}`, note: gain.note });
 
   const steps = events.reduce(
     (sum, event) =>
