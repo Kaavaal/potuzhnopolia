@@ -337,6 +337,50 @@ describe('playback', () => {
     expect(store.shown).toEqual(room.state());
   });
 
+  it.each([
+    ['at «Миттєво»', { speed: 3, skip: false, bankrupt: false }],
+    ['after «До мого ходу»', { speed: 1, skip: true, bankrupt: false }],
+    ['with the only person bankrupt', { speed: 1, skip: false, bankrupt: true }],
+  ])('a message of the room does not hurry the end of the game %s, a hidden tab does', async (_, how) => {
+    let hidden = false;
+    const store = new Store();
+    const pace = new Pace();
+    const hurried = vi.fn();
+    const ending = {
+      name: 'ending',
+      hear: (event: GameEvent) =>
+        event.type === 'gameFinished' ? new Promise((seen) => setTimeout(seen, 5000)) : pace.sleep(1000),
+      hurry: hurried,
+    };
+    const playback = createPlayback(
+      store,
+      [ending],
+      pace,
+      () => {},
+      () => hidden,
+    );
+    playback.choose(how.speed, false);
+    const yourSeat = recording.yourSeat;
+    const seats = recording.start.seats.map((seat) => ({ ...seat, bankrupt: how.bankrupt && seat.id === yourSeat }));
+    const state = { ...recording.start, seats };
+    const last: GameEvent = { type: 'gameFinished', reason: 'round_limit', winner: 0, standings: standings(state) };
+    store.receive({ type: 'snapshot', yourSeat, host: yourSeat, version: 0, state, recent: [] });
+    store.receive({ type: 'events', from: 0, version: 2, events: [events(0)[0] as GameEvent, last] });
+    playback.update();
+    if (how.skip) playback.skip();
+    await vi.advanceTimersByTimeAsync(1000);
+    hurried.mockClear();
+
+    const here = seats.map(() => ({ online: true, away: false }));
+    store.receive({ type: 'table', seats: here, deadline: null });
+    playback.update();
+    expect(hurried).not.toHaveBeenCalled();
+    expect(store.playing).toBe(true);
+    hidden = true;
+    playback.update();
+    expect(hurried).toHaveBeenCalledTimes(1);
+  });
+
   it('plays the game out at once after the last person went bankrupt', async () => {
     const store = new Store();
     const pace = new Pace();

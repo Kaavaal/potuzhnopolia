@@ -1,6 +1,6 @@
 // A press just after a button has appeared or changed does nothing, so that a double click buys nothing
 // (design-spec.md section 3). `{@attach settling(label)}` starts the wait again when the label changes.
-const SETTLES_IN = 450;
+export const SETTLES_IN = 450;
 
 export const settling =
   (_changes?: unknown, ms = SETTLES_IN) =>

@@ -279,7 +279,7 @@ export function createPlayback(
       // Without a version the page waits for a snapshot.
       if (store.queue.length === 0 || store.version === null) return;
       if (playing !== epoch) void run(epoch);
-      else if (inHurry(shown)) hurry();
+      else if (showing === 'gameFinished' ? hidden() : inHurry(shown)) hurry();
     },
     skip() {
       if (store.queue.length === 0) return;

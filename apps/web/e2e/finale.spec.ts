@@ -1,10 +1,10 @@
 // The end of a game in a real Chromium (design-spec.md section 12, AC-16, AC-17, AC-49): every ending at every size, the
 // ways past the podium, the picture to keep. On the still board where the 3D one proves nothing.
 import { readFile } from 'node:fs/promises';
-import { createGame } from '@game/rules';
+import { createGame, evolve, type GameEvent, standings } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
-import { GAME, open, still } from './auctions.js';
+import { ENDS as AUCTIONS, GAME, open, still } from './auctions.js';
 import { ENDS, type End, finished, type Kind, moving, NAMES } from './finales.js';
 
 test.describe.configure({ mode: 'parallel' });
@@ -24,7 +24,7 @@ const skip = (page: Page) => page.getByRole('button', { name: 'Пропусти�
 // Several boards load at once.
 const ready = async (page: Page) => {
   await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.over-labels')).toBeVisible();
+  await expect(page.locator('.over-labels')).toBeVisible({ timeout: 20_000 });
 };
 const last = (room: Awaited<ReturnType<typeof open>>, end: End) => room.after([end.last]);
 
@@ -284,7 +284,7 @@ test.describe('on the board in 3D', () => {
       await expect(page.locator('body.finale')).toHaveCount(1);
       await page.waitForTimeout(500);
       await page.locator('dialog .primary').click();
-      await expect(page).toHaveURL(`/g/${next}`);
+      await expect(page).toHaveURL(`/g/${next}`, { timeout: 20_000 });
       await ready(page);
       await expect(page.locator('.roll.move')).toBeEnabled();
       await expect(page.locator('body.finale, .table.finale, dialog, .skip')).toHaveCount(0);
@@ -305,6 +305,7 @@ test.describe('on the board in 3D', () => {
     await expect(title(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(title(page)).toBeVisible();
+    await page.waitForTimeout(500);
     await page.keyboard.press('Escape');
     await expect(page.locator('.players')).toBeVisible();
     await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
@@ -320,7 +321,7 @@ test.describe('on the board in 3D', () => {
   test('ten finales one after another leave nothing in the scene', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/dev/scene.html');
-    await page.waitForSelector('body[data-ready]');
+    await page.waitForSelector('body[data-ready]', { timeout: 20_000 });
     const cdp = await page.context().newCDPSession(page);
     const left = async () => {
       const { geometries, textures } = (await page.evaluate(() => dev.scene?.stats())) ?? {};
@@ -406,8 +407,107 @@ test('the result by keyboard alone: every button in its turn, nothing under them
   const dialog = page.locator('dialog');
   for (let k = 0; k < 20; k++) await page.keyboard.press('ArrowDown');
   await expect.poll(() => dialog.evaluate((node) => node.scrollTop)).toBeGreaterThan(50);
+  await page.waitForTimeout(500);
   await page.keyboard.press('Escape');
   await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
+});
+
+test.describe('on the still board, with its motion', () => {
+  moving();
+  const choose = (page: Page, chosen: object) =>
+    page.addInitScript((text) => localStorage.setItem('settings', text), JSON.stringify(chosen));
+  const podium = (page: Page) => page.locator('.skip, .still-party, body.finale');
+  const next = (page: Page) => page.getByRole('button', { name: 'Далі', exact: true });
+
+  for (const [how, twice] of [
+    ['a double click beside the window', (page: Page) => page.mouse.dblclick(200, 300)],
+    [
+      'Esc twice',
+      async (page: Page) => {
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+      },
+    ],
+  ] as const) {
+    test(`${how} goes past the podium and leaves the result open`, async ({ page }) => {
+      await still(page);
+      const room = await open(page, ENDS.wins);
+      last(room, ENDS.wins);
+      await expect(skip(page)).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(title(page)).toHaveCount(0);
+      await twice(page);
+      await expect(title(page)).toBeVisible({ timeout: 1000 });
+      await page.waitForTimeout(500);
+      await expect(title(page)).toBeVisible();
+      await expect(page.locator('body.finale')).toHaveCount(1);
+      // The same press a moment later closes it.
+      if (how === 'Esc twice') await page.keyboard.press('Escape');
+      else await page.mouse.click(200, 300);
+      await expect(title(page)).toHaveCount(0);
+    });
+  }
+
+  test('with «Чекати на мене» the finale waits for «Далі»', async ({ page }) => {
+    await choose(page, { speed: 1, wait: true });
+    await still(page);
+    const room = await open(page, ENDS.wins);
+    last(room, ENDS.wins);
+    await expect(next(page)).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(next(page)).toBeVisible();
+    await expect(podium(page)).toHaveCount(0);
+    await expect(title(page)).toHaveCount(0);
+    await next(page).click();
+    await expect(skip(page)).toBeVisible();
+    await expect(title(page)).toHaveCount(0);
+    await expect(title(page)).toBeVisible({ timeout: 9500 });
+  });
+
+  test('at «Миттєво» the podium stands, and a message of the room does not end it', async ({ page }) => {
+    await choose(page, { speed: 3, wait: false });
+    await still(page);
+    const room = await open(page, ENDS.wins);
+    last(room, ENDS.wins);
+    await expect(skip(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    room.tell();
+    await page.waitForTimeout(300);
+    await expect(title(page)).toHaveCount(0);
+    await skip(page).click();
+    await expect(title(page)).toBeVisible({ timeout: 1000 });
+  });
+
+  for (const wait of [false, true]) {
+    test(`the toast of an auction is not over the finale${wait ? ', with «Чекати на мене»' : ''}`, async ({ page }) => {
+      await choose(page, { speed: 2, wait });
+      await still(page);
+      const { from, events, said } = AUCTIONS['won-by-bot'] as (typeof AUCTIONS)[string];
+      const list = standings(events.reduce(evolve, from));
+      const end: GameEvent = {
+        type: 'gameFinished',
+        reason: 'round_limit',
+        winner: list[0]?.seat ?? 0,
+        standings: list,
+      };
+      const room = await open(page, { state: from });
+      room.after([...events, end]);
+      // Told in the window of the auction, and over the board while playback waits.
+      await expect(page.locator(wait ? '.over-toast' : '.card')).toContainText(said);
+      if (wait) {
+        await expect(next(page)).toBeVisible();
+        await expect(page.locator('.over-toast')).toBeVisible();
+        await next(page).click();
+      }
+      const told = page.locator('.over-toast, .card').filter({ visible: true });
+      await expect(skip(page)).toBeVisible();
+      expect(await told.count()).toBe(0);
+      await page.waitForTimeout(500);
+      await skip(page).click();
+      await expect(title(page)).toBeVisible();
+      expect(await told.count()).toBe(0);
+    });
+  }
 });
 
 test.describe('the picture', () => {

@@ -88,6 +88,7 @@ test('a short game goes to its last round and offers both lengths', async ({ pag
 
     // Closed, the main button repeats the length; back at the result, the other button starts the long one.
     const over = page.url();
+    await page.clock.runFor(700);
     await page.keyboard.press('Escape');
     await page.clock.runFor(700);
     await page.getByRole('button', { name: uk.button.again }).click();

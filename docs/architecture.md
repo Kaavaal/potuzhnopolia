@@ -294,7 +294,7 @@ them to `listen/sound.ts`: the footsteps, from the scene's `onStep`, so they kee
 | `listen/sound.ts` | a sound, the person's own ones full, others softer | no |
 | `listen/book.ts` | remembers the events of this game for the facts of the result; none when the page has missed a part | no |
 | `over/` | the coins and sums of a payment, the stamp «Продано!»; the rest of it is drawn from `shown` and the toast | no |
-| `listen/finale.ts` | the podium after the last event, which then stays beside the result; tells the sounds when the winner stands | until everybody stands, or a press |
+| `listen/finale.ts` | the podium after the last event, which then stays beside the result; tells the sounds when the winner stands | until everybody stands, a press, or the tab is hidden; a message of the room does not end it |
 
 Every text is made here from ids, for the person of this browser: «Ви платите Бублику» in one, «Магнат платить Бублику» in the
 other. Windows (purchase, auction, trade, pound, building) are not subscribers: they are drawn from `shown`, so they are right

@@ -29,6 +29,7 @@ test('the places, the card of one and the rules over the real room', async ({ pa
       'aria-label',
       `${uk.spaces[free?.id ?? '']}, вільне, ціна ${inFull(free?.price ?? 0)}`,
     );
+    await page.clock.runFor(700);
     await page.keyboard.press('Escape');
 
     // The richest in places, from their row to the card of their first place and back.
@@ -42,6 +43,7 @@ test('the places, the card of one and the rules over the real room', async ({ pa
     await expect(page.getByRole('region', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(first).toBeFocused();
+    await page.clock.runFor(700);
     await page.keyboard.press('Escape');
 
     await page.keyboard.press('m');
@@ -49,6 +51,7 @@ test('the places, the card of one and the rules over the real room', async ({ pa
     await expect(page.getByRole('dialog', { name: uk.rules.title }).locator('li').first()).toContainText(
       'Після 40 кіл',
     );
+    await page.clock.runFor(700);
     await page.keyboard.press('Escape');
     // The game goes on.
     await play(page, async () => (await page.locator('.round').innerText()).startsWith('Коло 5 '));
