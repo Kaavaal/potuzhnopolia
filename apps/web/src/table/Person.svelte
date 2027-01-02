@@ -48,13 +48,15 @@ function type(event: Event & { currentTarget: HTMLInputElement }) {
 {#if wrong}<p class="nameless" id="nameless">{wrong}</p>{/if}
 <fieldset>
   <legend>{uk.start.pieceLabel}</legend>
-  {#each PIECES as kind}
-    <label class="face">
-      <input type="radio" name="piece" value={kind} disabled={taken.includes(kind)} bind:group={piece} />
-      <img src="/img/piece-{kind}.webp" alt="" width="300" height="330" />
-      <span>{uk.pieces[kind]}</span>
-    </label>
-  {/each}
+  <div class="faces">
+    {#each PIECES as kind}
+      <label class="face">
+        <input type="radio" name="piece" value={kind} disabled={taken.includes(kind)} bind:group={piece} />
+        <img src="/img/piece-{kind}.webp" alt="" width="300" height="330" />
+        <span>{uk.pieces[kind]}</span>
+      </label>
+    {/each}
+  </div>
 </fieldset>
 {#if moved}<p class="moved" role="status">{moved}</p>{/if}
 
@@ -85,13 +87,18 @@ function type(event: Event & { currentTarget: HTMLInputElement }) {
     font-weight: 600;
   }
   fieldset {
-    display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
     min-width: 0;
     margin: 18px 0 20px;
     padding: 0;
     border: 0;
+  }
+  /* not the fieldset itself: in WebKit its legend would take a cell among the pieces */
+  .faces {
+    display: grid;
+    grid-template-columns: inherit;
+    gap: inherit;
   }
   legend {
     margin: 0 auto 8px;
