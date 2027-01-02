@@ -96,6 +96,7 @@ if (query.has('page')) {
     table: null,
     left: null,
     away: false,
+    missed: false,
     friends: false,
     notice: null,
     playing: false,

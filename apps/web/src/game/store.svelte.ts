@@ -72,7 +72,7 @@ export class Store implements GameView, BoardView {
   // Until when the room waits for a seat, by the `performance.now()` of this page.
   deadline: { seat: SeatId; until: number } | null = null;
   // The stand-in has decided for this person since they last began a turn themselves.
-  missed = false;
+  missed = $state.raw(false);
   // The last action of this page and the version it was sent at.
   #acted: { version: number; type: Action['type'] } | null = null;
   // The batches after a `hello`: who was away in them is not told.
