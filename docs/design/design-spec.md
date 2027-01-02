@@ -294,7 +294,7 @@ took a forced sale, its window comes after the podium and before the result; the
   (opened or reloaded after it). A draw: «Рівно до гривні. Таке ще треба зуміти.»; equal net worth and less cash: «Статки рівні,
   вирішили гроші.»
 - why it ended: «Минуло 40 кіл, рахуємо статки», «Минуло 20 кіл, рахуємо статки», «Усі інші збанкрутували»
-- the person's piece, name, place and net worth, large; a viewer sees the winner's
+- the person's piece in the colour of its seat, name, place and net worth, large; a viewer sees the winner's
 - four rows: place, piece, name, net worth, «гроші + місця + поверхи» with the three sums; a bankrupt row says «банкрут»: the
   state does not keep the round of a bankruptcy
 - up to four facts of this very game: «Найбагатше місце», «Найбільша оренда», «Найневдаліша мить», «Найкращий улов»; when one is

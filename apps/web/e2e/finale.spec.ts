@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { createGame, evolve, type GameEvent, type GameState, standings } from '@game/rules';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
+import { SEAT_COLORS } from '../src/scene/index.js';
 import { ENDS as AUCTIONS, GAME, open, still } from './auctions.js';
-import { ENDS, type End, finished, type Kind, moving, NAMES } from './finales.js';
+import { ENDS, type End, end as ending, finished, type Kind, moving, NAMES } from './finales.js';
 
 test.describe.configure({ mode: 'parallel' });
 test.use({ actionTimeout: 5000 });
@@ -684,3 +685,57 @@ test.describe('the picture', () => {
     await expect(page.getByRole('button', { name: 'Поділитися' })).toHaveCount(0);
   });
 });
+
+// Which seat's colour most of the stand under a piece has: the lower part of the piece's picture of 300x330, which lies
+// at `box` of the picture at `src`. On the picture to keep it is above the step, which has the colour by itself.
+const standOf = (page: Page, src: string, box: readonly [number, number, number, number]) =>
+  page.evaluate(
+    async ({ src, box: [left, top, width, height], colors }) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 330 });
+      const x = canvas.getContext('2d') as CanvasRenderingContext2D;
+      x.drawImage(image, left, top, width, height, 0, 0, 300, 330);
+      const { data } = x.getImageData(40, 270, 220, 38);
+      const counts = colors.map((color) => {
+        const rgb = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+        let near = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 255 && Math.hypot(...rgb.map((value, k) => value - (data[i + k] as number))) < 60) near++;
+        }
+        return near;
+      });
+      const most = Math.max(...counts);
+      return most > 500 ? counts.indexOf(most) : null;
+    },
+    { src, box, colors: SEAT_COLORS },
+  );
+
+for (const seat of [1, 2, 3] as const) {
+  test(`the piece of seat ${seat + 1} has its colour in the result and on the picture to keep`, async ({ page }) => {
+    const cash: [number, number, number, number] = [1_000_000, 1_000_000, 1_000_000, 1_000_000];
+    cash[seat] = 900_000_000;
+    const loaded = new Set<string>();
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      // the icon of the tab is asked for by itself
+      if (pathname.startsWith('/img/piece-') && pathname !== '/img/piece-varenyk.webp') loaded.add(pathname);
+    });
+    await still(page);
+    await open(page, finished(ending({ cash, deeds: {} }, null)));
+    const picture = page.locator('dialog .large img');
+    const src = (await picture.getAttribute('src')) as string;
+    expect(await standOf(page, src, [0, 0, 300, 330])).toBe(seat);
+
+    await page.waitForTimeout(500); // a button that has just appeared takes no press
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Зберегти картку' }).click();
+    const bytes = await readFile(await (await download).path());
+    // Where finale/picture.ts puts the piece.
+    const saved = `data:image/png;base64,${bytes.toString('base64')}`;
+    expect(await standOf(page, saved, [335, 196, 410, 451])).toBe(seat);
+    // No other seat's picture, and no other piece's, is asked for.
+    expect([...loaded]).toEqual([src]);
+  });
+}
