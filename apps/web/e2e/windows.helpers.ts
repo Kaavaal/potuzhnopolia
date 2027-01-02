@@ -3,7 +3,7 @@ import type { GameEvent, GameState, SeatId } from '@game/rules';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { MOCKUP } from '../test/fixtures/mockup.js';
 import { recording } from '../test/helpers/room.js';
-import { engine } from './engine.js';
+import { waitUntil } from './engine.js';
 
 // The moment of the mock-up, round 7. `long` has the longest names the protocol takes and floors on every whole district.
 export function moment(change: Partial<GameState> = {}, long = false): GameState {
@@ -32,8 +32,6 @@ export async function showing(page: Page, state: GameState, yourSeat: SeatId | n
       ws.send(JSON.stringify({ type: 'snapshot', yourSeat, host: 0, version: 1, state, recent: [] }));
     });
   });
-  // Firefox ends the load only with the 3D board, which a test may hold back.
-  const waitUntil = engine === 'firefox' ? 'commit' : 'load';
   await page.goto('/g/00000000-0000-4000-8000-000000000000', { waitUntil });
   await page.locator('.burger').waitFor();
   await page.evaluate(() => document.fonts.ready);

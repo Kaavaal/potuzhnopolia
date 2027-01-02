@@ -754,7 +754,8 @@ test.describe('the picture', () => {
     const button = page.locator('.keep button').first();
     await button.click();
     await expect(button).toHaveText('Не вийшло');
-    const download = page.waitForEvent('download');
+    // Chromium makes the file when it has nothing else to do: on a busy machine it took 7 seconds.
+    const download = page.waitForEvent('download', { timeout: 30_000 });
     await button.click();
     await download;
   });

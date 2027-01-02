@@ -2,6 +2,7 @@
 // seen it (playwright.config.ts).
 import type { GameEvent, GameState } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
+import { waitUntil } from './engine.js';
 import { faults } from './faults.js';
 import { ENDS } from './finales.js';
 import { moment } from './windows.helpers.js';
@@ -14,7 +15,9 @@ const tour = (page: Page) => page.locator('dialog[open] .step');
 const count = (page: Page) => tour(page).locator('header span');
 const next = (page: Page) => button(page, 'Далі');
 const roll = (page: Page) => page.locator('.roll');
-const inCard = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('.step'));
+// Firefox and WebKit stop on the window of the card itself too.
+const inCard = (page: Page) =>
+  page.evaluate(() => !!document.activeElement?.closest('dialog[open]')?.querySelector('.step'));
 
 // One person and three bots; `long` has names of 12 letters and the largest sums.
 function alone(change: Partial<GameState> = {}, long = false): GameState {
@@ -57,7 +60,7 @@ async function open(page: Page, state: GameState, { still = true, ready = true, 
       else if (said.type === 'act') acts.push(said.action.type);
     });
   });
-  await page.goto('/g/00000000-0000-4000-8000-000000000000');
+  await page.goto('/g/00000000-0000-4000-8000-000000000000', { waitUntil });
   await expect(page.locator(ready ? '.stage.ready' : '.burger')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   return {
