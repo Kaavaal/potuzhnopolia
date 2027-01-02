@@ -394,6 +394,40 @@ for (const [why, state, motion, hidden] of [
   });
 }
 
+test('with friends the flight takes no time of the person: it ends when their clock starts, and none begins after', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let clock = (_seat: number) => {};
+  const open = async (next: Page, state: GameState, first: number) => {
+    await next.routeWebSocket(/\/api\/games\/[^/]+\/socket$/, (ws) => {
+      clock = (seat) => {
+        const seats = state.seats.map(() => ({ online: true, away: false }));
+        ws.send(JSON.stringify({ type: 'table', seats, deadline: { seat, leftMs: 60_000 } }));
+      };
+      ws.onMessage((message) => {
+        if (!String(message).includes('"type":"hello"')) return;
+        ws.send(JSON.stringify({ type: 'snapshot', yourSeat: 0, host: 0, version: 1, state, recent: [] }));
+        clock(first);
+      });
+    });
+    await next.goto('/g/00000000-0000-4000-8000-000000000000');
+  };
+  // A friend thinks, so there is time to fly; then it is the person's turn.
+  await open(page, fresh({ turn: 3 }), 3);
+  await expect(flight(page)).toBeVisible({ timeout: 30_000 });
+  clock(0);
+  await expect(flight(page)).toHaveCount(0, { timeout: 1000 });
+
+  const other = await page.context().newPage();
+  await other.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(other, fresh(), 0);
+  await expect(other.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+  await other.waitForTimeout(500);
+  await expect(flight(other)).toHaveCount(0);
+  await expect(other.locator('.roll')).toBeEnabled();
+});
+
 test('a phone that nobody touches stops drawing, the hint included, and a touch wakes it', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
