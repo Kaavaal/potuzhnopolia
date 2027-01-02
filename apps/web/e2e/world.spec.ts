@@ -476,7 +476,8 @@ for (const [how, skipped] of [
     await showing(page, fresh());
     await expect(flight(page)).toBeVisible({ timeout: 30_000 });
     // From here on the time goes only with the test, so that no frame is lost.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    // A busy machine may be past the moment when it is asked for.
+    await expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))).toPass();
     // A skipped one has flown too: its first frame is a cut to another place, and not a part of the way home.
     await page.clock.runFor(skipped ? 500 : 3000);
     // Where the corners of the board are, frame by frame.
