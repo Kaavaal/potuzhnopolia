@@ -1,8 +1,9 @@
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { Scene } from '../src/scene/index.js';
-import { still } from './auctions.js';
+import { open, still } from './auctions.js';
 import { faults } from './faults.js';
+import { game } from './friends.states.js';
 import { misfits } from './misfits.js';
 import { moment, showing } from './windows.helpers.js';
 
@@ -10,7 +11,7 @@ declare const opened: { scene: Scene; view: { shown: GameState } };
 
 test.describe.configure({ mode: 'parallel' });
 test.use({ actionTimeout: 5000 });
-const _ready = (page: Page) => expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+const ready = (page: Page) => expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
 
 // The person holds `count` places, the others the rest, all with the longest names and five floors where they may be.
 function holding(count: number): GameState {
@@ -86,3 +87,20 @@ const cutSums = (page: Page, row: string, words: string) =>
     },
     [row, words] as const,
   );
+
+// With friends the time has a line of its own on the button, and the whole row grew onto the prices of the near side.
+test('the choice in the pound with the time on it lies on no price', async ({ page }) => {
+  const state = game({}, { inJail: true, position: 10 });
+  await open(page, { state, deadline: { seat: 0, leftMs: 590_000 } });
+  await ready(page);
+  await expect(page.locator('.roll')).toContainText(/9:\d\d/);
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [1024, 768],
+    [868, 1070],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => misfits(page, false), `${width}x${height}`).toEqual([]);
+  }
+});

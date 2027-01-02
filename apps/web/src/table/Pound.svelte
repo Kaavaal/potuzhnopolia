@@ -54,6 +54,14 @@ const cash = $derived(view.yourSeat === null ? 0 : (shown.seats[view.yourSeat]?.
     :global(.table .controls > div:has(> .pound) > .roll) {
       grid-area: 1 / 2;
     }
+    /* with friends the time takes the second line, so the words have one */
+    :global(.table .controls > div:has(> .pound):has(.wait)) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 320px) minmax(0, 1fr);
+      width: 920px;
+    }
+    :global(.table .controls > div:has(> .pound) > .roll:has(.wait)) {
+      font-size: 16px;
+    }
     .pound {
       grid-area: 1 / 3;
       display: grid;
