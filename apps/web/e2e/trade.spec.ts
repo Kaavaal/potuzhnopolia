@@ -182,7 +182,7 @@ test('a key held on + stops at the most and does not run back on −', async ({ 
     await page.keyboard.press('End');
     await page.keyboard.press('ArrowLeft');
     await expect(slider).toHaveValue('123');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
   };
   await nearlyAll();
   await page.keyboard.down('Enter');
