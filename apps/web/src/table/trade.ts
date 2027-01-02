@@ -197,13 +197,14 @@ export function verdict(shown: GameState, deal: Trade, sum: Sum, away = false): 
   const place = helper(shown, deal);
   const pays = place ? place.deal.give.cash - give.cash : 0;
   const added = place && list([uk.spaceAcc(spaceOf(place.space).id), ...(pays > 0 ? [sum(pays)] : [])]);
+  const label = place && place.deal.take.cash < take.cash ? words.giveInstead : words.add;
   return {
     ...no,
     say: words.needs(they, sum(need)),
     more: place
       ? `${words.yourCash(sum(cash))}. ${words.addToCash}`
       : `${words.yourCash(sum(cash))}, ${words.notEnough}`,
-    help: place && added ? { label: words.add(added), deal: place.deal } : null,
+    help: place && added ? { label: label(added), deal: place.deal } : null,
   };
 }
 
