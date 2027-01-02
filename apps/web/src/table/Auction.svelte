@@ -216,6 +216,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
   }
   .order li {
     display: grid;
+    align-content: start;
     justify-items: center;
     padding: 6px 2px 5px;
     border-radius: 9px;
@@ -248,6 +249,11 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
   }
   .asked .state {
     color: var(--color-text);
+  }
+  /* a bid with no room in one line takes two, and stays apart from the next one */
+  .order li .state {
+    padding-inline: 5px;
+    white-space: normal;
   }
   .act {
     display: grid;
@@ -293,6 +299,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
       padding-inline: 0;
     }
     .state {
+      min-height: 2lh;
       font-size: 14px;
       letter-spacing: -0.01em;
     }
@@ -325,7 +332,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
       line-height: 1.2;
     }
     .bid {
-      min-height: 29px;
+      min-height: 27px;
       column-gap: 6px;
     }
     .bid strong {
@@ -338,7 +345,7 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
       padding: 3px;
     }
     .order li {
-      padding: 3px 0;
+      padding: 2px 0 1px;
       --tok: 22px;
     }
     .result {
@@ -350,6 +357,8 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
       font-size: 15px;
     }
     .state {
+      min-height: 2lh;
+      line-height: 1.1;
       font-size: 13px;
       letter-spacing: -0.01em;
     }

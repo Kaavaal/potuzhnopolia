@@ -174,6 +174,30 @@ for (const [width, height] of SIZES) {
   });
 }
 
+for (const [width, height] of SIZES) {
+  test(`the bids stand apart and whole, the largest too, at ${width}x${height}`, async ({ page }) => {
+    await still(page);
+    await page.setViewportSize({ width, height });
+    const room = await open(page, { state: table({}) });
+    for (const top of [3_600_000, 112_350_000]) {
+      const state = table({ seat: ME, price: top, leader: 3 }, { turn: 2 });
+      room.draw({ state, recent: [bid(1, top - 1_000_000), bid(2, top - 500_000), bid(3, top)] });
+      await expect(page.locator('.state', { hasText: 'ставка' })).toHaveCount(3);
+      await expect(page.locator('.bid strong')).toContainText(top > 100_000_000 ? '112 350 000' : '3 600 000');
+      expect(await faults(page, width !== 1440 && width !== 868)).toEqual([]);
+      const gaps = await page.locator('.order .state').evaluateAll((lines) => {
+        const boxes = lines.map((line) => {
+          const range = document.createRange();
+          range.selectNodeContents(line);
+          return range.getBoundingClientRect();
+        });
+        return boxes.slice(1).map((box, i) => box.left - (boxes[i] as DOMRect).right);
+      });
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5);
+    }
+  });
+}
+
 // On the 3D board, where the camera makes room: the place and its price are beside the window, at two sizes of one page,
 // so that no more than two pages draw the board at once.
 for (const [what, ...sizes] of [
