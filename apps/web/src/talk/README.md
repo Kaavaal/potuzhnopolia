@@ -2,7 +2,7 @@
 
 | File | What |
 | --- | --- |
-| `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, jokes about the piece a bot got `PIECE_TALK` |
+| `talk.js` | the lines: `TALK[bot][event]`, answers `REPLIES[bot][event]`, the line in the window of a bot's offer `OFFER_LINE[bot]`, jokes about the piece a bot got `PIECE_TALK` |
 | `when.js` | the rule below as `createTalk()`, no DOM, no timers, no clock and no randomness of its own; all numbers are in `WHEN` |
 | `places.js` | one line for each space, the 8 cards, 4 tax lines, keyed by the ids of `@game/rules` |
 | `town.js` | what the town says when clicked, keyed by the things in the middle of the board |
@@ -11,8 +11,8 @@
 
 1. **Not on every move.** An event is spoken about with a chance from `WHEN.chance` (a purchase 0.4, a bankruptcy 1). After a
    bubble there are 6 seconds of silence. In a rough model that is one bubble in about 3 to 4 bot turns.
-2. **Never two bubbles.** What happens during a bubble or the silence is dropped, not queued. A completed group and a
-   bankruptcy do not wait: they replace the bubble on the table. The end of the game removes it.
+2. **Never two bubbles.** What happens during a bubble or the silence is dropped, not queued. A completed group, a
+   bankruptcy and the answer to a trade do not wait: they replace the bubble on the table. The end of the game removes it.
 3. **An answer.** In 3 cases of 10 another bot still in the game answers, 0.4 s after the first bubble is gone.
 4. **No repeats.** A list is shuffled and used up before any line comes back, and never the same line twice in a row.
 5. **How long.** 1 s plus 0.05 s a character, from 1.8 to 3.5 s.
@@ -46,6 +46,8 @@ the piece of the person at this screen. `place` comes with `buy`; `sum`, a whole
 | `low` | cash falls below 1 млн ₴, again only after it was above 3 млн ₴ | the bot itself |
 | `bankrupt` | `wentBankrupt` | the bot itself |
 | `win` | `gameFinished`, in the result window | the bot itself |
+| `deal`, `noDeal` | `tradeAccepted`, `tradeDeclined`: always, and it replaces the bubble | the bot that was asked; when a person said yes, the bot that offered |
+| `turnedDown` | a person declines a bot's offer: always, and it replaces the bubble | the bot that offered |
 | `youThink` | the purchase window is open for 15 s, once a turn | any bot in the game |
 | `youBold` | the person buys or builds and keeps less than 1 млн ₴ | any bot in the game |
 

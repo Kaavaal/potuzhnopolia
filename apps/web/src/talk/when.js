@@ -36,8 +36,11 @@ export const WHEN = {
     group: 1,
     bankrupt: 1,
     win: 1,
+    deal: 1,
+    noDeal: 1,
+    turnedDown: 1,
   }),
-  now: /** @type {TalkEvent[]} */ (['group', 'bankrupt', 'win']), // these do not wait for the pause and replace the bubble on the table
+  now: /** @type {TalkEvent[]} */ (['group', 'bankrupt', 'win', 'deal', 'noDeal', 'turnedDown']), // these do not wait for the pause and replace the bubble on the table
   reply: 0.3, // chance that another bot answers
   gap: 6000, // silence after a bubble, ms
   replyGap: 400, // between a line and the answer to it

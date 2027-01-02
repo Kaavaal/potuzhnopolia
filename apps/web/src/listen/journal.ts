@@ -1,15 +1,15 @@
 // One line of the journal for every event (of an auction only its result), newest first and with sums in full, and the recap of what the others did
 // since the person's turn (design-spec.md section 3). Nothing waits for it.
-import { type GameEvent, type GameState, holdsDistrict, type SeatId } from '@game/rules';
+import { type GameEvent, type GameState, holdsDistrict, type SeatId, type Trade } from '@game/rules';
 import { firstSeats } from '../finale/result.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { RecapRow } from '../game/view.js';
 import { inFull, money } from '../i18n/money.js';
-import { who } from '../i18n/names.js';
+import { type Who, who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { CARD_TEXT } from '../talk/places.js';
-import { placeAcc, placeName } from './board.js';
+import { collectedBy, placeAcc, placeName, sideText } from './board.js';
 
 export function journalLine(
   event: GameEvent,
@@ -76,11 +76,21 @@ export function journalLine(
     case 'bidPlaced':
     case 'bidPassed':
       return null;
-    case 'buildStarted':
-    // Their lines come with slice 8.
-    case 'tradeProposed':
-    case 'tradeAccepted':
+    case 'tradeProposed': {
+      const { from, to, give, take } = event.trade;
+      return `${uk.trade.proposes(by(from), by(to))}: ${uk.trade.swap(sideText(give, inFull), sideText(take, inFull))}`;
+    }
+    case 'tradeAccepted': {
+      const { from, to, give, take } = event.trade;
+      const got = [
+        [from, sideText(take, inFull)],
+        [to, sideText(give, inFull)],
+      ] as const;
+      return uk.trade.done(got.flatMap(([seat, what]) => (what ? [uk.trade.got(by(seat), what)] : [])));
+    }
     case 'tradeDeclined':
+      return uk.trade.refuses(by(event.trade.to));
+    case 'buildStarted':
       return null;
   }
 }
@@ -118,8 +128,23 @@ export function journal(store: Store): Subscriber {
   // The forced sales of one seat come in a row and make one line of the recap.
   let sales: { seat: SeatId; total: number; row: number } | null = null;
 
+  // A deal the others made, or one of them with the person. What the person offered happened in their own turn.
+  function swapped(trade: Trade, after: GameState, me: SeatId) {
+    const { from, to, give, take } = trade;
+    if (from === me) return;
+    const [a, b] = [from, to].map((seat) => who(after.seats[seat] as GameState['seats'][number], me)) as [Who, Who];
+    const text = [
+      to === me ? uk.trade.swappedWithYou(a) : uk.trade.swapped(a, b),
+      ...collectedBy(trade, after, me),
+    ].join('. ');
+    const sum = to === me ? give.cash - take.cash : 0;
+    const live = sum ? `${text}. ${sum > 0 ? uk.trade.youGet : uk.trade.youGive} ${inFull(Math.abs(sum))}` : text;
+    rows.push({ row: { seat: from, text, sum }, live });
+  }
+
   function recap(event: GameEvent, after: GameState) {
     const me = store.yourSeat;
+    if (me !== null && event.type === 'tradeAccepted') return swapped(event.trade, after, me);
     if (me === null || !('seat' in event)) return;
     const { seat } = event;
     const other = who(after.seats[seat] as GameState['seats'][number], me);

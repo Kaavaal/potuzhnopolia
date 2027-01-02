@@ -147,6 +147,11 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
           return pay(event.seat, standsOn(event.seat), event.amount);
         case 'cardCollected':
           return pay(standsOn(event.seat), event.seat, event.amount);
+        case 'tradeAccepted': {
+          const { from, to, give, take } = event.trade;
+          const net = give.cash - take.cash;
+          return net < 0 ? pay(to, from, -net) : pay(from, to, net);
+        }
         case 'deedSold':
         case 'floorSold':
           sold ??= { space: event.space, amount: 0 };

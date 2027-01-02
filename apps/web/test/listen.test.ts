@@ -20,12 +20,13 @@ const ownWords = (text: string) => Object.values(CARD_TEXT).reduce((rest, card) 
 const concernsMe = (event: GameEvent) =>
   ('seat' in event && event.seat === ME) ||
   ('to' in event && event.type === 'rentPaid' && event.to === ME) ||
+  ('trade' in event && (event.trade.from === ME || event.trade.to === ME)) ||
   (event.type === 'gameFinished' && event.winner === ME);
 
 // Seen in the auction window, not in the journal.
 const BIDDING = ['auctionStarted', 'bidAsked', 'bidPlaced', 'bidPassed'];
-// No line: the floors that follow `buildStarted` have theirs. The lines of trade come with slice 8.
-const LATER = ['buildStarted', 'tradeProposed', 'tradeAccepted', 'tradeDeclined'];
+// No line: the floors that follow it have theirs.
+const LATER = ['buildStarted'];
 
 beforeEach(() => {
   vi.useFakeTimers();
