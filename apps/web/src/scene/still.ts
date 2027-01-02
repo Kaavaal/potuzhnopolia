@@ -147,7 +147,8 @@ export function createStill(
       const left = position > 28 && position !== 30;
       const middle = right ? here.length - 1 : left ? 0 : (here.length - 1) / 2;
       token.style.left = `calc(${x}% + ${here.indexOf(seat) - middle} * var(--step))`;
-      token.style.top = `${y}%`;
+      // Below the far corners begin the words of the sides.
+      token.style.top = position === 20 || position === 30 ? `calc(${y}% - var(--lift))` : `${y}%`;
     });
     if (fast || reduced()) for (const slide of board.getAnimations({ subtree: true })) slide.finish();
     model.dice.forEach((value, k) => {

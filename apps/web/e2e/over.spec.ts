@@ -125,34 +125,6 @@ for (const size of SIZES) {
     expect(pressed).toBe(ALL.length);
   });
 
-  test(`at ${size.join('x')} four pieces on one space of the still board lie on no word`, async ({ page }) => {
-    await open(page, '?still&floors=5', size);
-    const wrong: string[] = [];
-    for (const space of ALL) {
-      await page.evaluate(
-        (position) => dev.scene?.reset({ ...dev.state, seats: dev.state.seats.map((seat) => ({ ...seat, position })) }),
-        space,
-      );
-      const pieces = await page.locator('.still-piece').evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const { left, top, right, bottom } = node.getBoundingClientRect();
-          return [
-            [left, top],
-            [right, top],
-            [right, bottom],
-            [left, bottom],
-          ] as [number, number][];
-        }),
-      );
-      expect(new Set(pieces.map(String)).size).toBe(4);
-      for (const word of await words(page)) {
-        const deep = Math.max(...pieces.map((piece) => depth(word.quad, piece)));
-        if (deep > AIR) wrong.push(`${space} on ${word.name ? 'name' : 'sum'} ${word.space}: ${deep.toFixed(1)}`);
-      }
-    }
-    expect(wrong).toEqual([]);
-  });
-
   test(`at ${size.join('x')} the toast and the sign of the turn lie on no word`, async ({ page }) => {
     await open(page, '', size);
     await page.evaluate(() =>
@@ -160,6 +132,42 @@ for (const size of SIZES) {
     );
     await settle(page);
     expect(await underNotes(page)).toEqual([]);
+  });
+}
+
+// The words of a place without an owner lie higher than those of an owned one.
+for (const size of [...SIZES, [360, 640]] as const) {
+  test(`at ${size.join('x')} four pieces on one space of the still board lie on no word`, async ({ page }) => {
+    await open(page, `?still&floors=5${size[0] < 390 ? '&pad=0,0,94,82' : ''}`, size);
+    const wrong: string[] = [];
+    for (const owned of ['five floors', 'no owner']) {
+      if (owned === 'no owner') await page.evaluate(() => dev.over.show({ ...dev.state, deeds: {} }, 0));
+      for (const space of ALL) {
+        await page.evaluate(
+          (position) =>
+            dev.scene?.reset({ ...dev.state, seats: dev.state.seats.map((seat) => ({ ...seat, position })) }),
+          space,
+        );
+        const pieces = await page.locator('.still-piece').evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { left, top, right, bottom } = node.getBoundingClientRect();
+            return [
+              [left, top],
+              [right, top],
+              [right, bottom],
+              [left, bottom],
+            ] as [number, number][];
+          }),
+        );
+        expect(new Set(pieces.map(String)).size).toBe(4);
+        for (const word of await words(page)) {
+          const deep = Math.max(...pieces.map((piece) => depth(word.quad, piece)));
+          const under = `${word.name ? 'name' : 'sum'} ${word.space}`;
+          if (deep > AIR) wrong.push(`${owned}: ${space} on ${under}: ${deep.toFixed(1)}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 }
 
