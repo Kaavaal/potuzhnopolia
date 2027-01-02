@@ -84,6 +84,10 @@ export async function startServer(shell: Shell, seed: string) {
       await meanwhile();
       await start();
     },
+    // Alive but silent: nothing is answered any more, not even the closing of a socket.
+    freeze() {
+      process.kill(-(child.pid as number), 'SIGSTOP');
+    },
     async stop() {
       await kill();
       rmSync(data, { recursive: true, force: true });

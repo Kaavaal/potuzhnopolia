@@ -65,13 +65,14 @@ function count() {
   });
 }
 
-async function game(page: Page) {
+async function game(page: Page, leaving = () => {}) {
   await page.locator('.go[value="long"]').click();
   await expect(page.locator('.stage.ready')).toBeVisible({ timeout: 30_000 });
   // In the middle of a throw, with everything moving.
   await page.waitForTimeout(500);
   await page.locator('.roll').click();
   await page.waitForTimeout(700);
+  leaving();
   await page.goBack();
   await expect(page.locator('.go[value="long"]')).toBeVisible();
 }
@@ -95,7 +96,9 @@ test('ten games opened and left leave nothing behind', async ({ page }, { projec
     await game(page);
     await game(page);
     const before = await measure();
-    for (let n = 0; n < 10; n++) await game(page);
+    for (let n = 0; n < 9; n++) await game(page);
+    // The last one over a dead line: its socket stays in closing, and must not keep the game.
+    await game(page, server.freeze);
     const after = await measure();
     console.log(project.name, JSON.stringify({ before, after }));
     expect(after).toMatchObject({ sockets: 0, contexts: 0, audio: 0, timers: 0 });
