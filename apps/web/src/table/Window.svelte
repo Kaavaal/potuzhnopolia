@@ -39,7 +39,7 @@ function leave() {
 const ON = 'button:enabled, input:enabled';
 const gone = (node: Element) => !node.isConnected || node.matches(':disabled');
 function held(dialog: HTMLDialogElement) {
-  let last: Element | null = null;
+  let last = dialog.contains(document.activeElement) ? document.activeElement : null;
   // What has the focus in place of one that went, and since when.
   let given: Element | null = null;
   let since = 0;
