@@ -139,8 +139,8 @@ apps/web/                       @game/web
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
   e2e/                          the scene, the layer, the sound, the table, its windows and the finale in Chromium:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
-                                both shells, both lengths, the windows of the menu, a reload, a room killed and started again, an auction
-                                won, a floor built, no internet, no sound, ten games left, a lost graphics card
+                                both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
+                                started again, an auction won, a floor built, no internet, no sound, ten games left, a lost graphics card
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full

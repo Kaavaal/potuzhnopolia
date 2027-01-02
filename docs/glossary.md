@@ -13,7 +13,7 @@ One word per thing, the same in code, API, events and documents. The UI word is 
 | **Name** | What a seat is called: typed by a person, 1 to 12 characters, checked on the server; drawn from a list for a bot. | The working title. | ім’я |
 | **Profile** | How a bot plays: `cautious`, `steady` or `bold`. The same three words in rules, talk and names. | The name of the bot. | |
 | **Room** | The place on the server where one game lives: its state, its store, its sockets, its alarm. One room, one game, one link. | The game itself. | кімната |
-| **Gathering** | The time before the start of a game with friends: people take seats, the host starts. No game state exists yet. | A phase of the game. | збираємося |
+| **Gathering** | The time before the start of a game with friends: people take seats, the host starts. No game state exists yet. | A phase of the game. | стіл для друзів |
 | **Host** | The person who created the game. They alone can start it, nothing else. | | господар столу |
 | **Present**, **away** | A person still in the game is present while their browser is connected and they answer in time; away after a missed deadline. | Bankrupt. | грає бот |
 | **Stand-in** | The bot rule (`steady`) that decides for a person who is away. The seat stays `human`. | A bot: it holds its own seat. | бот грає за … |
