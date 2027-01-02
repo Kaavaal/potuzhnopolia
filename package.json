@@ -22,6 +22,7 @@
     "test:game": "pnpm --filter @game/web build && pnpm --filter @game/web test:game",
     "arch:check": "depcruise --config .dependency-cruiser.cjs apps packages",
     "lint:api": "redocly lint --config redocly.yaml openapi.yaml",
+    "release": "node scripts/release.mjs",
     "check": "pnpm format:check && pnpm typecheck && pnpm test && pnpm arch:check"
   },
   "devDependencies": {
