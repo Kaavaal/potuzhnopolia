@@ -1,7 +1,7 @@
 // The end of a game in a real Chromium (design-spec.md section 12, AC-16, AC-17, AC-49): every ending at every size, the
 // ways past the podium, the picture to keep. On the still board where the 3D one proves nothing.
 import { readFile } from 'node:fs/promises';
-import { createGame, evolve, type GameEvent, standings } from '@game/rules';
+import { createGame, evolve, type GameEvent, type GameState, standings } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
 import { ENDS as AUCTIONS, GAME, open, still } from './auctions.js';
@@ -418,6 +418,11 @@ test.describe('on the still board, with its motion', () => {
     page.addInitScript((text) => localStorage.setItem('settings', text), JSON.stringify(chosen));
   const podium = (page: Page) => page.locator('.skip, .still-party, body.finale');
   const next = (page: Page) => page.getByRole('button', { name: 'Далі', exact: true });
+  // These events, and the end of the game right after them.
+  const ending = (from: GameState, events: GameEvent[]): GameEvent[] => {
+    const list = standings(events.reduce(evolve, from));
+    return [...events, { type: 'gameFinished', reason: 'round_limit', winner: list[0]?.seat ?? 0, standings: list }];
+  };
 
   for (const [how, twice] of [
     ['a double click beside the window', (page: Page) => page.mouse.dblclick(200, 300)],
@@ -483,20 +488,14 @@ test.describe('on the still board, with its motion', () => {
       await choose(page, { speed: 2, wait });
       await still(page);
       const { from, events, said } = AUCTIONS['won-by-bot'] as (typeof AUCTIONS)[string];
-      const list = standings(events.reduce(evolve, from));
-      const end: GameEvent = {
-        type: 'gameFinished',
-        reason: 'round_limit',
-        winner: list[0]?.seat ?? 0,
-        standings: list,
-      };
       const room = await open(page, { state: from });
-      room.after([...events, end]);
+      room.after(ending(from, events));
       // Told in the window of the auction, and over the board while playback waits.
       await expect(page.locator(wait ? '.over-toast' : '.card')).toContainText(said);
       if (wait) {
         await expect(next(page)).toBeVisible();
         await expect(page.locator('.over-toast')).toBeVisible();
+        await page.waitForTimeout(500);
         await next(page).click();
       }
       const told = page.locator('.over-toast, .card').filter({ visible: true });
@@ -508,6 +507,47 @@ test.describe('on the still board, with its motion', () => {
       expect(await told.count()).toBe(0);
     });
   }
+
+  // The last turn is the person's, who has less than the rent.
+  const poor = (cash: number): GameState => ({
+    ...ENDS.wins.state,
+    turn: 0,
+    seats: ENDS.wins.state.seats.map((seat) => (seat.id === 0 ? { ...seat, cash } : seat)),
+  });
+  const rent = (amount: number): GameEvent => ({ type: 'rentPaid', seat: 0, to: 1, space: 24, amount });
+  const sale = (page: Page) => page.locator('#sale-title');
+
+  test('the window of a forced sale comes after the podium and before the result', async ({ page }) => {
+    await still(page);
+    const from = poor(500_000);
+    const room = await open(page, { state: from });
+    room.after(ending(from, [{ type: 'deedSold', seat: 0, space: 11, amount: 1_000_000 }, rent(1_200_000)]));
+    await expect(skip(page)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('dialog')).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await skip(page).click();
+    await expect(sale(page)).toBeVisible();
+    await expect(skip(page)).toHaveCount(0);
+    await expect(title(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Зрозуміло' }).click();
+    await expect(title(page)).toBeVisible();
+    await expect(sale(page)).toHaveCount(0);
+  });
+
+  test('the window of a bankruptcy comes before the podium', async ({ page }) => {
+    await still(page);
+    const from = { ...poor(500_000), deeds: {} };
+    const room = await open(page, { state: from });
+    room.after(ending(from, [rent(500_000), { type: 'wentBankrupt', seat: 0, creditor: 1, place: 4 }]));
+    await expect(sale(page)).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await expect(podium(page)).toHaveCount(0);
+    await page.locator('dialog .primary').click();
+    await expect(skip(page)).toBeVisible();
+    await expect(sale(page)).toHaveCount(0);
+    await expect(title(page)).toBeVisible({ timeout: 9500 });
+  });
 });
 
 test.describe('the picture', () => {

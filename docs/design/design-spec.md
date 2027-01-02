@@ -279,7 +279,8 @@ straight ahead into the pound.
 the fourth claps beside it, fireworks in the colours of the players. Any press or key goes on, «Пропустити» says so. With reduced
 motion the picture stands still for a moment; without WebGL the podium is flat. Not longer than about 10 s. A player who went
 bankrupt comes back for it. In a hidden tab and in a game opened after its end there is no finale, the result is shown at once.
-The podium stays beside the result until that is closed; then the camera goes back to where it was.
+The podium stays beside the result until that is closed; then the camera goes back to where it was. When the person's last payment
+took a forced sale, its window comes after the podium and before the result; the one of a bankruptcy comes before the podium.
 
 **The result**, one window for both lengths, beside the podium on a wide window and below it on a phone:
 

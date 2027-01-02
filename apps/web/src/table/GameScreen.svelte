@@ -162,12 +162,12 @@ $effect(() => {
 // for the person. A later slice adds its line here.
 const windows = $derived([
   { open: gift !== null && !told, show: present, holds: true },
+  { open: view.finale && view.playing, show: parade },
   { open: view.drawn !== null, show: drawnCard, holds: true },
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
   { open: lot !== null, show: bidding },
   { open: refusable, show: refusal },
-  { open: view.finale && view.playing, show: parade },
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
