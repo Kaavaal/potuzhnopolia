@@ -145,7 +145,8 @@ apps/web/                       @game/web
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
                                 both shells, both lengths, friends at one table, two tabs of one person, the windows of the menu, the tour, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
-                                no sound, ten games left, a lost graphics card.
+                                no sound, ten games left, a lost graphics card, a game of each length with the keyboard alone (keys.ts);
+                                start.spec.ts also weighs what the start screen loads.
                                 world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
                                 the words over the whole range of the camera; holds.spec.ts a reload, a lost or silent line, a second tab
                                 and a viewer in every phase; states.spec.ts the measured lines of design-spec.md section 16. states.walk.ts
@@ -343,7 +344,7 @@ does not skip: movements end at once, and a result stays long enough to be read.
 | Event | Scene | Toast, window, standings | Sound |
 | --- | --- | --- | --- |
 | `rolled` | `roll(dice, quick)` | the sum, over the dice, once they lie | dice |
-| `moved` | `move(seat, path, speed)` | | steps of the piece |
+| `moved` | `move(seat, path, speed)` | for me the live region: the throw and the place it led to | steps of the piece |
 | `salaryPaid`, `cardCollected` | | toast | coins; a good card |
 | `purchaseOffered` | | the place card with two buttons, for me only | open |
 | `cannotAfford`, `purchaseDeclined` | | toast | |
@@ -566,7 +567,7 @@ Steps 1 to 4 do not change the look and may be done in slice 1; 5 to 7 are seen,
 | room | Vitest with `makeTestRoom()` | hello, versions, tokens, names, gathering, the deadline and the stand-in with a fake clock, waking up from the database |
 | shells | Vitest against `wrangler dev` and against `shell/node.ts`, a file each, and one for a room that sleeps until its alarm, run together | the same list for both: create, sit down, a full game of each mode over a real socket, kill and start again, the HTTP contract |
 | playback | Vitest with fake subscribers and a fake clock | each speed, wait, skip and hurry end in the right state; an auction is never skipped; a failing subscriber stops nothing |
-| size | Vitest over a build in memory | the page begins without `three`; the scene that comes later is within the budget of PRD section 6 |
+| size | Vitest over a build in memory; the start screen in a browser of `pnpm test:game` | the page begins without `three`; the start screen, the game screen and the scene that comes later are within the budgets of PRD section 6 |
 | browser | Playwright: Chromium, WebKit, Firefox | a seeded game of each mode to the result, the pauses shortened by the clock of the test and by no setting of the page; two browsers at one table; keyboard, reduced motion, no WebGL; screenshots of the states |
 | look | the mock-up's own overlap scripts, pointed at the app | labels and pieces do not cover each other |
 | by hand | a real iPhone and an Android phone, VoiceOver | touch, frame rate, reading order, sound |
