@@ -33,7 +33,7 @@ shaders and two patched materials again; on a test scene it was not faster.
 ## Consequences
 
 - the scene does not change when the page does, and the other way round; `three` is imported in one folder only
-- labels, bubbles, toasts and the tour are placed by the camera on every frame. They are one imperative module over the scene and
+- labels, bubbles and toasts are placed by the camera on every frame. They are one imperative module over the scene and
   not component state: a frame must not go through a framework
 - text goes to the page as text. `{@html}` is not used anywhere: names are typed by other people
 - one more compiler in the checks: `svelte-check` beside `tsc`. If it does not work with TypeScript 7.1, TypeScript 6 is taken;

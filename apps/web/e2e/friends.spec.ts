@@ -366,6 +366,7 @@ test.describe('a window', () => {
     ['places', false],
     ['rules', false],
     ['settings', false],
+    ['tour', false],
     ['the card of a place', true],
   ] as const) {
     test(`${item}: closes when the person must decide`, async ({ page }) => {
@@ -373,7 +374,12 @@ test.describe('a window', () => {
       const { say } = await room(page, snapshot(game({ turn: 2 })), table(null));
       await expect(page.locator('.players')).toBeVisible();
       await page.keyboard.press('m');
-      const name = { rules: uk.rules.title, settings: uk.settings.title }[item as string] ?? uk.menu.places;
+      const titles: Record<string, string> = {
+        rules: uk.rules.title,
+        settings: uk.settings.title,
+        tour: uk.tour.title,
+      };
+      const name = titles[item] ?? uk.menu.places;
       await page.getByRole('menuitem', { name: new RegExp(name) }).click();
       if (place)
         await page
@@ -527,6 +533,35 @@ test.describe('a window', () => {
     say(events(11, ...card, { type: 'turnStarted', seat: 1, round: 9 }), table([1, 45]));
     await page.clock.runFor(6000);
     await expect(page.getByRole('dialog', { name: 'Сповіщення' })).toBeVisible();
+  });
+
+  test('of the tour closes when a bot has played the turn while the line was lost, and can be opened again', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { heard, answers, drop } = await room(page, snapshot(game()), table([0, 45]));
+    const tour = page.locator('dialog[open] .step');
+    const open = async () => {
+      await page.locator('.burger').click();
+      await page.getByRole('menuitem', { name: new RegExp(uk.tour.title) }).click();
+      await expect(tour).toBeVisible();
+    };
+    await open();
+    answers.now = [
+      events(1, { type: 'rolled', seat: 0, dice: [4, 6] }, { type: 'turnStarted', seat: 1, round: 7 }),
+      table([1, 45]),
+    ];
+    drop();
+    await expect(async () => {
+      await page.clock.runFor(1000);
+      expect(heard.at(-1)).toMatchObject({ type: 'hello', after: 1 });
+    }).toPass();
+    await expect(tour).toHaveCount(0);
+    await page.clock.runFor(6000);
+    await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+    await open();
+    await page.clock.runFor(1000);
+    await expect(tour).toBeVisible();
   });
 
   test('of the gift closes when a bot has played the first turn while the line was lost', async ({ page }) => {

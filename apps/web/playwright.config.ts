@@ -14,6 +14,13 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${process.env.WEB_TEST_PORT}`,
     viewport: { width: 868, height: 1070 },
+    // A browser that has seen the tour, or it would open over every game (e2e/tour.spec.ts has the others).
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: `http://localhost:${process.env.WEB_TEST_PORT}`, localStorage: [{ name: 'toured', value: '1' }] },
+      ],
+    },
     contextOptions: { reducedMotion: 'reduce' },
     channel: 'chromium',
     launchOptions: { args: ['--ignore-gpu-blocklist', '--mute-audio'] },

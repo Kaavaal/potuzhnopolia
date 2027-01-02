@@ -39,6 +39,7 @@ test('the menu by mouse: its items, and both ways to close it', async ({ page })
     /^\s*Обмін/,
     /^\s*Журнал/,
     /^\s*Налаштування/,
+    /^\s*Як грати/,
     /^\s*Правила\s*$/,
     /^\s*Нова гра\s*$/,
   ]);
@@ -62,6 +63,7 @@ test('the menu by keyboard: M, arrows, Home and End, Esc gives the focus back', 
     ['ArrowDown', 'Обмін'],
     ['ArrowDown', 'Журнал'],
     ['ArrowDown', 'Налаштування'],
+    ['ArrowDown', 'Як грати'],
     ['ArrowDown', 'Правила'],
   ] as const) {
     await page.keyboard.press(key);
@@ -79,7 +81,7 @@ test.describe('by touch on a phone', () => {
   test('the menu, a window and its cross', async ({ page }) => {
     await showing(page, moment());
     await burger(page).tap();
-    await page.touchscreen.tap(195, 400);
+    await page.touchscreen.tap(195, 250);
     await expect(list(page)).toHaveCount(0);
     for (const name of ['Місця', 'Журнал', 'Налаштування', 'Правила']) {
       await burger(page).tap();
@@ -130,6 +132,8 @@ for (const [width, height] of [
         return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       });
     await expect.poll(over).toBe(false);
+    const cut = await page.locator('.list').evaluate((list) => list.scrollHeight - list.clientHeight);
+    expect(cut, 'the whole list is in sight').toBeLessThanOrEqual(0);
   });
 }
 

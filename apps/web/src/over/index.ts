@@ -10,7 +10,7 @@ import type { LabelPlace, Pad, Scene } from '../scene/index.js';
 import { createBubble } from './bubble.js';
 import { createLabels } from './labels.js';
 import { type Around, boxOf, createNotes } from './notes.js';
-import type { Box } from './spot.js';
+import { type Box, union } from './spot.js';
 import { createTown } from './town.js';
 import { createValues, type End } from './values.js';
 
@@ -192,6 +192,11 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     turn: (name: string | null) => notes.turn(name),
     // The room the page keeps for itself, the same that the scene is told.
     setPad: (pad: Partial<Pad>) => notes.setPad(pad),
+    // The buildings and the words of the board together, for the tour.
+    board(): Box | null {
+      if (!labels.placed()) return null;
+      return union([...((scene()?.boxes() ?? []) as unknown as Box[]), ...labels.boxes()]);
+    },
     // The space whose card is open.
     select: (space: number | null) => labels.select(space),
     dispose() {

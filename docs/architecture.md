@@ -122,9 +122,10 @@ apps/web/                       @game/web
                                 CardWindow, Pound, Recap, Journal, Rules, Finale, Result, ConnectionBar, ConnectionPlate;
                                 mainButton, standings, card, build, auction, trade, placesList (.ts) are pure functions; Person is the
                                 name and the piece of Start and Gathering, me.ts remembers them; TimeLeft is the time the room still waits;
-                                gift.ts reads the gift off the first state and remembers that it was told; go.ts moves to another
-                                address without a load; CameraButtons and Flight draw what camera.ts describes and openGame does
-  src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
+                                gift.ts reads the gift off the first state and remembers that it was told; Tour lights the real
+                                controls one by one, tour.ts has its steps, the place of its card and the memory of it; go.ts moves
+                                to another address without a load; CameraButtons and Flight draw what camera.ts describes and openGame does
+  src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, flying coins,
                                 the line of the town, the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
                                 finale.ts; town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck,
@@ -139,9 +140,9 @@ apps/web/                       @game/web
   src/scene/still.ts            the still board without WebGL; podium.ts is its finale
   dev/                          the scene alone with a fixed state (`pnpm --filter @game/web dev`, /dev/scene.html), the layer
                                 over it (/dev/over.html), the sound alone (/dev/sound.html), pictures.mjs
-  e2e/                          the scene, the layer, the sound, the table, its windows and the finale in Chromium:
+  e2e/                          the scene, the layer, the sound, the table, its windows, the tour and the finale in Chromium:
                                 `pnpm --filter @game/web test:browser`, not in `pnpm check`. game/ holds the whole games of `pnpm test:game`:
-                                both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
+                                both shells, both lengths, friends at one table, the windows of the menu, the tour, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
                                 no sound, ten games left, a lost graphics card.
                                 world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
@@ -323,7 +324,7 @@ window and the live region come together.
 | «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
-| an open window, the tour, the flight | playback waits before its next event until it is over (`Pace.hold`). A window that asks holds every turn, the tour and the flight too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
+| an open window, the tour, the flight | playback waits before its next event until it is over (`Pace.hold`). A window that asks holds every turn, the flight too, and the tour in a game with one person, while with friends the tour holds nothing; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 | 15 s are left to the person | the queue is played to its end, so that they see what they decide. `session.ts` counts four times a second from the `leftMs` of `table`, by the clock of this page |
 
@@ -367,7 +368,7 @@ nothing is asked of it; when it comes it is `reset` to the end of the event bein
 threw or never ended.
 
 **The layer over the scene.** Names and prices lie in the plane of their spaces and follow the camera every frame; toasts, the
-bubble, the hint and the tour look for room between them, and an open card moves the camera. This is one imperative module,
+bubble and the hint look for room between them, and an open card moves the camera. This is one imperative module,
 `over/`, that reads `shown` and the camera. It is not built from components and keeps nothing in the store. Its measured cost in
 the mock-up is 0.4 ms a call. The coins of a payment and the sums at the rows of the standings fly here: the scene's `pay` is only
 the gesture of the paying piece. The forced sales of one payment are one sum and one flight, before the payment's own.
@@ -455,7 +456,8 @@ so the list is checked against the folder first.
 | `TOKEN_PATH` | to `scene/still.ts`: the still board draws the pieces with it, and `scene/` imports nothing of `table/` |
 | `money`, `plural`, accusative forms, group names, rules and toast texts | to `i18n/` and `table/`; every number in a text comes from `packages/rules`, every text is keyed by id |
 | `Pace`, `sleep`, `gate` of `src/table-core.js`, `table-fx-ui.js` | to `game/playback.ts`, typed |
-| placing of labels, toasts, the bubble and its tail, the hint, the tour, room for a card | to `over/` as functions with their numbers |
+| placing of labels, toasts, the bubble and its tail, the hint, room for a card | to `over/` as functions with their numbers |
+| placing of the tour's card | to `table/tour.ts` as a function with its numbers |
 | the listening half of `src/table-sound.js`, the facts and the picture of `src/table-finale.js` | to `listen/` and `finale/`; they hear events instead of wrapping functions of the page |
 | `trade/src/table-trade-core.js` | the valuation becomes `packages/rules/src/trade.ts`; the windows and texts of `table-trade.js` become components |
 

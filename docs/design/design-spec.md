@@ -518,15 +518,26 @@ yellow button, in the gift, the sale, a drawn card and a window of the menu a li
 After the gift window, if there is one, and the flight, once per browser, in a game with bots. The screen gets dark, one real
 control stays lit, a card with an arrow stands beside it: «1 з 5», title, one or two lines, «Назад», «Далі», «Пропустити». Enter
 and arrows walk, Esc leaves. The bots and the person's piece stand still meanwhile. With friends it does not start by itself.
-Again: «Меню», «Як грати».
+Again: «Меню», «Як грати» («коротка екскурсія»). Pictures beside the mock-up's are in `screens/tour/`.
+
+It starts at the person's own throw and is remembered when it begins, so neither a reload in the middle nor a second game
+brings it back. With friends nobody waits for who is being shown around: it closes, like all that is only read, when the person
+must decide and when a bot plays for them. A window that opens by itself takes its place; a purchase or an auction that was open
+before is hidden under it and comes back.
 
 | Step | Text |
 | --- | --- |
-| «Поле» | «Ходіть, купуйте місця, збирайте райони, а клік по будівлі покаже її картку.» |
+| «Поле» | «Ходіть, купуйте місця, збирайте райони, а клік по будівлі покаже її картку.» On a phone «дотик до будівлі» |
 | «Гравці» | «Тут видно, хто веде, скільки в кого грошей і місць.» |
-| «Ближче й далі» | «Наближайте поле коліщатком миші або кнопками + і −.» On a phone the two-finger gesture; without WebGL the step falls away |
+| «Ближче й далі» | «Наближайте поле коліщатком миші або кнопками + і −.» On a phone the two-finger gesture over the board: «Розведіть два пальці, щоб наблизити поле, зведіть, щоб віддалити.» Without WebGL the step falls away |
 | «Меню» (open) | «Тут місця, журнал і налаштування: швидкість ботів, гучність звуку.» |
 | «Ваш хід» | «Кидайте кубики, і гра піде далі. Хай щастить!» The last step ends with the real throw |
+| «Кубики», in place of «Ваш хід» while the bots play | «Коли настане ваш хід, кидайте кубики цією кнопкою. Поки ходять боти, вона пропускає їхні ходи.» with «Готово» |
+
+Whenever the main button is anything else, or not there (a window asks, a floor can be built, the pound, a friend's turn, a
+viewer, a lost connection), the last step falls away and the menu ends the tour with «Готово». The count says how many steps there
+are now. On a phone the standings open for their step; where the card has no room beside an open list, the list stays closed and its
+button is lit.
 
 ## 20. Sound
 
