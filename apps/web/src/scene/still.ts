@@ -141,7 +141,12 @@ export function createStill(
       }
       const here = model.seats.flatMap((s, k) => ((k === seat || !s.bankrupt) && s.position === position ? [k] : []));
       const [x, y] = PTS[position] ?? [0, 0];
-      token.style.left = `calc(${x}% + ${(here.indexOf(seat) - (here.length - 1) / 2) * 16}px)`;
+      // A side has its words outwards of the pieces, and they begin beside the ends of the far row: there a row of pieces
+      // grows inwards.
+      const right = position > 10 && position < 22 && position !== 20;
+      const left = position > 28 && position !== 30;
+      const middle = right ? here.length - 1 : left ? 0 : (here.length - 1) / 2;
+      token.style.left = `calc(${x}% + ${here.indexOf(seat) - middle} * var(--step))`;
       token.style.top = `${y}%`;
     });
     if (fast || reduced()) for (const slide of board.getAnimations({ subtree: true })) slide.finish();
