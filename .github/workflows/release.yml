@@ -16,7 +16,9 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    environment: production
+    environment:
+      name: production
+      deployment: false
     steps:
       - name: Stop unless this is main and the secrets are there
         env:
