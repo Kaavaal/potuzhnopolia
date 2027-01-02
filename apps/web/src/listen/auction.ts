@@ -45,17 +45,31 @@ export function auction(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
     }
   }
 
+  // What is said of the person comes with the bid they missed.
+  function addMissed(after: GameState) {
+    const { leader, price } = after.auction as NonNullable<GameState['auction']>;
+    if (leader !== null && price !== heard) news = [uk.auction.bids(after.seats[leader]?.name ?? '', inWords(price))];
+  }
+
   return {
     name: 'auction',
     hear(event, _shown, after) {
       store.bids = bidsAfter(store.bids, event);
       if (event.type !== 'bidAsked') {
-        // How it ended toasts.ts has just said; what the seats did before it goes in front of that.
-        if (!pace.hurried && (event.type === 'auctionWon' || event.type === 'auctionUnsold'))
-          store.heard = [...news, store.heard].join('. ');
+        if (!pace.hurried && (event.type === 'auctionWon' || event.type === 'auctionUnsold')) {
+          // How it ended toasts.ts has just said, unless a refusal is being read; what the seats did goes in front of that.
+          if (store.said.has(event)) news.push(store.heard);
+          if (news.length > 0) store.heard = news.join('. ');
+        }
         if (event.type !== 'bidPlaced' && event.type !== 'bidPassed') news = [];
-        else if (spoken(event, pace, store.yourSeat)) news.push(said(event, after) as string);
-        else return;
+        else if (spoken(event, pace, store.yourSeat)) {
+          if (event.type === 'bidPassed' && event.reason === 'cash' && event.seat === store.yourSeat) addMissed(after);
+          news.push(said(event, after) as string);
+        } else {
+          // The person leads no more. That they are out stays true.
+          if (event.type === 'bidPlaced') news = news.filter((line) => line !== uk.auction.youLead);
+          return;
+        }
         if (event.type === 'auctionStarted') heard = 0;
         if (event.type === 'bidPlaced') heard = event.amount;
         return;
@@ -63,11 +77,9 @@ export function auction(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Su
       // The bot answers in the same moment then.
       if ((pace.quick || pace.hurried) && event.seat !== store.yourSeat) return;
       if (event.seat === store.yourSeat) {
-        const { leader, price } = after.auction as NonNullable<GameState['auction']>;
-        // The person's own decision is said however fast the bids before it went, with the bid they missed.
-        if (leader !== null && price !== heard)
-          news = [uk.auction.bids(after.seats[leader]?.name ?? '', inWords(price))];
-        news.push(uk.auction.yourTurn(inWords(nextBid(after)), leader === null));
+        // The person's own decision is said however fast the bids before it went.
+        addMissed(after);
+        news.push(uk.auction.yourTurn(inWords(nextBid(after)), after.auction?.leader === null));
       }
       if (news.length > 0) store.heard = news.join('. ');
       news = [];

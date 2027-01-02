@@ -84,21 +84,26 @@ describe('the subscriber', () => {
     { type: 'bidAsked', seat: ME },
   ];
 
-  function play(list: GameEvent[], { hurried = false, quick = false, mine = 15_000_000, ended = '' } = {}) {
+  function play(
+    list: GameEvent[],
+    { hurried = false, quick = false, mine = 15_000_000, ended = '', refusal = '' } = {},
+  ) {
     const store = new Store();
     store.yourSeat = ME;
-    const subscriber = auction(store, { hurried, quick });
+    const pace = { hurried, quick };
+    const subscriber = auction(store, pace);
     const said: string[] = [];
     let state: GameState = { ...bidding({}, { turn: ME, cash: mine }), phase: 'buy', auction: null };
     for (const event of list) {
       const after = evolve(state, event);
       // What toasts.ts says before it.
-      store.heard = event.type === 'auctionWon' ? ended : '';
+      store.heard = event.type === 'auctionWon' ? refusal || ended : '';
+      if (store.heard && !refusal) store.said.add(event);
       subscriber.hear(event, state, after);
       if (store.heard) said.push(plain(store.heard));
       state = after;
     }
-    return { store, subscriber, state, said };
+    return { store, subscriber, state, said, pace };
   }
 
   it('says every bid and every pass in full sums, and the person’s turn with the bid before it', () => {
@@ -130,8 +135,61 @@ describe('the subscriber', () => {
       { type: 'auctionWon', seat: 3, space: 5, amount: 1_000_000 },
     ];
     expect(play(list, { quick: true, mine: 900_000, ended: 'Калач забирає Київстар' }).said).toEqual([
-      'На наступну ставку бракує 300 000 гривень. Калач забирає Київстар',
+      'Калач ставить 1 000 000 гривень. На наступну ставку бракує 300 000 гривень. Калач забирає Київстар',
     ]);
+  });
+
+  describe('when the person was outbid by a quick bot', () => {
+    const outbid: GameEvent[] = [
+      { type: 'auctionStarted', space: 5, in: [ME, 3, 0, 1] },
+      { type: 'bidAsked', seat: ME },
+      { type: 'bidPlaced', seat: ME, space: 5, amount: 1_000_000 },
+      { type: 'bidAsked', seat: 3 },
+      { type: 'bidPlaced', seat: 3, space: 5, amount: 1_200_000 },
+    ];
+    const short: GameEvent = { type: 'bidPassed', seat: ME, space: 5, reason: 'cash' };
+
+    it('says the bid that beat them and the lack of cash, not that they lead', () => {
+      const won: GameEvent = { type: 'auctionWon', seat: 3, space: 5, amount: 1_200_000 };
+      const { said } = play([...outbid, short, won], { quick: true, mine: 1_100_000, ended: 'Калач забирає Київстар' });
+      expect(said.slice(1)).toEqual([
+        'Калач ставить 1 200 000 гривень. На наступну ставку бракує 300 000 гривень. Калач забирає Київстар',
+      ]);
+    });
+
+    it('still says that they had no cash after the bots have bid on', () => {
+      const on: GameEvent[] = [
+        { type: 'bidAsked', seat: 1 },
+        { type: 'bidPlaced', seat: 1, space: 5, amount: 1_400_000 },
+        { type: 'auctionWon', seat: 1, space: 5, amount: 1_400_000 },
+      ];
+      const { said } = play([...outbid, short, ...on], {
+        quick: true,
+        mine: 1_100_000,
+        ended: 'Бублик забирає Київстар',
+      });
+      expect(said.slice(1)).toEqual([
+        'Калач ставить 1 200 000 гривень. На наступну ставку бракує 300 000 гривень. Бублик забирає Київстар',
+      ]);
+    });
+
+    it('does not say that they lead when a friend is asked next', () => {
+      const { store, subscriber, state, pace } = play(outbid, { quick: true });
+      pace.quick = false;
+      subscriber.hear({ type: 'bidAsked', seat: 0 }, state, state);
+      expect(store.heard).toBe('');
+    });
+  });
+
+  it('does not join the end to a refusal that is being read', () => {
+    const start = events[0] as GameEvent;
+    const won: GameEvent = { type: 'auctionWon', seat: 3, space: 5, amount: 1_000_000 };
+    const pass: GameEvent = { type: 'bidPassed', seat: 1, space: 5, reason: 'choice' };
+    const refusal = 'Хід уже зроблено';
+    expect(play([start, events[2] as GameEvent, events[6] as GameEvent, pass, won], { refusal }).said.at(-1)).toBe(
+      'Бублик пасує',
+    );
+    expect(play([start, won], { refusal }).said).toEqual([refusal]);
   });
 
   it('says only the person’s turn when the bids are hurried', () => {
