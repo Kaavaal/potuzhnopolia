@@ -86,6 +86,8 @@ export async function open(page: Page, start: GameState, { away = [], deadline, 
   let send = (_: object) => {};
   const acts: Action[] = [];
   const recent: GameEvent[] = [];
+  let line: { close(): Promise<void> } | undefined;
+  let up = true;
   await still(page);
   if (settings) await page.addInitScript((text) => localStorage.setItem('settings', text), JSON.stringify(settings));
 
@@ -112,6 +114,8 @@ export async function open(page: Page, start: GameState, { away = [], deadline, 
   }
 
   await page.routeWebSocket(/\/socket$/, (ws) => {
+    if (!up) return void ws.close();
+    line = ws;
     send = (message) => ws.send(JSON.stringify(message));
     ws.onMessage((raw) => {
       if (String(raw) === 'ping') return ws.send('pong');
@@ -131,6 +135,16 @@ export async function open(page: Page, start: GameState, { away = [], deadline, 
   return {
     acts,
     decide,
+    tell: (message: object) => send(message),
+    // The line drops and stays away until `mend`; `status` is the answer to a plain request meanwhile.
+    async cut(status = 200) {
+      up = false;
+      await page.route(/\/socket$/, (route) => route.fulfill({ status }));
+      await line?.close();
+    },
+    mend() {
+      up = true;
+    },
     state: () => state,
     may: () => canOffer(state, ME),
   };

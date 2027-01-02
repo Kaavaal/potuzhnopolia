@@ -443,6 +443,8 @@ and «Очистити» when the bot takes the offer just as it is. What helps 
 each side, **«Погодитись»** and «Ні, дякую». Esc is «Ні, дякую». The focus starts on the title, so an Enter meant for the game
 accepts nothing; a press beside the window is no answer. After a reload the offer is there again. An offer of a friend has no line
 under the title, and the seconds that are left stand on the yellow button. A gift window that is still open comes before it.
+While a lost connection, a game that is gone or an outdated page is being said, the window is not shown, so that the bar or the
+plate can be pressed; it comes back with the line.
 
 **After a deal:** colours, flags and rents on the board, coins between the players, a journal row, a line in the recap, a remark
 in the bot's voice. The toast is «{Name}: по руках!» with the district that became whole, «Ви зібрали «Техніка». Потужно!», or

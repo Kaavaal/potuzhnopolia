@@ -346,6 +346,53 @@ test.describe('an offer to the person', () => {
     expect(room.acts).toEqual([{ type: 'declineTrade' }]);
   });
 
+  test('gives way to the bar of a lost connection, and comes back with the line', async ({ page }) => {
+    await page.clock.install();
+    const room = await open(page, offered());
+    const bar = page.locator('.bar.plate');
+    await expect(offer(page)).toBeVisible();
+    await room.cut();
+    await page.clock.runFor(3000);
+    await expect(bar).toContainText('З’єднання втрачено');
+    await expect(offer(page)).toHaveCount(0);
+    await page.clock.runFor(60_000);
+    await bar.getByRole('button', { name: 'Оновити' }).click({ trial: true });
+    room.mend();
+    await page.clock.runFor(8000);
+    await expect(offer(page)).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await page.clock.runFor(700);
+    await offer(page).getByRole('button', { name: 'Ні, дякую' }).click();
+    await expect(offer(page)).toHaveCount(0);
+    expect(room.acts).toEqual([{ type: 'declineTrade' }]);
+  });
+
+  test('gives way to the plate of an outdated page', async ({ page }) => {
+    const room = await open(page, offered());
+    await expect(offer(page)).toBeVisible();
+    // The first time the page reloads by itself.
+    const reloaded = page.waitForEvent('load');
+    room.tell({ type: 'refused', code: 'outdated' });
+    await reloaded;
+    await expect(offer(page)).toBeVisible();
+    room.tell({ type: 'refused', code: 'outdated' });
+    await expect(page.getByRole('alert')).toContainText('Гра оновилася');
+    await expect(offer(page)).toHaveCount(0);
+    await page.getByRole('alert').getByRole('button', { name: 'Оновити' }).click({ trial: true });
+  });
+
+  test('gives way to the plate of a game that is gone', async ({ page }) => {
+    const room = await open(page, offered());
+    await expect(offer(page)).toBeVisible();
+    await room.cut(404);
+    await expect(page.getByRole('alert')).toContainText('Такої гри немає');
+    await expect(offer(page)).toHaveCount(0);
+    await page.getByRole('alert').getByRole('button', { name: 'На головну' }).click({ trial: true });
+    // The browser itself writes the 404 down.
+    expect(errors.get(page)).toEqual([expect.stringContaining('404')]);
+    errors.set(page, []);
+  });
+
   test('comes and is answered at «Миттєво» too, and the answer is seen', async ({ page }) => {
     const before = { ...offered(), trade: null, seats: offered().seats.map((seat) => ({ ...seat, lastOffer: null })) };
     const room = await open(page, before, { settings: { speed: 3 } });
