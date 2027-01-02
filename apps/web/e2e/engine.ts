@@ -14,6 +14,8 @@ export const TAB = engine === 'webkit' ? 'Alt+Tab' : 'Tab';
 export const AIR = engine === 'chromium' ? 1 : 2.5;
 // What an engine calls the whole of an element in the window: WebKit rounds a part of a pixel away.
 export const WHOLE = engine === 'chromium' ? 1 : 0.99;
+// When a page is open: Firefox ends the load only with the 3D board, which a test may hold back.
+export const waitUntil = engine === 'firefox' ? 'commit' : 'load';
 // For a test that asks the browser itself, by the protocol of its tools.
 export const asksChromium = [engine !== 'chromium', 'only Chromium has this protocol'] as const;
 

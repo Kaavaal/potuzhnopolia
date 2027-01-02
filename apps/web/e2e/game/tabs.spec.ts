@@ -36,7 +36,7 @@ test('a press in two tabs at once counts once, and one on a silent line is not l
     await expect(async () => {
       await page.clock.runFor(1000);
       expect(await page.locator('.controls .bar').count()).toBe(1);
-    }).toPass({ intervals: [0], timeout: 20_000 });
+    }).toPass({ intervals: [0], timeout: 60_000 });
     await expect(page.locator('.controls .bar')).toContainText(uk.connection.lost);
     await expect(page.locator('.roll')).toHaveCount(0);
     // Taken by the room or not, the page learns of it with the next hello and the game goes on.

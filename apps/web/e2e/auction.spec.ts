@@ -405,12 +405,16 @@ test('with «Чекати на мене» the result stays over the board until 
 
 test('another space is only marked, and the auction takes the mark back', async ({ page }) => {
   await still(page);
-  await page.goto('/?recorded');
+  // `opened` of main.ts: what the page knows and its table.
+  type Opened = {
+    opened: { view: { shown: GameState; playing: boolean }; table: { select(space: number): void } };
+  };
+  // From its second batch on the recorded game waits for the person, and writes no state of its own.
+  await page.goto('/?recorded=1');
   await page.locator('.players').waitFor();
+  await page.waitForFunction(() => !(window as unknown as Opened).opened.view.playing);
   const mark = () =>
     page.locator('.lab.sel').evaluateAll((all) => all.map((lab) => (lab as HTMLElement).dataset.space));
-  // `opened` of main.ts: what the page knows and its table.
-  type Opened = { opened: { view: { shown: GameState }; table: { select(space: number): void } } };
   const show = (shown?: Shown) =>
     page.evaluate((state) => {
       (window as unknown as Opened).opened.view.shown = state as GameState;

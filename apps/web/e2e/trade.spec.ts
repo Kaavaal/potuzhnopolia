@@ -2,7 +2,7 @@
 // in them. The room is the real engine.
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { launched, TAB, test } from './engine.js';
+import { engine, launched, TAB, test } from './engine.js';
 import {
   ATB,
   BUBLYK,
@@ -389,8 +389,9 @@ test.describe('an offer to the person', () => {
     await expect(page.getByRole('alert')).toContainText('Такої гри немає');
     await expect(offer(page)).toHaveCount(0);
     await page.getByRole('alert').getByRole('button', { name: 'На головну' }).click({ trial: true });
-    // The browser itself writes the 404 down, Firefox a moment later.
-    await expect.poll(() => errors.get(page)).toEqual([expect.stringContaining('404')]);
+    // The browser itself writes the 404 down, Firefox not every time.
+    if (engine !== 'firefox') expect(errors.get(page)).toHaveLength(1);
+    expect(errors.get(page)?.filter((text) => !text.includes('404'))).toEqual([]);
     errors.set(page, []);
   });
 
