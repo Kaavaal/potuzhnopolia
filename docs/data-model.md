@@ -91,7 +91,8 @@ room nobody created has no tables and writes nothing: a guessed address leaves n
 | what the shared counter has not heard yet | `room.acted`, `room.reported` and the status; the alarm |
 | the gift of a short game | the first `state`; there is no event for it, so a new game has `version 0` in both modes |
 | what happened, in order | `batches` |
-| bot speed, waiting, silence, sound, time of day, world events, tour seen, the gift of a game seen, last name and piece, player tokens | the browser's `localStorage`; the room does not know them |
+| bot speed, waiting, silence, sound, camera, time of day, world events, tour seen, the gift of a game seen, last name and piece, player tokens | the browser's `localStorage`; the room does not know them |
+| that the flight of this tab was shown | the browser's `sessionStorage` |
 | names of spaces and groups; lines of places, cards and fees; prices and rents | not stored: `i18n/uk.ts`, `talk/places.js` and `BOARD` in code |
 
 ## Writes

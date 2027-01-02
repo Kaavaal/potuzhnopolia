@@ -127,7 +127,8 @@ apps/web/                       @game/web
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, tour, flying coins,
                                 the line of the town, the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
-                                finale.ts; town.ts picks the line of a pressed thing of the town
+                                finale.ts; town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck,
+                                the end
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the rows of the result and who is first (two or more in a draw), the facts of this game, the line of
@@ -143,7 +144,8 @@ apps/web/                       @game/web
                                 both shells, both lengths, friends at one table, the windows of the menu, a reload, a room killed and
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
                                 no sound, ten games left, a lost graphics card.
-                                world.spec.ts measures the words over the whole range of the camera
+                                world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
+                                the words over the whole range of the camera
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
@@ -321,7 +323,7 @@ window and the live region come together.
 | «Чекати на мене» | playback stops after each bot's turn until «Далі», with its last message on the screen. Chosen in a window, it is decided when the window closes, for the turn that has just ended too; a message that had already gone by then does not come back. No effect at «Миттєво»; not offered when several people play |
 | the main button «До мого ходу» | the queue is played to its end without pauses. An auction is never skipped over: the queue ends at a decision |
 | a press on the board, Enter, Space | hurries the bot's turn that is being played, or goes on when playback waits. In a person's turn only what moves ends at once, its news are read whole; the bids of bots go without pauses there too, the result of the auction is read |
-| an open window, the tour | playback waits before its next event until the window is closed (`Pace.hold`). A window that asks holds every turn, the tour too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
+| an open window, the tour, the flight | playback waits before its next event until it is over (`Pace.hold`). A window that asks holds every turn, the tour and the flight too; a window that is only read holds the bots, up to the end of the last one's turn, and only in a game with one person |
 | a new batch while an older one is still played | the older one is finished at once, so nobody falls behind the table. It happens only with friends |
 | 15 s are left to the person | the queue is played to its end, so that they see what they decide. `session.ts` counts four times a second from the `leftMs` of `table`, by the clock of this page |
 
@@ -356,7 +358,7 @@ does not skip: movements end at once, and a result stays long enough to be read.
 | `tradeAccepted` | `sync`, `pay` between the two | toast, labels, journal, recap | a handshake with coins; a whole district |
 | `tradeDeclined` | | toast, journal | a refusal |
 | `wentBankrupt` | the piece leaves the board | the row in the standings turns grey | a bad card |
-| `turnStarted` | `turn(seat)`; in a new round `day()` and, in the last one, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
+| `turnStarted` | `turn(seat)`; in a new round `day()` at «За грою» and, in the last one, `worldEvent('last')` | turn mark, round line; recap and hint when it is my turn | my turn; the bell when the last round begins |
 | `gameFinished` | `turn(-1)`, `party.start(order, places)` | the finale, then the result window | the win when the winner stands, fireworks |
 
 The space of the open card, of a purchase and of an auction is marked and brought into sight (`highlight`, `reveal`,
