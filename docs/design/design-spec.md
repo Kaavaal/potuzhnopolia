@@ -97,8 +97,10 @@ players' turns too. **Buying**: the same card with «Купити» (the price i
 bottom, focus on «Купити»; Esc does not refuse. While a purchase or an auction is open its window stays and another space is only
 marked.
 
-**Recap.** When the turn comes back: who paid the person, what the others bought, built, swapped, won or lost. It stays until the
-next roll, a waited turn in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
+**Recap.** When the turn comes back: who paid the person, what the others bought, built, swapped, won or lost. After a bot has
+played for the person (section 18) also what it did for them: places and floors bought and sold, rent, taxes, cards and the fine
+paid, the way to the pound; not the salary or a turn waited there, they cost nothing. It stays until the next roll, a waited turn
+in the pound or until it is closed. «Останнє коло!» in the last round, also in the round line.
 
 **Journal.** Every event in one line, newest first, sums in full.
 
