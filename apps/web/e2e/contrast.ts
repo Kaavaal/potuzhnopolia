@@ -32,10 +32,10 @@ const wordsOf = (page: Page) =>
       }
       const range = document.createRange();
       range.selectNodeContents(node);
-      // The layer over the board lets a press through: what lies over it is looked for among the plates.
-      const layer = parent.closest('.over-labels, .over-note');
+      // The words of the board let a press through: what lies over them is looked for among the plates.
+      const board = parent.closest('.over-labels');
       const grown = range.getBoundingClientRect().height / (range.getClientRects().length || 1);
-      const size = layer ? grown / 1.3 : Number.parseFloat(style.fontSize);
+      const size = board ? grown / 1.3 : Number.parseFloat(style.fontSize);
       for (const { x, y, width, height } of range.getClientRects()) {
         if (width < 2 || height < 2 || x < 0 || y < 0 || x + width > innerWidth || y + height > innerHeight) continue;
         // The next row of a list that scrolls is cut, not pale.
@@ -46,13 +46,15 @@ const wordsOf = (page: Page) =>
         // A word half under a plate, its hard shadow or the foot of a window is covered, not pale.
         const foot = (top: number) => !parent.closest('footer') && !!under(top)?.closest('footer');
         const clear = (top: number) => !under(top) || !!under(top)?.closest('.stage');
-        const seen = layer
-          ? layer.matches('.over-note') || [y - 12, y + height / 2, y + height + 12].every(clear)
-          : !!at &&
-            !at.matches('dialog') &&
-            // A clear control over its own label does not cover it.
-            (parent.contains(at) || at.contains(parent) || at === control) &&
-            !foot(y + height + 12);
+        const seen = board
+          ? [y - 12, y + height / 2, y + height + 12].every(clear)
+          : // A note, a line of a bot, the stamp or a tip lets a press through too, and lies over all the rest.
+            style.pointerEvents === 'none' ||
+            (!!at &&
+              !at.matches('dialog') &&
+              // A clear control over its own label does not cover it.
+              (parent.contains(at) || at.contains(parent) || at === control) &&
+              !foot(y + height + 12));
         if (!seen) continue;
         found.push({
           text: text.slice(0, 40),
