@@ -44,6 +44,8 @@ const decidedBy = (event: GameEvent, seat: SeatId | null) =>
 export class Store implements GameView, BoardView {
   // What the press of the person brought about, as against the stand-in deciding for them.
   readonly own = new WeakSet<GameEvent>();
+  // What the live region has said, written by listen/toasts.ts: the recap does not say it again.
+  readonly said = new WeakSet<GameEvent>();
   #shown = $state.raw<GameState | null>(null);
   // The same value outside the rune, for over/ and the scene.
   board: GameState | null = null;

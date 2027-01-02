@@ -28,7 +28,7 @@ describe('the texts of a floor', () => {
     const store = new Store();
     store.receive({ type: 'snapshot', yourSeat: ME, host: ME, version: 0, state: shown, recent: [] });
     const pace = new Pace();
-    return { store, toasts: toasts(store, pace), journal: journal(store, pace) };
+    return { store, toasts: toasts(store, pace), journal: journal(store) };
   }
 
   async function play(subscriber: Subscriber, list: GameEvent[], from: GameState, seen = () => {}) {

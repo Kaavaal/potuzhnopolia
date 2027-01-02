@@ -171,6 +171,40 @@ test('cash runs while + is held and stops with the finger', async ({ page }) => 
   await expect(slider).toHaveAttribute('aria-valuetext', '12\u00a0400\u00a0000\u00a0₴');
 });
 
+test('a key held on + stops at the most and does not run back on −', async ({ page }) => {
+  await open(page, table());
+  await menu(page);
+  const give = cash(page, 'give');
+  const slider = give.getByRole('slider');
+  const less = give.getByRole('button', { name: /^Менше/ });
+  const nearlyAll = async () => {
+    await slider.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await expect(slider).toHaveValue('123');
+    await page.keyboard.press('Tab');
+  };
+  await nearlyAll();
+  await page.keyboard.down('Enter');
+  await expect(less).toBeFocused();
+  for (let repeat = 0; repeat < 4; repeat++) {
+    await page.keyboard.down('Enter');
+    await page.waitForTimeout(200);
+  }
+  await expect(slider).toHaveValue('124');
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Enter');
+  await expect(slider).toHaveValue('123');
+
+  // One press too many, and then the mouse, which aims at what it presses.
+  await nearlyAll();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(slider).toHaveValue('124');
+  await less.click();
+  await expect(slider).toHaveValue('123');
+});
+
 test('a double click on the button that helps does not press what it becomes', async ({ page }) => {
   await open(page, table());
   await menu(page);

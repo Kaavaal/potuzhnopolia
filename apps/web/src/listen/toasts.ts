@@ -190,7 +190,7 @@ const sentences = (title: string, note?: string) =>
 // `settled`: when the dice of the last throw lie, where they are seen to roll.
 export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown>): Subscriber {
   // The forced sales of one payment, until the payment itself comes.
-  let sold: { seat: SeatId; rows: Sale['rows']; cash: number } | null = null;
+  let sold: { seat: SeatId; rows: Sale['rows']; events: GameEvent[]; cash: number } | null = null;
   // The last payment of the person, until the next event tells whether it was enough.
   let paid: Sale | null = null;
   // The person's own throw: a region that changes twice in a moment is not heard, so it is said with where it led.
@@ -209,15 +209,20 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   // The last message of this turn is there until the person goes on, in a hurried turn too.
   const stays = () => waitsAfterTurn(store, pace);
 
-  function show(event: GameEvent, said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>, type = event.type) {
+  // `sales`: the events the message tells of, when it is not the payment itself.
+  function show(event: GameEvent, said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>, sales?: GameEvent[]) {
     // The play-out is not announced, the recap says what happened.
     if (pace.hurried && !(pace.rushing && stays())) return;
+    const type = sales ? 'deedSold' : event.type;
     const at = AT[type] ?? 'board';
     const toast: Toast = { ...said, ...(at === 'auction' && { full: live.title }), at };
     if (!refusal) {
       store.toast = toast;
       if (event.type === 'rolled' && event.seat === store.yourSeat) thrown = live.title;
-      else if (spoken(event, pace, store.yourSeat)) store.heard = sentences(live.title, live.note);
+      else if (spoken(event, pace, store.yourSeat)) {
+        store.heard = sentences(live.title, live.note);
+        for (const told of sales ?? [event]) store.said.add(told);
+      }
     }
     const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
@@ -259,7 +264,8 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
       switch (event.type) {
         case 'deedSold':
         case 'floorSold':
-          sold ??= { seat: event.seat, rows: [], cash: shown.seats[event.seat]?.cash ?? 0 };
+          sold ??= { seat: event.seat, rows: [], events: [], cash: shown.seats[event.seat]?.cash ?? 0 };
+          sold.events.push(event);
           sold.rows.push({
             space: event.space,
             amount: event.amount,
@@ -286,7 +292,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
               event,
               { title: uk.toast.sold(seller, money(total)) },
               { title: uk.toast.sold(seller, inFull(total)) },
-              'deedSold',
+              sales.events,
             );
             return first && later(first, () => say(event, after));
           }

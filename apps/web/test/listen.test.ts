@@ -39,7 +39,7 @@ function page(state: GameState = recording.start) {
   const store = new Store();
   store.receive({ type: 'snapshot', yourSeat: ME, host: ME, version: 0, state, recent: [] });
   const pace = new Pace();
-  return { store, pace, toasts: toasts(store, pace), journal: journal(store, pace) };
+  return { store, pace, toasts: toasts(store, pace), journal: journal(store) };
 }
 
 // Plays events into one subscriber as playback would, the clock run to the end of each.
@@ -55,6 +55,16 @@ async function play(subscriber: Subscriber, list: GameEvent[], from: GameState, 
   }
   return state;
 }
+
+// The news and the recap of them, as the page has them.
+const both = ({ toasts, journal }: Pick<ReturnType<typeof page>, 'toasts' | 'journal'>): Subscriber => ({
+  name: 'both',
+  hear(event, shown, after) {
+    const busy = toasts.hear(event, shown, after);
+    journal.hear(event, shown, after);
+    return busy;
+  },
+});
 
 describe('texts for seat 2', () => {
   it('give every event of the game one line, «ви» only in the lines about the own seat', () => {
@@ -557,9 +567,9 @@ describe('journal', () => {
   });
 
   it('does not say again in the recap what was heard when it happened', async () => {
-    const { store, pace, journal } = page();
+    const { store, pace, ...subscribers } = page();
     const aroma: GameEvent = { type: 'deedBought', seat: 0, space: 6, price: 1_000_000 };
-    const state = await play(journal, [aroma], recording.start, () => {});
+    const state = await play(both(subscribers), [aroma], recording.start, () => {});
     // «Швидко»: what a bot buys is left to the recap, what it pays to the person is said at once.
     pace.choose(2, false);
     pace.botsTurn = true;
@@ -568,9 +578,62 @@ describe('journal', () => {
       { type: 'rentPaid', seat: 3, to: ME, space: 8, amount: 250_000 },
       { type: 'turnStarted', seat: ME, round: 2 },
     ];
-    await play(journal, list, state, () => {});
+    await play(both(subscribers), list, state, () => {});
     expect(store.recap).toHaveLength(3);
     expect(plain(store.heard)).toBe('Оля, ваш хід. Бублик купує Укрпошту за 2 000 000 ₴.');
+  });
+
+  describe('when a bot sells to pay the person', () => {
+    const { start } = recording;
+    const sale: GameEvent = { type: 'deedSold', seat: 3, space: 1, amount: 300_000 };
+    const rent: GameEvent = { type: 'rentPaid', seat: 3, to: ME, space: 5, amount: 250_000 };
+    const turn: GameEvent = { type: 'turnStarted', seat: ME, round: 2 };
+    const SALE = 'Калач продає банку майно на 300 000 ₴';
+    const RENT = 'Калач платить вам за Укрпошту 250 000 ₴';
+
+    it('says the rent in the recap when the person went on while the sale was read', async () => {
+      const { store, pace, ...subscribers } = page();
+      const all = both(subscribers);
+      const sold = await play(all, [sale], start, () => {});
+      const paid = evolve(sold, rent);
+      const busy = all.hear(rent, sold, paid);
+      expect(plain(store.heard)).toBe(SALE);
+      pace.hurry();
+      await busy;
+      expect(plain(store.heard)).toBe(SALE);
+      await play(all, [turn], paid, () => {});
+      expect(plain(store.heard)).toBe(`Оля, ваш хід. ${RENT}.`);
+    });
+
+    it('says both in the recap when the person went on before the payment', async () => {
+      const { store, pace, ...subscribers } = page();
+      const all = both(subscribers);
+      const sold = await play(all, [sale], start, () => {});
+      pace.hurry();
+      await play(all, [rent, turn], sold, () => {});
+      expect(plain(store.heard)).toBe(`Оля, ваш хід. ${SALE}. ${RENT}.`);
+    });
+
+    it('says neither again when the quick bots were heard', async () => {
+      const { store, pace, ...subscribers } = page();
+      pace.choose(2, false);
+      pace.botsTurn = true;
+      await play(both(subscribers), [sale, rent, turn], start, () => {});
+      expect(store.recap).toHaveLength(2);
+      expect(plain(store.heard)).toBe('Оля, ваш хід.');
+    });
+  });
+
+  it('says in the recap what came while a refusal was read', async () => {
+    const { store, pace: _, ...subscribers } = page();
+    subscribers.toasts.refused?.('conflict');
+    const list: GameEvent[] = [
+      { type: 'deedBought', seat: 0, space: 6, price: 1_000_000 },
+      { type: 'deedBought', seat: 1, space: 5, price: 2_000_000 },
+      { type: 'turnStarted', seat: ME, round: 2 },
+    ];
+    await play(both(subscribers), list, recording.start, () => {});
+    expect(plain(store.heard)).toBe('Оля, ваш хід. Гречка купує Aroma Kava за 1 000 000 ₴.');
   });
 
   it('closes the recap at a turn waited in the pound, and collects the next one', async () => {

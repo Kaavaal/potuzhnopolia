@@ -77,9 +77,8 @@ interface Said {
 
 export async function keyboard(page: Page) {
   const wrong: string[] = [];
-  // Each window by its title: the way of Tab in it, and what a screen reader finds there.
-  const ways = new Map<string, string[]>();
-  const trees = new Map<string, string>();
+  // The windows a screen reader has been through, by their titles.
+  const trees = new Set<string>();
   let moving = 0;
   let now: Look = { window: '', focus: '', asks: '', round: '', wrong: [], moving: 0 };
 
@@ -132,13 +131,12 @@ export async function keyboard(page: Page) {
       way.push(now.focus);
       if (way.length > 80) throw new Error(`Tab does not come back in «${name}»: ${way.join(', ')}`);
     }
-    ways.set(name, way);
   }
   // What a screen reader finds: no sum is short, and nothing that is pressed or moved is without a name.
   async function read(name: string) {
     if (trees.has(name)) return;
     const tree = await page.locator('body').ariaSnapshot();
-    trees.set(name, tree);
+    trees.add(name);
     let control = Number.POSITIVE_INFINITY;
     for (const line of tree.split('\n')) {
       const depth = line.search(/\S/);
@@ -154,8 +152,6 @@ export async function keyboard(page: Page) {
 
   return {
     wrong,
-    ways,
-    trees,
     see,
     key,
     wait,
