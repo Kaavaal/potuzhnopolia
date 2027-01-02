@@ -460,6 +460,33 @@ test.describe('a window', () => {
     await page.clock.runFor(3000);
     await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
   });
+
+  test('with the own card closes with the time, and the card a bot draws for them stops nothing', async ({ page }) => {
+    await page.clock.install();
+    const { say } = await room(page, snapshot(game()), table([0, 45]));
+    const card = page.getByRole('dialog', { name: 'Сповіщення' });
+    const draws = (from: number, round: number) =>
+      events(
+        from,
+        { type: 'cardDrawn', seat: 0, space: 7, card: 'grandma' },
+        { type: 'cardCollected', seat: 0, card: 'grandma', amount: 1_000_000 },
+        { type: 'turnStarted', seat: 1, round },
+      );
+    say(draws(1, 7));
+    await expect(card).toBeVisible();
+    await page.clock.runFor(6000);
+    await expect(card).toBeVisible();
+    // The time of the person has ended: the card goes, and the turns behind it are played.
+    say(table(null, { 0: AWAY }));
+    await expect(card).toHaveCount(0);
+    await page.clock.runFor(6000);
+    await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+    say(events(4, { type: 'turnStarted', seat: 0, round: 8 }), draws(5, 8));
+    await page.clock.runFor(12_000);
+    await expect(card).toHaveCount(0);
+    await expect(page.locator('.round')).toHaveText(uk.head.round(8, 20));
+    await expect(page.locator('li[data-seat="1"]')).toContainText(uk.standings.turn);
+  });
 });
 
 test('«Чекати на мене» saved in a game alone does not stop a game with friends', async ({ page }) => {

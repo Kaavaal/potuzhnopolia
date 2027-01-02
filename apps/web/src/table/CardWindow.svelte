@@ -8,6 +8,7 @@ import { uk } from '../i18n/uk.js';
 import { CARD_TEXT } from '../talk/places.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import TimeLeft from './TimeLeft.svelte';
 import Window from './Window.svelte';
 
 let {
@@ -48,6 +49,7 @@ const effect = $derived(cardEffect(drawn.card, money));
       <h2 id="drawn-title">{placeName(drawn.space)}</h2>
       <p class="text">{CARD_TEXT[drawn.card]}</p>
       <p class={['effect', effect.tone]}>{effect.text}</p>
+      <TimeLeft {view} line />
       <button class="primary" type="button" data-focus onclick={() => view.closeDrawn()} {@attach settling()}>
         {uk.sale.ok}
       </button>
