@@ -20,6 +20,15 @@ The token goes nowhere else: not into a file of the repository, not into a messa
 
 ## Publish
 
+Before it, run the browser tests in WebKit and Firefox, CI runs only Chromium ([design-spec.md](design/design-spec.md)
+section 15):
+
+```sh
+pnpm --filter @game/web exec playwright install webkit firefox   # once
+BROWSER=webkit pnpm test:game && BROWSER=webkit pnpm --filter @game/web test:browser
+BROWSER=firefox pnpm test:game && BROWSER=firefox pnpm --filter @game/web test:browser
+```
+
 Actions → **release** → Run workflow, branch `main` (or `gh workflow run release.yml --ref main`). The run stops at once on
 another branch or without the two secrets, runs the jobs of CI on that commit, publishes it and asks `/health` of the address.
 It refuses when `main` has moved on meanwhile: start it again.
