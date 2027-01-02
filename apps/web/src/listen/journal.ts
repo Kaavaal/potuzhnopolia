@@ -101,6 +101,8 @@ interface Line {
   live: string;
   // The place of a row that tells of floors.
   built?: number;
+  // The event that decided it, when it may have been the person's.
+  by?: GameEvent;
 }
 const line = (seat: SeatId, text: (sum: (amount: number) => string) => string): Line => ({
   row: { seat, text: text(money), sum: 0 },
@@ -132,7 +134,7 @@ export function journal(store: Store): Subscriber {
   let bid: GameEvent | undefined;
 
   // A deal the others made, or one of them with the person. What the person offered happened in their own turn.
-  function swapped(trade: Trade, after: GameState, me: SeatId) {
+  function swapped(by: GameEvent, trade: Trade, after: GameState, me: SeatId) {
     const { from, to, give, take } = trade;
     if (from === me) return;
     const [a, b] = [from, to].map((seat) => who(after.seats[seat] as GameState['seats'][number], me)) as [Who, Who];
@@ -142,19 +144,15 @@ export function journal(store: Store): Subscriber {
     ].join('. ');
     const sum = to === me ? give.cash - take.cash : 0;
     const live = sum ? `${text}. ${sum > 0 ? uk.trade.youGet : uk.trade.youGive} ${inFull(Math.abs(sum))}` : text;
-    rows.push({ row: { seat: from, text, sum }, live });
+    rows.push({ row: { seat: from, text, sum }, live, by });
   }
 
   function recap(event: GameEvent, after: GameState) {
     const me = store.yourSeat;
-    // The person knows what they decided themselves: nothing of `store.own` makes a row.
-    if (me !== null && event.type === 'tradeAccepted') {
-      if (!store.own.has(event)) swapped(event.trade, after, me);
-      return;
-    }
+    if (me !== null && event.type === 'tradeAccepted') return swapped(event, event.trade, after, me);
     // The stand-in says no for the person.
-    if (me !== null && event.type === 'tradeDeclined' && event.trade.to === me && !store.own.has(event)) {
-      rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
+    if (me !== null && event.type === 'tradeDeclined' && event.trade.to === me) {
+      rows.push({ ...line(me, (sum) => journalLine(event, after, me, sum) ?? ''), by: event });
       return;
     }
     if (me === null || !('seat' in event)) return;
@@ -170,8 +168,9 @@ export function journal(store: Store): Subscriber {
         store.recap = null;
       } else if (event.type === 'turnStarted') {
         announce(after);
-      } else if (STAND_IN.includes(event.type) && !store.own.has((event.type === 'auctionWon' && bid) || event)) {
-        rows.push(line(me, (sum) => journalLine(event, after, me, sum) ?? ''));
+      } else if (STAND_IN.includes(event.type)) {
+        const by = (event.type === 'auctionWon' && bid) || event;
+        rows.push({ ...line(me, (sum) => journalLine(event, after, me, sum) ?? ''), by });
       }
       return;
     }
@@ -220,7 +219,9 @@ export function journal(store: Store): Subscriber {
   function announce(after: GameState) {
     const name = after.seats[store.yourSeat as SeatId]?.name ?? '';
     // The person knows what they did themselves.
-    const told = store.missed ? rows : rows.filter(({ row }) => row.seat !== store.yourSeat);
+    const told = rows.filter(
+      ({ row, by }) => !(by && store.own.has(by)) && (store.missed || row.seat !== store.yourSeat),
+    );
     store.recap = told.map(({ row }) => row);
     if (!store.away) store.heard = [uk.recap.yourTurn(name), ...told.map(({ live }) => `${live}.`)].join(' ');
     if (!store.missed) rows = [];
