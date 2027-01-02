@@ -316,6 +316,12 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
       if (scene) scene.rare = RARE[settings.now.rare] ?? null;
     });
     $effect(() => {
+      // With friends the clock of the person runs: the flight takes none of it, and ends when it begins to.
+      if (store.deadline && store.deadline.seat === store.yourSeat) {
+        due = false;
+        land?.();
+        return;
+      }
       if (!due || !scene || table.asks()) return;
       due = false;
       const board = scene;
