@@ -457,6 +457,9 @@ const summary = $derived(
 
   /* the narrowest phone: the largest cash, the four pieces and the arrow in one line */
   @media (max-width: 380px) {
+    .line {
+      gap: 4px;
+    }
     .order {
       gap: 2px;
     }
