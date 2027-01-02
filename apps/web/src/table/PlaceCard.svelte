@@ -127,13 +127,19 @@ const fit = (_name: string) => (title: HTMLElement) => {
 
 let card = $state<HTMLElement>();
 
-let appeared = false;
+const ready = $derived(view.ready);
+let lost: HTMLElement | null | undefined;
+$effect.pre(() => {
+  if (ready || lost === undefined) return;
+  const at = document.activeElement as HTMLElement;
+  lost = card?.contains(at) ? at : null;
+});
 function focusBuy(button: HTMLElement) {
-  const first = !appeared;
-  appeared = true;
+  const first = lost === undefined;
+  if (first) lost = button;
   // Again when the line is back: a button that was off has lost it.
-  if (!view.ready || document.querySelector('dialog[open]')) return;
-  if (first || focusFree(button)) button.focus({ preventScroll: true });
+  if (!ready || document.querySelector('dialog[open]')) return;
+  if (first || focusFree(button)) lost?.focus({ preventScroll: true });
 }
 
 $effect.pre(() => {
@@ -261,7 +267,8 @@ function key(event: KeyboardEvent) {
         class="primary"
         type="button"
         disabled={!view.ready || sold}
-        onclick={() => {
+        onclick={({ currentTarget }) => {
+          currentTarget.focus({ preventScroll: true });
           onbuy?.();
           view.act({ type: 'buy' });
         }}
@@ -269,7 +276,15 @@ function key(event: KeyboardEvent) {
       >
         {uk.card.buy} <small>{uk.card.buyFor(money(price ?? 0))}{#if view.left?.seat === view.yourSeat}{' · '}<TimeLeft {view} />{/if}</small>
       </button>
-      <button class="quiet" type="button" disabled={!view.ready || sold} onclick={() => view.act({ type: 'decline' })}>
+      <button
+        class="quiet"
+        type="button"
+        disabled={!view.ready || sold}
+        onclick={({ currentTarget }) => {
+          currentTarget.focus({ preventScroll: true });
+          view.act({ type: 'decline' });
+        }}
+      >
         {uk.card.decline}
       </button>
     </div>

@@ -318,6 +318,52 @@ for (const name of ['an open purchase', 'an auction that asks the person']) {
   });
 }
 
+test('a refusal by the keyboard on a silent line is a refusal again when the line is back', async ({
+  page,
+  context,
+}) => {
+  const served = await arrive(page, context, PHASES['an open purchase'] as Phase);
+  const decline = page.getByRole('button', { name: uk.card.decline });
+  await page.keyboard.press('Tab');
+  await expect(decline).toBeFocused();
+  served.is.silent = true;
+  await page.keyboard.press('Enter');
+  await expect(decline).toBeDisabled();
+  await page.clock.runFor(13_000);
+  await expect(bar(page)).toContainText(uk.connection.lost);
+  served.is.silent = false;
+  await back(page);
+  await expect(decline).toBeFocused();
+  expect(served.acts).toEqual([]);
+  await page.clock.runFor(500);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => served.acts).toEqual(['decline']);
+});
+
+for (const held of [true, false]) {
+  const name = held ? 'leaves the focus on the refusal' : 'takes no focus that the card did not have';
+  test(`a line lost for a moment ${name}`, async ({ page, context }) => {
+    const served = await arrive(page, context, PHASES['an open purchase'] as Phase);
+    const decline = page.getByRole('button', { name: uk.card.decline });
+    await page.keyboard.press('Tab');
+    await expect(decline).toBeFocused();
+    if (!held) await decline.blur();
+    await served.cut();
+    await expect(decline).toBeDisabled();
+    served.is.down = false;
+    await expect(async () => {
+      await page.clock.runFor(100);
+      expect(await decline.isEnabled()).toBe(true);
+    }).toPass({ intervals: [0], timeout: 15_000 });
+    await page.clock.runFor(500);
+    if (held) await expect(decline).toBeFocused();
+    else expect((await screen(page)).focus).toBe('the page');
+    await page.keyboard.press('Enter');
+    if (held) await expect.poll(() => served.acts).toEqual(['decline']);
+    else expect(served.acts).toEqual([]);
+  });
+}
+
 // What the page says when there is no line or no game, over every window that asks, with the longest names and sums.
 // `PICTURES=<folder>` keeps a picture of each.
 const pictures = process.env.PICTURES;
