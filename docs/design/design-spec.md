@@ -387,7 +387,7 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 
 | | Supported | Checked by |
 | --- | --- | --- |
-| desktop | the current and the previous version of Chrome, Edge, Firefox, Safari | Playwright's three engines on each pull request, Safari by hand in slice 10 |
+| desktop | the current and the previous version of Chrome, Edge, Firefox, Safari | Playwright: Chromium on each pull request, WebKit and Firefox by `BROWSER` before a release; Safari by hand in slice 10 |
 | phone | Safari on iOS, Chrome on Android, current versions | by hand on one iPhone and one Android phone, in slices 1 and 10 |
 | no WebGL 2 or a lost context | the still board, fully playable | `?nowebgl` and a lost context in a browser run |
 
