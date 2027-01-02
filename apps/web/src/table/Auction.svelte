@@ -236,6 +236,8 @@ const focusTitle = (ask: number) => (node: HTMLElement) => {
   }
   .who {
     margin-top: 3px;
+    /* two long names side by side stay two */
+    padding-inline: 3px;
     font:
       600 16px/1.25 var(--font-label);
   }

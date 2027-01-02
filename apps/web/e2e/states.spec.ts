@@ -1,7 +1,7 @@
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { Scene } from '../src/scene/index.js';
-import { GAME, open, still } from './auctions.js';
+import { GAME, ENDS as LOTS, open, still } from './auctions.js';
 import { faults } from './faults.js';
 import { game, TABLES } from './friends.states.js';
 import { misfits } from './misfits.js';
@@ -120,4 +120,23 @@ test('a lost connection is said once at the gathering table', async ({ page }) =
   await drop();
   await page.clock.runFor(3000);
   await expect(page.getByText('З’єднання втрачено')).toHaveCount(1);
+});
+
+test('two long names of an auction do not run together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await still(page);
+  await open(page, { state: LOTS['won-by-me']?.from as GameState });
+  const names = page.locator('.card .order .who');
+  await expect(names).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  const boxes = await names.evaluateAll((all) =>
+    all.map((name) => {
+      const { paddingLeft, paddingRight } = getComputedStyle(name);
+      const { left, right } = name.getBoundingClientRect();
+      return [left + Number.parseFloat(paddingLeft), right - Number.parseFloat(paddingRight)] as const;
+    }),
+  );
+  for (const [i, [left]] of boxes.entries()) {
+    if (i) expect(left - (boxes[i - 1]?.[1] ?? 0)).toBeGreaterThanOrEqual(4);
+  }
 });
