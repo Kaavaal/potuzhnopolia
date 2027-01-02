@@ -2,7 +2,7 @@
 // ways past the podium, the picture to keep. On the still board where the 3D one proves nothing.
 import { readFile } from 'node:fs/promises';
 import { createGame, evolve, type GameEvent, type GameState, standings } from '@game/rules';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { dev as Dev } from '../dev/scene.js';
 import { ENDS as AUCTIONS, GAME, open, still } from './auctions.js';
 import { ENDS, type End, finished, type Kind, moving, NAMES } from './finales.js';
@@ -450,6 +450,52 @@ test.describe('on the still board, with its motion', () => {
       if (how === 'Esc twice') await page.keyboard.press('Escape');
       else await page.mouse.click(200, 300);
       await expect(title(page)).toHaveCount(0);
+    });
+  }
+
+  // On a phone both lie where the finger that passes the podium is.
+  for (const name of ['Зберегти картку', 'Поділитися']) {
+    test(`a double press past the podium does not press «${name}»`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await still(page);
+      await page.addInitScript(() => {
+        Object.assign(navigator, {
+          canShare: () => true,
+          share: async () => Object.assign(window, { shared: true }),
+        });
+      });
+      let files = 0;
+      page.on('download', () => files++);
+      const room = await open(page, ENDS.wins);
+      const parade = async () => {
+        last(room, ENDS.wins);
+        await expect(skip(page)).toBeVisible();
+        await page.waitForTimeout(500);
+        await expect(title(page)).toHaveCount(0);
+      };
+      const middle = async (part: Locator) => {
+        const box = await part.boundingBox();
+        if (!box) throw new Error('not there');
+        return [box.x + box.width / 2, box.y + box.height / 2] as const;
+      };
+      const button = page.getByRole('button', { name });
+      await parade();
+      const plate = await middle(page.locator('.skip .plate'));
+      await skip(page).click();
+      await expect(title(page)).toBeVisible();
+      await page.locator('dialog').evaluate((node) => Promise.all(node.getAnimations().map((one) => one.finished)));
+      const at = name === 'Поділитися' ? await middle(button) : plate;
+      expect(await button.evaluate((node, [x, y]) => node.contains(document.elementFromPoint(x, y)), at)).toBe(true);
+
+      await page.reload();
+      await page.locator('.players').waitFor();
+      await parade();
+      await page.mouse.dblclick(...at);
+      await expect(title(page)).toBeVisible({ timeout: 1000 });
+      await page.waitForTimeout(1000);
+      await expect(page.locator('.keep button').first()).toHaveText('Зберегти картку');
+      expect(files).toBe(0);
+      expect(await page.evaluate(() => 'shared' in window)).toBe(false);
     });
   }
 

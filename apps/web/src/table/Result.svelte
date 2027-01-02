@@ -223,11 +223,11 @@ const place = (content: HTMLElement) => {
       {/if}
     </div>
     <div class="keep">
-      <button class="quiet" type="button" aria-disabled={making} onclick={save}>
+      <button class="quiet" type="button" aria-disabled={making} onclick={save} {@attach settling()}>
         {making ? uk.result.making : told || uk.result.save}
       </button>
       {#if shares}
-        <button class="quiet" type="button" aria-label={uk.result.share} title={uk.result.share} aria-disabled={making} onclick={share}>
+        <button class="quiet" type="button" aria-label={uk.result.share} title={uk.result.share} aria-disabled={making} onclick={share} {@attach settling()}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 15V3.5M7.500 8 12 3.500 16.500 8M6 12H4.500v8.500h15V12H18" />
           </svg>
