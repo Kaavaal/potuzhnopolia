@@ -276,7 +276,7 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
     troupe.update(Math.min(0.1, Math.max(0, (t - last) / 1000))); if (anims.size || troupe.busy) awake = t; town.frame(t / 1000, alive());
     wdt = reduced() ? 0 : Math.min(0.05, Math.max(0, (t - last) / 1000)); world?.frame(wdt, !rareGap); if (world && easing && !reduced() && visible) ease_(t - last); if (world && ++shadeAt % (phone ? 3 : 1) === 0) renderer.shadowMap.needsUpdate = true;
     steer(wdt || 0.016); placeCam(); fx.frame(); preview(t); end.render(scene, camera); need = false; last = t; frames++; spent += performance.now() - a0;
-    if (anims.size || troupe.busy || glide || hold || alive() || (show && !reduced())) kick();
+    if (anims.size || troupe.busy || glide || hold || alive()) kick();
   }
   let fast = false;
   const anim = (ms, f, shadow = true) => (reduced() || fast ? (f(1), dirty(), Promise.resolve()) : new Promise((done) => { anims.add({ t0: performance.now(), ms, f, done, shadow }); kick(); }));
@@ -371,7 +371,9 @@ export function create(canvas, { tiles, players, colors, me = 0, phone, reduced,
     // the pieces were dealt anew before the first turn
     recast() { players.forEach((p, id) => { if (tokens[id].userData.token === p.token) return; troupe.remove(tokens[id].userData.piece); tokens[id] = piece(p); }); settle(); troupe.finish(); dirty(); },
     // the person may throw by a click on the dice; hop() draws the eye to them
-    set armed(on) { armed = on; }, hop() { return anim(620, (t) => dice.forEach((m, k) => { const u = Math.max(0, Math.min(1, t * 1.25 - k * 0.25)); m.position.y = rest[k].y + Math.abs(Math.sin(u * Math.PI * 2)) * 0.34 * (1 - u * 0.6); })); },
+    set armed(on) { armed = on; },
+    // It comes by itself every few seconds, so it neither wakes a scene that rests nor keeps one awake
+    async hop() { if (!alive()) return; const was = awake; await anim(620, (t) => dice.forEach((m, k) => { const u = Math.max(0, Math.min(1, t * 1.25 - k * 0.25)); m.position.y = rest[k].y + Math.abs(Math.sin(u * Math.PI * 2)) * 0.34 * (1 - u * 0.6); })); awake = was; },
     // for speech: where a piece stands and its head on the screen
     tileOf: (id) => tokens[id].userData.tile,
 head(id) { placeCam(); const o = tokens[id], at = (y, z) => { const p = o.position.clone().add(V3(0, y, z)).project(camera); return [((p.x + 1) / 2) * W0, ((1 - p.y) / 2) * H0]; }, [x, y] = at(0.62 * o.scale.x, 0), [, foot] = at(0, 0.3); return { x, y, foot }; },

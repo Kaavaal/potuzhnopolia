@@ -498,9 +498,25 @@ export const uk = {
     yourTurn: (sum: string, first: boolean) => `Ваша черга: ${first ? 'поставити' : 'підняти до'} ${sum} або пас`,
   },
 
+  camera: {
+    label: 'Відстань камери',
+    further: 'Віддалити',
+    nearer: 'Наблизити',
+    usual: 'Звичний вигляд',
+    skip: 'Пропустити',
+    skipFlight: 'Пропустити політ над країною',
+  },
+
   settings: {
     title: 'Налаштування',
-    about: 'боти, звук',
+    about: 'вигляд, боти, звук',
+    view: 'Вигляд',
+    camera: 'Камера',
+    cameras: { all: 'Усе поле', follow: 'За фішкою', far: 'Здалеку' },
+    light: 'Час доби',
+    lights: { game: 'За грою', day: 'День', evening: 'Вечір' },
+    rare: 'Події світу',
+    rares: { often: 'Часто', seldom: 'Рідко', off: 'Вимкнено' },
     bots: 'Боти',
     speed: 'Швидкість ботів',
     speeds: ['Спокійно', 'Звичайно', 'Швидко', 'Миттєво'],

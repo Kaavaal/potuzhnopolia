@@ -10,10 +10,13 @@ import '../scene/still.css';
 import Auction from './Auction.svelte';
 import BuildBar from './BuildBar.svelte';
 import { offers } from './build.js';
+import CameraButtons from './CameraButtons.svelte';
 import CardWindow from './CardWindow.svelte';
 import ConnectionBar from './ConnectionBar.svelte';
 import ConnectionPlate from './ConnectionPlate.svelte';
+import type { Camera } from './camera.js';
 import Finale from './Finale.svelte';
+import Flight from './Flight.svelte';
 import Gathering from './Gathering.svelte';
 import Gift from './Gift.svelte';
 import { giftOf, giftTold, markGiftTold } from './gift.js';
@@ -45,6 +48,8 @@ let {
   picture,
   gameId,
   switches,
+  camera,
+  flight = null,
 }: {
   view: GameView;
   gameId: string;
@@ -52,6 +57,10 @@ let {
   // scene is.
   picture: ((canvas: HTMLCanvasElement, space: number, floors: number) => () => void) | undefined;
   switches: Switches;
+  // Not there before the 3D board is, nor over the still one.
+  camera?: Camera | undefined;
+  // While the flight that opens the game goes: what ends it.
+  flight?: (() => void) | null;
 } = $props();
 
 const shown = $derived(view.shown);
@@ -203,6 +212,7 @@ const windows = $derived([
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
+export const asks = () => asking !== undefined;
 const holds = $derived(asking?.holds === true);
 $effect(() => {
   if (holds) return view.hold();
@@ -256,8 +266,11 @@ let controls = $state<HTMLElement>();
 const pressMain = () => controls?.querySelector<HTMLButtonElement>('.roll')?.click();
 // Space makes the person's move too, and Enter, while nothing else has the focus. In any other turn they hurry it,
 // and go on to the next one when the button says so.
+// Space is a press when it is let go, if nothing was dragged with it.
+let spaceDown = false;
 function key(event: KeyboardEvent) {
-  const space = event.type === 'keyup' && event.key === ' ';
+  const space = event.type === 'keyup' && event.key === ' ' && spaceDown;
+  if (event.key === ' ') spaceDown = event.type === 'keydown';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
   if ((!space && !enter) || document.activeElement !== document.body) return;
   if (document.querySelector('dialog[open]')) return;
@@ -266,7 +279,7 @@ function key(event: KeyboardEvent) {
 }
 
 // The person may throw the dice, by a press on them too: their name for the hint.
-const throws = $derived(!away && !asking && selected === null && main?.action?.type === 'roll' && !main.off);
+const throws = $derived(!away && !asking && !flight && selected === null && main?.action?.type === 'roll' && !main.off);
 export const thrower = () => (throws && view.yourSeat !== null ? (shown?.seats[view.yourSeat]?.name ?? null) : null);
 export const toss = pressMain;
 
@@ -285,7 +298,7 @@ export function row(seat: SeatId): Element | null {
 }
 export const card = (): Element | null => root.querySelector('.card');
 export const plates = (): Element[] => [
-  ...root.querySelectorAll('.recap, .list, .open > .drop, .build, .controls .quiet:not(.floor)'),
+  ...root.querySelectorAll('.recap, .list, .open > .drop, .build, .home, .pound, .quiet:not(.floor), .roll'),
 ];
 
 let width = $state(0);
@@ -335,6 +348,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   bind:innerHeight={height}
   onkeydown={key}
   onkeyup={key}
+  onpointerdown={() => (spaceDown = false)}
 />
 
 {#snippet present()}
@@ -382,7 +396,11 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   {/if}
 {/snippet}
 
-<div class={['table', { waitable, finale: view.finale }]} style:--zoom={zoom} bind:this={root}>
+<div
+  class={['table', { waitable, finale: view.finale, flying: flight, zooms: camera, moved: camera?.changed }]}
+  style:--zoom={zoom}
+  bind:this={root}
+>
   <!-- until the scene has come the picture of the board lies here, then it goes from under it -->
   <div
     class={['still', 'stage', { ready: picture }]}
@@ -414,13 +432,14 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
             else opened = item;
           }}
         /></div>
+      {#if camera}<div class="camera-area"><CameraButtons {camera} /></div>{/if}
     </div>
   {/if}
 
   <div class="controls" bind:this={controls}>
     <div>
       <ConnectionBar {view} bind:late>
-        {#if (!asking || asking.show === bidding) && main}
+        {#if (!asking || asking.show === bidding) && main && !flight}
           {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
           <MainButton {view} {main} onpress={press} />
@@ -458,13 +477,14 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     {:else if opened === 'rules'}
       <Rules {view} mode={shown.mode} onclose={close} />
     {:else if opened === 'settings'}
-      <Settings {view} {switches} onclose={close} />
+      <Settings {view} {camera} {switches} onclose={close} />
     {/if}
   {/if}
   {#if view.gathering && view.connection !== 'gone' && view.connection !== 'outdated'}
     <Gathering {view} table={view.gathering} {gameId} />
   {/if}
   <ConnectionPlate {view} />
+  {#if flight}<Flight onend={flight} />{/if}
 </div>
 
 <style>
@@ -513,10 +533,10 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
       calc(8px + env(safe-area-inset-left));
     display: grid;
     grid-template:
-      "head head" auto
-      "players players" auto
-      ". ." 1fr
-      ". menu" auto / minmax(0, 1fr) 72px;
+      "head head head" auto
+      "players players players" auto
+      ". . ." 1fr
+      ". camera menu" auto / minmax(0, 1fr) auto 72px;
     gap: 8px 0;
     zoom: var(--zoom);
     pointer-events: none;
@@ -561,11 +581,30 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     display: grid;
     margin: 0 0 4px 8px;
   }
+  .camera-area {
+    grid-area: camera;
+    align-self: end;
+    margin: 0 0 4px 8px;
+  }
+  /* while the camera flies there is only the land */
+  .flying > :is(.ui, .controls, .middle) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .flying :global(.over-labels .behind) {
+    opacity: 0;
+  }
+  .ui,
   .controls {
+    transition: opacity 0.35s;
+  }
+  .controls {
+    /* what the camera buttons take beside it */
+    --beside: 0px;
     position: absolute;
     z-index: 2;
     left: calc(8px + env(safe-area-inset-left));
-    right: calc(88px + env(safe-area-inset-right));
+    right: calc(88px + var(--beside) + env(safe-area-inset-right));
     bottom: calc(8px + env(safe-area-inset-bottom));
     zoom: var(--zoom);
   }
@@ -600,7 +639,14 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     }
   }
 
+  .zooms .controls {
+    --beside: 170px;
+  }
   @media (min-width: 761px) and (max-aspect-ratio: 115/100) {
+    /* the place of the way back is kept, so that nothing beside it moves */
+    .camera-area {
+      width: 162px;
+    }
     .middle > div {
       width: 450px;
     }
@@ -615,11 +661,12 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     }
     .ui {
       right: auto;
-      bottom: auto;
       width: 268px;
       grid-template:
         "head menu" auto
-        "players players" auto / minmax(0, 1fr) 60px;
+        "players players" auto
+        ". ." 1fr
+        "camera camera" auto / minmax(0, 1fr) 60px;
       column-gap: 8px;
     }
     .head {
@@ -638,6 +685,9 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     }
     .menu-area {
       margin: 0;
+    }
+    .camera-area {
+      margin-left: 0;
     }
     .controls {
       left: calc(284px + env(safe-area-inset-left));
@@ -660,6 +710,12 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     }
     .ui {
       top: calc(6px + env(safe-area-inset-top));
+    }
+    .zooms .controls {
+      --beside: 0px;
+    }
+    .moved .controls {
+      --beside: 58px;
     }
     .head {
       gap: 8px;
@@ -699,6 +755,13 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
     .controls > div {
       gap: 4px;
       width: 250px;
+    }
+    /* the rail is full: the way back stands beside it, the right edge is for the cards and the bar of floors */
+    .camera-area {
+      position: fixed;
+      top: calc(6px + env(safe-area-inset-top));
+      left: calc(284px + env(safe-area-inset-left));
+      margin: 0;
     }
     .middle {
       left: auto;

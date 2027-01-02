@@ -19,7 +19,12 @@ afterEach(() => {
 const { start } = recording;
 
 // Writes down every call; `broken` answers in place of one of them.
-function page({ walks = true, broken = {} as Record<string, () => unknown>, loaded = true } = {}) {
+function page({
+  walks = true,
+  light = 'game' as 'game' | 'day' | 'evening',
+  broken = {} as Record<string, () => unknown>,
+  loaded = true,
+} = {}) {
   const calls: unknown[][] = [];
   const board = new Proxy({} as Record<string, unknown>, {
     get: (_, name: string) =>
@@ -30,8 +35,13 @@ function page({ walks = true, broken = {} as Record<string, () => unknown>, load
   }) as unknown as Scene;
   const pace = new Pace();
   const dusk = vi.fn();
-  const page = { loaded };
-  const moves = sceneMoves(pace, { scene: () => (page.loaded ? board : undefined), walks: () => walks, dusk });
+  const page = { loaded, light };
+  const moves = sceneMoves(pace, {
+    scene: () => (page.loaded ? board : undefined),
+    walks: () => walks,
+    light: () => page.light,
+    dusk,
+  });
   const said = (name: string) => calls.filter(([call]) => call === name).map(([, ...given]) => given);
   const hear = (event: GameEvent, shown: GameState = start) => {
     calls.length = 0;
@@ -99,6 +109,29 @@ describe('the scene', () => {
     await hear({ type: 'turnStarted', seat: 1, round: 1 });
     expect([said('day'), said('worldEvent')]).toEqual([[], []]);
     expect(dusk).toHaveBeenLastCalledWith(0);
+  });
+
+  it.each(['long', 'short'] as const)('has morning in the first round of a %s game and evening in the last', (mode) => {
+    const { moves, said } = page();
+    const limit = ROUND_LIMIT[mode];
+    for (const round of [1, (limit + 1) / 2, limit]) moves.snapshot({ ...start, mode, round });
+    expect(said('day').map(([time]) => time)).toEqual([0, 0.5, 1]);
+  });
+
+  it('keeps the light the person has chosen through the rounds, and goes back to the one of the round', async () => {
+    const { hear, said, dusk, moves, calls, page: now } = page();
+    moves.snapshot({ ...start, round: 1 });
+    calls.length = 0;
+    now.light = 'evening';
+    moves.relight();
+    expect(said('day')).toEqual([[1, expect.any(Number)]]);
+    expect(dusk).toHaveBeenLastCalledWith(1);
+    await hear({ type: 'turnStarted', seat: 0, round: 2 }, { ...start, round: 1, turn: 3 });
+    expect(said('day')).toEqual([]);
+    now.light = 'game';
+    calls.length = 0;
+    moves.relight();
+    expect(said('day')).toEqual([[1 / (ROUND_LIMIT[start.mode] - 1), expect.any(Number)]]);
   });
 
   it('plays nothing slowly in a hurry, and is ready to move again after it', async () => {

@@ -1,16 +1,34 @@
 <!-- What the person chooses for this browser, working at once (design-spec.md section 3). The bots wait while it is open. -->
 <script lang="ts">
 import { untrack } from 'svelte';
+import { prefersReducedMotion } from 'svelte/motion';
 import { settings } from '../game/settings.svelte.js';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
+import type { Camera } from './camera.js';
 import Panel from './Panel.svelte';
 import type { Switches } from './switches.js';
 
-let { view, switches, onclose }: { view: GameView; switches: Switches; onclose: () => void } = $props();
+let {
+  view,
+  camera,
+  switches,
+  onclose,
+}: {
+  view: GameView;
+  // Not there over the still board: it has no camera, one light and no events.
+  camera: Camera | undefined;
+  switches: Switches;
+  onclose: () => void;
+} = $props();
 
 const now = $derived(settings.now);
 const friends = $derived((view.shown?.seats.filter((seat) => seat.kind === 'human').length ?? 1) > 1);
+
+const { cameras, lights, rares } = uk.settings;
+type Names = Record<string, string>;
+// Without a piece of one's own there is nothing to go with.
+const modes = $derived<Names>(camera?.follows ? cameras : { all: cameras.all, far: cameras.far });
 
 // The talk keeps its silence itself.
 let quiet = $state(untrack(() => switches.quiet()));
@@ -25,12 +43,23 @@ const louder = (bus: 'fx' | 'city', volume: number) =>
 const percent = (volume: number) => (volume ? `${volume}%` : uk.settings.silent);
 </script>
 
-{#snippet choice(label: string, options: string[], chosen: number, pick: (at: number) => void, why?: string)}
-  <p id="settings-after">{label}</p>
-  <div class="choice" role="group" aria-labelledby="settings-after" aria-describedby={why && 'why'}>
-    {#each options as option, at}
-      <button type="button" aria-pressed={at === chosen} disabled={!!why && at !== chosen} onclick={() => pick(at)}>
-        {option}
+{#snippet choice<T extends string>(
+  label: string,
+  options: Partial<Record<T, string>>,
+  chosen: T,
+  pick: (value: T) => void,
+  why?: string,
+)}
+  <p>{label}</p>
+  <div class="choice" role="group" aria-label={label} aria-describedby={why && 'why'}>
+    {#each Object.entries(options) as [value, name] (value)}
+      <button
+        type="button"
+        aria-pressed={value === chosen}
+        disabled={!!why && value !== chosen}
+        onclick={() => pick(value as T)}
+      >
+        {name}
       </button>
     {/each}
   </div>
@@ -55,6 +84,38 @@ const percent = (volume: number) => (volume ? `${volume}%` : uk.settings.silent)
 
 <Panel title={uk.settings.title} {view} {onclose}>
   <div class="settings">
+    {#if camera}
+      <section aria-labelledby="settings-view">
+        <h3 id="settings-view">{uk.settings.view}</h3>
+        <div class="row">
+          <span class="ic">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4" /></svg>
+          </span>
+          <div>{@render choice(uk.settings.camera, modes, camera.mode, camera.choose)}</div>
+        </div>
+        <div class="row">
+          <span class="ic">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"
+              />
+            </svg>
+          </span>
+          <div>{@render choice(uk.settings.light, lights, now.light, (light) => settings.set({ light }))}</div>
+        </div>
+        <!-- with reduced motion nothing happens in the world -->
+        {#if !prefersReducedMotion.current}
+          <div class="row">
+            <span class="ic">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3c4 0 6 2.5 6 6 0 3-3 5-4.500 7h-3C9 14 6 12 6 9c0-3.500 2-6 6-6zM10 20h4" />
+              </svg>
+            </span>
+            <div>{@render choice(uk.settings.rare, rares, now.rare, (rare) => settings.set({ rare }))}</div>
+          </div>
+        {/if}
+      </section>
+    {/if}
     <section aria-labelledby="settings-bots">
       <h3 id="settings-bots">{uk.settings.bots}</h3>
       <div class="row">
@@ -79,9 +140,9 @@ const percent = (volume: number) => (volume ? `${volume}%` : uk.settings.silent)
           </div>
           {@render choice(
             uk.settings.after,
-            [uk.settings.goOn, uk.settings.wait],
-            now.wait && !friends ? 1 : 0,
-            (at) => settings.set({ wait: at === 1 }),
+            { on: uk.settings.goOn, wait: uk.settings.wait },
+            now.wait && !friends ? 'wait' : 'on',
+            (value) => settings.set({ wait: value === 'wait' }),
             friends ? uk.settings.friends : undefined,
           )}
         </div>
@@ -182,7 +243,7 @@ const percent = (volume: number) => (volume ? `${volume}%` : uk.settings.silent)
     font-weight: 600;
     font-size: 15px;
   }
-  .choice button:hover:not(:disabled) {
+  .choice button:hover:not(:disabled, [aria-pressed="true"]) {
     background: var(--color-surface);
   }
   .choice button[aria-pressed="true"] {

@@ -6,7 +6,16 @@ const yesNo = (value: unknown) => typeof value === 'boolean';
 const whole = (least: number, most: number) => (value: unknown) =>
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
 
+type Camera = 'all' | 'follow' | 'far';
+const oneOf = (values: readonly string[]) => (value: unknown) => values.includes(value as string);
+
 const DEFAULTS = {
+  // «Усе поле», «За фішкою», «Здалеку»; nothing chosen yet: the device says.
+  camera: null as Camera | null,
+  // «За грою», «День», «Вечір».
+  light: 'game' as 'game' | 'day' | 'evening',
+  // «Події світу»: «Часто», «Рідко», «Вимкнено».
+  rare: 'often' as 'often' | 'seldom' | 'off',
   // «Спокійно», «Звичайно», «Швидко», «Миттєво».
   speed: 1,
   // «Чекати на мене».
@@ -19,6 +28,9 @@ const DEFAULTS = {
 export type Values = typeof DEFAULTS;
 
 const FITS: Record<keyof Values, (value: unknown) => boolean> = {
+  camera: oneOf(['all', 'follow', 'far']),
+  light: oneOf(['game', 'day', 'evening']),
+  rare: oneOf(['often', 'seldom', 'off']),
   speed: whole(0, 3),
   wait: yesNo,
   sound: yesNo,
