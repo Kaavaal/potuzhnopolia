@@ -9,14 +9,14 @@ export const misfits = (page: Page, phone: boolean) =>
     const name = (node: Element) =>
       (node.getAttribute('aria-label') ?? node.textContent?.trim().replace(/\s+/g, ' ') ?? '').slice(0, 30);
     if ((document.scrollingElement?.scrollWidth ?? 0) > innerWidth) found.push('the page scrolls sideways');
-    for (const part of scope.querySelectorAll<HTMLElement>('button, .card, .plate, [role="alert"]')) {
+    for (const part of scope.querySelectorAll<HTMLElement>('button, input, .card, .plate, [role="alert"]')) {
       const box = part.getBoundingClientRect();
       if (!box.width || !part.checkVisibility({ visibilityProperty: true })) continue;
       const scrolls = part.closest('.pane, .goods, .build ul, dialog, main');
       const low = scrolls ? scrolls.scrollHeight > scrolls.clientHeight + 1 : false;
       if (box.left < -0.5 || box.right > innerWidth + 0.5) found.push(`out at the side: ${name(part)}`);
       if (!low && (box.top < -0.5 || box.bottom > innerHeight + 0.5)) found.push(`out of the window: ${name(part)}`);
-      if (!part.matches('button')) continue;
+      if (!part.matches('button, input')) continue;
       if (phone && (box.width < 43.5 || box.height < 43.5)) {
         found.push(`small: ${name(part)} ${Math.round(box.width)}x${Math.round(box.height)}`);
       }

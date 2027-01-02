@@ -11,6 +11,7 @@ import { faults } from './faults.js';
 import { ENDS, finished } from './finales.js';
 import { game, MOMENTS, snapshot, TABLES, table } from './friends.states.js';
 import { misfits } from './misfits.js';
+import { table as traders, open as trading } from './trades.js';
 import { moment, showing } from './windows.helpers.js';
 
 declare const opened: { scene: Scene; view: { shown: GameState } };
@@ -206,6 +207,24 @@ for (const [width, height] of [
     await expect.soft.poll(() => misfits(page, true), 'the result').toEqual([]);
     await page.goto('/');
     expect(await misfits(page, true), 'the start').toEqual([]);
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+  [844, 390],
+] as const) {
+  test(`the sliders of a trade and of the settings take a finger at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const item of ['Обмін', /Налаштування/]) {
+      await page.unrouteAll();
+      await trading(page, traders());
+      await page.keyboard.press('m');
+      await page.getByRole('menuitem', { name: item }).click();
+      await expect(page.getByRole('dialog').getByRole('slider').first()).toBeAttached();
+      await expect.soft.poll(() => misfits(page, true), `${item}`).toEqual([]);
+    }
   });
 }
 

@@ -495,8 +495,7 @@ const misfits = (page: Page) =>
       const seen = !scroller || (y > scroller.top && y < scroller.bottom);
       // An offer of many places scrolls under its two buttons, which are always in sight.
       if (seen && !button.contains(document.elementFromPoint(x, y))) found.push(`covered ${name(button)}`);
-      const least = button.matches('input') ? [44, 24] : [44, 44];
-      if (phone && (at.width < (least[0] ?? 0) - 0.5 || at.height < (least[1] ?? 0) - 0.5))
+      if (phone && (at.width < 43.5 || at.height < 43.5))
         found.push(`small ${Math.round(at.width)}x${Math.round(at.height)} ${name(button)}`);
     }
     return [...new Set(found)];
