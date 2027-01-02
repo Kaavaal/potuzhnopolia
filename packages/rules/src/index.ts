@@ -29,6 +29,6 @@ export {
   rentFor,
   standings,
 } from './queries.js';
-export { canTrade, tradeAnswer } from './trade.js';
+export { canTrade, tradeAllowed, tradeAnswer } from './trade.js';
 export type * from './types.js';
 export { IllegalAction } from './types.js';
