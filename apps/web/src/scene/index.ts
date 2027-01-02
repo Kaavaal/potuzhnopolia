@@ -125,6 +125,7 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
     look = still();
     look.setFast(fast);
     look.armed = armed;
+    options.onLost?.();
     if (!podium) return;
     void look.party.start(...podium.stands);
     look.party.skip();
@@ -195,7 +196,8 @@ export async function loadScene(options: SceneOptions): Promise<Scene> {
       const before = fast;
       own.setFast(true);
       state.seats.forEach((s, seat) => {
-        if (!s.bankrupt) void own.jump(seat, s.position);
+        // A piece that stands right is left alone: a jump of the own one takes the camera from where the person has it.
+        if (!s.bankrupt && look.tileOf(seat) !== s.position) void own.jump(seat, s.position);
       });
       own.setFast(true); // once more: it also turns the pieces as they stand on their new spaces
       if (state.dice) own.showDice(state.dice);

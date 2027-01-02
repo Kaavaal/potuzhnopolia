@@ -215,7 +215,6 @@ test('a snapshot in the middle of a ride keeps the camera on the new space', asy
 });
 
 for (const [name, act] of [
-  ['a snapshot', () => dev.scene?.reset(dev.state)],
   ['a ride', () => dev.scene?.move(0, [12])],
   ['a tow', () => dev.scene?.tow(0)],
 ] as const) {
@@ -232,6 +231,19 @@ for (const [name, act] of [
     expect(after.tz).toBeCloseTo(before.tz ?? 0, 3);
   });
 }
+
+test('a snapshot with the own piece where it stands leaves the camera to the person', async ({ page }) => {
+  await open(page, '?view=follow');
+  await page.evaluate(() => dev.scene?.pan(1, 1));
+  const moved = await camera(page);
+  await page.evaluate(() => dev.scene?.reset(dev.state));
+  expect(await camera(page)).toEqual(moved);
+  await page.evaluate(() => dev.scene?.reveal(30));
+  const visit = await camera(page);
+  expect(visit).toMatchObject({ visit: true });
+  await page.evaluate(() => dev.scene?.reset(dev.state));
+  expect(await camera(page)).toEqual(visit);
+});
 
 test('in fast mode a tow is over at once', async ({ page }) => {
   await open(page, '?empty');
