@@ -376,8 +376,8 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 - every control is a `button`, a slider or a menu item, reachable by Tab in reading order; focus is always visible and comes back
   when a window closes. M opens the menu, arrows walk in it. When the button that has the focus goes, the focus goes to the one
   beside it in the window, never to a text field, which would open the keyboard of a phone, else to the title of the window,
-  without a window to the main button, which keeps it, dimmed, while the bots play. Only a person who has used Tab gets it so: for
-  the others Space and Enter press the main button from anywhere
+  without a window to the main button, which keeps it, dimmed, while the bots play. Outside a window only a person who has used
+  Tab gets it so: for the others Space and Enter press the main button from anywhere
 - what gets the focus so in a window takes no key for 0.45 s, nor one that is still held: a double or a held Enter was meant for
   the button that went
 - the board is a picture for assistive technology (`role="img"`, «Ігрове поле навколо міста»); everything it shows is also in the standings, the
