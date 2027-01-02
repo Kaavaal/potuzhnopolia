@@ -272,7 +272,7 @@ five states:
 | --- | --- | --- |
 | connecting | open the socket, say `hello { token, after, rules }` | the first time «Завантажуємо гру…», else nothing for 2 s |
 | live | batches go to the queue, `act` is allowed | the game |
-| lost | the socket closed or `pong` did not come: again after 0.5, 1, 2, 4, then every 8 s, at once when the browser is `online` or the tab is seen again | after 2 s the bar «З’єднання втрачено, відновлюємо…» in place of the main button, but not while the queue is played nor after the end; the buttons that act are off |
+| lost | the socket closed, or `pong` or the answer to a message did not come in 10 s: again after 0.5, 1, 2, 4, then every 8 s, at once when the browser is `online` or the tab is seen again | after 2 s the bar «З’єднання втрачено, відновлюємо…» in place of the main button, but not while the queue is played nor after the end; the buttons that act are off |
 | gone | 404 | «Такої гри немає» |
 | outdated | `refused` with `outdated`: the room has newer rules. Nothing is retried; the page reloads once | «Гра оновилася. Перезавантажте сторінку.» with «Оновити», when one reload was not enough |
 

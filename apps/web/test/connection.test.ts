@@ -105,6 +105,19 @@ describe('connection', () => {
     expect(room.sockets).toHaveLength(2);
   });
 
+  it('leaves a line on which an action gets no answer, without waiting for the next ping', async () => {
+    const { room, states, connection } = page();
+    room.accept();
+    connection.send({ type: 'act', version: 0, action: { type: 'roll' } });
+    await vi.advanceTimersByTimeAsync(9999);
+    room.publish();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(states).toEqual(['live']);
+    connection.send({ type: 'act', version: room.version(), action: { type: 'roll' } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(states).toEqual(['live', 'lost']);
+  });
+
   it('ignores a socket it has left', async () => {
     const { room, messages, states } = page();
     room.accept();

@@ -120,6 +120,8 @@ export function connect(options: ConnectionOptions) {
     send(message: ClientMessage): boolean {
       if (!live || !socket) return false;
       socket.send(JSON.stringify(message));
+      // The room answers each one.
+      expectAnswer();
       return true;
     },
     // Something was missed: close and say hello again.
