@@ -76,7 +76,6 @@ export function toggled(deal: Trade, side: Side, space: number): Trade {
 
 export interface Good {
   space: number;
-  price: number;
   floors: number;
   // False: its district has floors.
   trades: boolean;
@@ -100,7 +99,6 @@ export function goodsOf(shown: GameState, deal: Trade, side: Side) {
       const trades = free.includes(space);
       return {
         space,
-        price: (BOARD[space] as Space).price ?? 0,
         floors: shown.deeds[space]?.floors ?? 0,
         trades,
         chosen: deal[side].deeds.includes(space),
@@ -120,12 +118,18 @@ function helper(shown: GameState, deal: Trade) {
   const { from, give, take } = deal;
   const collects = (one: Trade) => wholeGroups(dealt(shown, one), from, take.deeds).length;
   const sets = collects(deal);
+  const net = give.cash - take.cash;
   return tradable(shown, from)
     .filter((space) => !give.deeds.includes(space) && wholeGroups(shown, from, [space]).length === 0)
     .map((space) => {
-      const more = withNet({ ...deal, give: { ...give, deeds: [...give.deeds, space] } }, 0);
+      const more = { ...deal, give: { ...give, deeds: [...give.deeds, space] } };
       const { need } = tradeAnswer(shown, more);
-      return { space, need, deal: withNet(more, need), cost: ((BOARD[space] as Space).price ?? 0) + need };
+      return {
+        space,
+        need,
+        deal: withNet(more, Math.max(net, need)),
+        cost: ((BOARD[space] as Space).price ?? 0) + need,
+      };
     })
     .filter((one) => one.need <= seatOf(shown, from).cash && collects(one.deal) === sets)
     .sort((a, b) => a.cost - b.cost)[0];
@@ -191,7 +195,8 @@ export function verdict(shown: GameState, deal: Trade, sum: Sum, away = false): 
     return { ...no, say: words.short(they, sum(short)), more: outcome(need), help: step(label) };
   }
   const place = helper(shown, deal);
-  const added = place && list([uk.spaceAcc(spaceOf(place.space).id), ...(place.need > 0 ? [sum(place.need)] : [])]);
+  const pays = place ? place.deal.give.cash - give.cash : 0;
+  const added = place && list([uk.spaceAcc(spaceOf(place.space).id), ...(pays > 0 ? [sum(pays)] : [])]);
   return {
     ...no,
     say: words.needs(they, sum(need)),
