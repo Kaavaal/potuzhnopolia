@@ -2,7 +2,7 @@
      words on it, the toasts and the hint are not here: openGame.svelte.ts puts them in and asks this one what it needs. -->
 <script lang="ts">
 import { type Mode, ROUND_LIMIT, type SeatId } from '@game/rules';
-import { tick, untrack } from 'svelte';
+import { flushSync, tick, untrack } from 'svelte';
 import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import type { Box } from '../over/spot.js';
@@ -268,6 +268,8 @@ const main = $derived(
 );
 
 function press() {
+  // The keyboard is still on it: as with no focus at all, the key ends what moves.
+  if (main?.off) return view.hurry();
   selected = null;
   if (opened === 'tour') opened = null;
   if (main?.kind === 'move' && main.action) view.act(main.action);
@@ -288,11 +290,40 @@ function key(event: KeyboardEvent) {
   const space = event.type === 'keyup' && event.key === ' ' && spaceDown;
   if (event.key === ' ' && !event.repeat) spaceDown = event.type === 'keydown';
   const enter = event.type === 'keydown' && event.key === 'Enter' && !event.repeat;
-  if ((!space && !enter) || document.activeElement !== document.body) return;
+  // The title of a window has the focus only so that the keyboard is there: it takes no key.
+  if ((!space && !enter) || !document.activeElement?.matches('body, h2')) return;
   if (document.querySelector('dialog[open]')) return;
   if (main?.kind === 'next' || (main?.kind === 'move' && !main.off)) pressMain();
   else view.hurry();
 }
+
+// Where the keyboard is, and where it was outside the card that asks. A card, a window or a button that goes takes the
+// focus with it: then it is where it was, or on the main button, which comes anew. Who plays with no focus, by Space and
+// Enter alone, or by the mouse, stays so.
+let focused: Element | null = null;
+let home: Element | null = null;
+// It is, or was, on the main button.
+let held = $state(false);
+function keep({ target }: FocusEvent) {
+  if (!(target instanceof Element) || !target.matches(':focus-visible') || target.closest('dialog')) return;
+  focused = target;
+  if (!target.closest('.ui, .controls, .recap')) return;
+  home = target;
+  held = target.matches('.roll');
+}
+$effect(() => {
+  void [shown, asking?.show, main?.kind, main?.off, view.ready, view.recap, selected];
+  void tick().then(() => {
+    if (!home || document.activeElement !== document.body || document.querySelector('dialog[open]')) return;
+    // Tab has left the page.
+    if (focused?.isConnected && !(focused as HTMLButtonElement).disabled) return;
+    if (!home.isConnected || home.matches(':disabled')) held = true;
+    // The main button may still be off.
+    flushSync();
+    const there = held ? controls?.querySelector('.roll') : home;
+    (there as HTMLElement | undefined)?.focus({ preventScroll: true });
+  });
+});
 
 // The person may throw the dice, by a press on them too: their name for the hint.
 const throws = $derived(
@@ -402,7 +433,12 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   bind:innerHeight={height}
   onkeydown={key}
   onkeyup={key}
-  onpointerdown={() => (spaceDown = false)}
+  onpointerdown={() => {
+    spaceDown = false;
+    home = null;
+    held = false;
+  }}
+  onfocusin={keep}
 />
 
 {#snippet present()}
@@ -458,7 +494,8 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
   <!-- until the scene has come the picture of the board lies here, then it goes from under it -->
   <div
     class={['still', 'stage', { ready: picture }]}
-    aria-hidden="true"
+    role="img"
+    aria-label={uk.board}
     inert={touring}
     bind:this={board}
     style:--left={pad && `${pad.left}px`}
@@ -499,7 +536,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
         {#if (!asking || asking.show === bidding) && main && !flight}
           {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
-          <MainButton {view} {main} onpress={press} />
+          <MainButton {view} {main} {held} onpress={press} />
         {/if}
       </ConnectionBar>
     </div>

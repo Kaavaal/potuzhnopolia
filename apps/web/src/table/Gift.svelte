@@ -15,10 +15,10 @@ let { view, shown, gift, onclose }: { view: GameView; shown: GameState; gift: Gi
 const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
 </script>
 
-<Window labelledby="gift-title" {onclose}>
+<Window labelledby="gift-title" describedby="gift-mine gift-third" {onclose}>
   <div class="gift">
     <h2 id="gift-title">{uk.gift.title(uk.groups[gift.district] as string)}</h2>
-    <ul class="mine">
+    <ul class="mine" id="gift-mine">
       {#each gift.places as space (space)}
         <li>
           <span class="pic" style:background-position="{((space % 8) / 7) * 100}% {(Math.floor(space / 8) / 4) * 100}%"
@@ -27,7 +27,7 @@ const seat = (id: number) => shown.seats[id] as GameState['seats'][number];
         </li>
       {/each}
     </ul>
-    <p>{uk.gift.third(placeName(gift.third))}</p>
+    <p id="gift-third">{uk.gift.third(placeName(gift.third))}</p>
     <ul class="others">
       {#each gift.others as other (other.seat)}
         <li data-seat={other.seat}>

@@ -273,10 +273,10 @@ test('Esc closes the window over a card and not the card under it', async ({ pag
   await item(page, 'Місця').click();
   await filter(page, 'Вільні 11').click();
   await tile(page, 3).focus();
-  // A friend buys the place that has the focus: its tile goes, and the key then goes to the page, not to the window.
+  // A friend buys the place that has the focus: its tile goes, and the focus stays in the window.
   say([{ type: 'deedBought', seat: 3, space: 3, price: 800_000 }]);
   await expect(tile(page, 3)).toHaveCount(0);
-  await expect(page.locator('body')).toBeFocused();
+  await expect(places(page).getByRole('heading', { name: 'Місця' })).toBeFocused();
   await esc(page);
   await expect(places(page)).toHaveCount(0);
   await expect(card).toBeVisible();

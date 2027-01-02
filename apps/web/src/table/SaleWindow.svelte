@@ -2,10 +2,10 @@
 <script lang="ts">
 import type { GameState } from '@game/rules';
 import type { GameView, Sale } from '../game/view.js';
-import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Window from './Window.svelte';
 
@@ -17,23 +17,23 @@ const others = $derived(
 );
 </script>
 
-<Window labelledby="sale-title">
+<Window labelledby="sale-title" describedby="sale-why sale-rows sale-paid">
   <div class="sale">
     <h2 id="sale-title">
       {sale.bankrupt === null ? uk.sale.title : uk.sale.bankruptTitle(sale.bankrupt)}
     </h2>
-    <p>{sale.bankrupt === null ? uk.sale.missing(money(sale.missing)) : uk.sale.notEnough}</p>
+    <p id="sale-why"><Sum say={(sum) => (sale.bankrupt === null ? uk.sale.missing(sum(sale.missing)) : uk.sale.notEnough)} /></p>
     {#if sale.rows.length}
-      <ul>
+      <ul id="sale-rows">
         {#each sale.rows as row}
           <li>
             <span>{row.floor ? uk.sale.floor(placeName(row.space), row.floor) : placeName(row.space)}</span>
-            <b>+{money(row.amount)}</b>
+            <b><Sum say={(sum) => `+${sum(row.amount)}`} /></b>
           </li>
         {/each}
       </ul>
     {/if}
-    {#if sale.bankrupt === null}<p>{uk.sale.paid(money(sale.paid), money(sale.left))}</p>{/if}
+    {#if sale.bankrupt === null}<p id="sale-paid"><Sum say={(sum) => uk.sale.paid(sum(sale.paid), sum(sale.left))} /></p>{/if}
     <div class="go">
       <TimeLeft {view} line />
       <button class="primary" type="button" data-focus onclick={() => view.closeSale()} {@attach settling()}>

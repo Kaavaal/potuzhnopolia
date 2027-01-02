@@ -1,11 +1,25 @@
 <!-- The one yellow button: what mainButton() says, pressed. -->
 <script lang="ts">
+import { JAIL_FINE } from '@game/rules';
 import type { GameView } from '../game/view.js';
+import { uk } from '../i18n/uk.js';
 import type { Main } from './mainButton.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 
-let { view, main, onpress }: { view: GameView; main: Main; onpress: () => void } = $props();
+let {
+  view,
+  main,
+  held = false,
+  onpress,
+}: {
+  view: GameView;
+  main: Main;
+  // The keyboard is on it: then it is only said to be off, so that the focus is not lost.
+  held?: boolean;
+  onpress: () => void;
+} = $props();
 
 // A string, not `main` itself: that one is new with every event, and the wait would begin again with each.
 const changes = $derived(main.label + main.off);
@@ -14,7 +28,9 @@ const changes = $derived(main.label + main.off);
 <button
   class="roll {main.kind}"
   type="button"
-  disabled={main.off}
+  disabled={main.off && !held}
+  aria-disabled={(main.off && held) || undefined}
+  aria-describedby="pound"
   onclick={onpress}
   {@attach settling(changes)}
 >
@@ -31,7 +47,9 @@ const changes = $derived(main.label + main.off);
     </svg>
   {/if}
   <span class="words">
-    <span class="label">{main.label}</span>
+    <span class="label">
+      {#if main.action?.type === 'payFine'}<Sum say={(sum) => uk.button.payAndRoll(sum(JAIL_FINE))} />{:else}{main.label}{/if}
+    </span>
     {#if main.seat !== undefined && view.left?.seat === main.seat}
       <span class="wait">{main.kind === 'friend' ? '· ' : ''}<TimeLeft {view} seat={main.seat} /></span>
     {/if}
@@ -88,14 +106,15 @@ const changes = $derived(main.label + main.off);
     font-weight: 500;
     white-space: nowrap;
   }
-  .roll:hover:not(:disabled) {
+  .roll:hover:not(:disabled, [aria-disabled]) {
     background: var(--color-action-hover);
   }
-  .roll:active:not(:disabled) {
+  .roll:active:not(:disabled, [aria-disabled]) {
     transform: translateY(4px);
     box-shadow: none;
   }
-  .roll:disabled {
+  .roll:disabled,
+  .roll[aria-disabled] {
     background: var(--color-disabled);
     border-color: var(--color-text-muted);
     color: var(--color-text-muted);
@@ -112,11 +131,11 @@ const changes = $derived(main.label + main.off);
     stroke: var(--color-border);
     stroke-width: 2;
   }
-  .skip:not(:disabled) {
+  .skip:not(:disabled, [aria-disabled]) {
     background: var(--color-text);
     color: var(--color-surface);
   }
-  .skip:hover:not(:disabled) {
+  .skip:hover:not(:disabled, [aria-disabled]) {
     background: color-mix(in srgb, var(--color-text) 85%, var(--color-surface));
   }
   .skip::after {
@@ -127,7 +146,8 @@ const changes = $derived(main.label + main.off);
     background: var(--color-accent);
     clip-path: polygon(0 0, 45% 50%, 45% 0, 100% 50%, 45% 100%, 45% 50%, 0 100%);
   }
-  .skip:disabled::after {
+  .skip:disabled::after,
+  .skip[aria-disabled]::after {
     background: var(--color-text-muted);
   }
   @media (max-width: 599.98px), (min-height: 500.02px) and (not ((min-width: 961px) and (min-aspect-ratio: 115/100))) {

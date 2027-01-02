@@ -8,6 +8,7 @@ import { uk } from '../i18n/uk.js';
 import CashStepper from './CashStepper.svelte';
 import { placeName } from './places.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 import TradeTile from './TradeTile.svelte';
@@ -55,8 +56,8 @@ const spoken = $derived(verdict(shown, deal, inFull, away));
 const first = space ?? goods.take.flatMap((group) => group.goods).find((good) => good.trades)?.space;
 
 const nameOf = (which: Side) => (which === 'take' ? uk.trade.want : uk.trade.give);
-const chosen = (which: Side) =>
-  [...deal[which].deeds.map(placeName), ...(deal[which].cash ? [money(deal[which].cash)] : [])].join(' + ') ||
+const chosen = (which: Side) => (sum: (amount: number) => string) =>
+  [...deal[which].deeds.map(placeName), ...(deal[which].cash ? [sum(deal[which].cash)] : [])].join(' + ') ||
   uk.trade.nothingYet;
 
 function choose(id: SeatId) {
@@ -100,7 +101,7 @@ function send() {
   <div class="sides" role="group" aria-label={uk.trade.sides}>
     {#each SIDES as which (which)}
       <button type="button" aria-pressed={side === which} onclick={() => (side = which)}>
-        {nameOf(which)}<small>{chosen(which)}</small>
+        {nameOf(which)}<small><Sum say={chosen(which)} /></small>
       </button>
     {/each}
   </div>
@@ -108,7 +109,7 @@ function send() {
   <div class="columns">
     {#each columns as { which, holder, they } (which)}
       <section class={{ on: side === which }} aria-labelledby="trade-{which}">
-        <h3><span id="trade-{which}">{nameOf(which)}</span><small>{uk.trade.has(they, money(holder.cash))}</small></h3>
+        <h3><span id="trade-{which}">{nameOf(which)}</span><small><Sum say={(sum) => uk.trade.has(they, sum(holder.cash))} /></small></h3>
         <!-- another player has another list, from its top -->
         {#key holder.id}
           <div class="goods">
@@ -168,7 +169,7 @@ function send() {
       onclick={() => answer.help && (deal = answer.help.deal)}
       {@attach settling(answer.accepts)}
     >
-      {answer.help?.label ?? uk.trade.clear}
+      <Sum say={(sum) => (sum === money ? answer : spoken).help?.label ?? uk.trade.clear} />
     </button>
     <button
       class={answer.send === 'anyway' ? 'quiet' : 'primary'}

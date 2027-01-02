@@ -82,6 +82,8 @@ const short: Record<string, string> = { uz: 'Залізниця', subs: 'Під�
 
 export const uk = {
   title: 'Потужнополія',
+  // Of the picture, for a screen reader.
+  board: 'Ігрове поле навколо міста',
   defaultName: 'Магнат',
 
   spaces,

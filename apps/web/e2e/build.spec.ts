@@ -251,7 +251,7 @@ test('the window of a forced sale lists the floors before the places', async ({ 
   const table = await room(page, state);
   table.act({ type: 'roll' });
   await page.clock.runFor(30_000);
-  const rows = await page.locator('dialog li span').allInnerTexts();
+  const rows = await page.locator('dialog li > span').allInnerTexts();
   expect(rows.slice(0, 7)).toEqual([
     'Пузата Хата, поверх 2',
     'Львівські круасани, поверх 2',

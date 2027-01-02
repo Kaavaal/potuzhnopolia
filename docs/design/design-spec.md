@@ -234,7 +234,8 @@ What it holds, top to bottom:
 - **keyboard**: each time the person is asked focus goes to the title of the window, Tab to «Підняти», then «Пас», and stays inside. Esc does not pass. A press
   in the first 0.3 s after the buttons wake up does nothing, so a key held from the turn before cannot bid
 - **screen reader**: a dialog named «Аукціон, {place}»; the live region says «{Name} ставить 1 150 000 гривень», «{Name} пасує», «Ваша
-  черга: підняти до 1 350 000 гривень або пас», before the first bid «Ваша черга: поставити 950 000 гривень або пас»
+  черга: підняти до 1 350 000 гривень або пас», before the first bid «Ваша черга: поставити 950 000 гривень або пас». What
+  happens at one moment is one message: «Пампушка пасує. Ваша черга: …»
 - the journal gets one line for the result; the recap too when the person was not in at the end
 
 ## 9. Building (new)
@@ -372,12 +373,19 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 ## 14. Accessibility
 
 - every control is a `button`, a slider or a menu item, reachable by Tab in reading order; focus is always visible and comes back
-  when a window closes. M opens the menu, arrows walk in it
-- the board is a picture for assistive technology (`role="img"` with a label); everything it shows is also in the standings, the
+  when a window closes. M opens the menu, arrows walk in it. When the button that has the focus goes, the focus goes to the one
+  beside it in the window, without a window to the main button, which keeps it, dimmed, while the bots play. Only a person who has
+  used Tab gets it so: for the others Space and Enter press the main button from anywhere
+- the board is a picture for assistive technology (`role="img"`, «Ігрове поле навколо міста»); everything it shows is also in the standings, the
   places window, the card and the journal. Labels over the board are hidden from it
-- news go to one polite live region, bot talk to its own; both in full sums
-- a window that asks takes focus and keeps Tab inside. When a lost line is back, a purchase gives the focus to the button that
-  had it and an auction to its title, but neither takes it from what the person has opened meanwhile
+- news go to one polite live region, bot talk to its own; both in full sums. Where the screen has a short sum a screen reader gets
+  the full one. What happens at one moment is said in one piece, because a region that changes twice at once is read twice or not
+  at all: the throw with the place it led to, what the seats did in an auction with the next question or the result
+- at «Швидко» the live region says only what concerns the person, how an auction ended and who went bankrupt; the rest comes with
+  the recap. The recap repeats nothing that was already said
+- a window that asks takes focus and keeps Tab inside. What it is about is its description, so it is heard when it opens and not
+  once more in the live region. When a lost line is back, a purchase gives the focus to the button that had it and an auction to
+  its title, but neither takes it from what the person has opened meanwhile
 - colour never carries meaning alone: an owner has a shape and a sign, a gain a plus, a district a name
 - alone no decision has a time limit, in an auction either. With friends it has (section 18); the live region says when 15 seconds
   are left

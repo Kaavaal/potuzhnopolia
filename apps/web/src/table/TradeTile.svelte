@@ -5,6 +5,7 @@ import { bare, inFull } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { placeName } from './places.js';
+import Sum from './Sum.svelte';
 import Token from './Token.svelte';
 
 let {
@@ -64,7 +65,7 @@ const fit = (_name: string) => (word: HTMLElement) => {
   {#if floors}<span class="floors">{uk.card.floors(floors)}</span>{/if}
   <b {@attach fit(name)}>{name}</b>
   <span class="sum">
-    {#if trades}<small>{uk.trade.price}</small> <strong>{bare(price)}</strong>{:else}<small>{uk.trade.untradable}</small>{/if}
+    {#if trades}<small>{uk.trade.price}</small> <strong><Sum short={bare} say={(sum) => sum(price)} /></strong>{:else}<small>{uk.trade.untradable}</small>{/if}
   </span>
   {#if completesFor === 'you'}
     <span class="key">★ {uk.trade.completes}</span>
@@ -187,7 +188,7 @@ const fit = (_name: string) => (word: HTMLElement) => {
     background: var(--color-surface);
   }
   [aria-pressed="true"]::after {
-    content: "✓";
+    content: "✓" / "";
     position: absolute;
     right: 5px;
     top: 5px;

@@ -4,7 +4,7 @@
 import { BOARD, type GameState, nextBid, type Space } from '@game/rules';
 import { MediaQuery } from 'svelte/reactivity';
 import type { GameView } from '../game/view.js';
-import { money } from '../i18n/money.js';
+import { bare, money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { PHONE } from '../scene/index.js';
 import { bidderState, biddingOrder, opening, rentOfWhole } from './auction.js';
@@ -12,6 +12,7 @@ import { cardFacts } from './card.js';
 import { clock } from './mainButton.js';
 import PlaceCard from './PlaceCard.svelte';
 import { focusFree, settling } from './press.js';
+import Sum from './Sum.svelte';
 import TimeLeft from './TimeLeft.svelte';
 import Token from './Token.svelte';
 
@@ -45,12 +46,13 @@ const still = $derived(me !== undefined && lot.in.includes(me.id));
 // How it ended, while that is read.
 const result = $derived(view.toast?.at === 'auction' ? view.toast : null);
 
-const line = $derived.by(() => {
-  if (!me || me.bankrupt) return opening(shown, space, view.yourSeat);
+type Write = (amount: number) => string;
+const line = (sum: Write) => {
+  if (!me || me.bankrupt) return opening(shown, space, view.yourSeat, sum);
   if (me.id === lot.leader) return uk.auction.youLead;
-  if (still) return opening(shown, space, me.id);
-  return view.bids[me.id] === 'cash' ? uk.auction.youShort(money(next - me.cash)) : uk.auction.youPassed;
-});
+  if (still) return opening(shown, space, me.id, sum);
+  return view.bids[me.id] === 'cash' ? uk.auction.youShort(sum(next - me.cash)) : uk.auction.youPassed;
+};
 
 // After the next bid, or after the standing one when it is the person's.
 const left = $derived(me ? me.cash - (me.id === lot.leader ? lot.price : next) : 0);
@@ -58,14 +60,14 @@ const left = $derived(me ? me.cash - (me.id === lot.leader ? lot.price : next) :
 // With friends the room says how long the seat that is asked may think.
 const time = $derived(view.left?.seat === lot.seat ? clock(view.left.seconds) : '');
 
-const rent = $derived.by(() => {
+const rent = (write: Write) => {
   const now = cardFacts(shown, lot.space, view.yourSeat).rent;
   const whole = rentOfWhole(shown, lot.space, view.yourSeat ?? shown.turn);
   const dice = (sum: number) =>
-    space.type === 'connection' ? `${money(sum).replace('₴', '×')} ${uk.card.dice}` : money(sum);
+    space.type === 'connection' ? `${write(sum).replace('₴', '×')} ${uk.card.dice}` : write(sum);
   const all = space.type === 'street' ? uk.auction.rentOfDistrict : uk.auction.rentOfAll;
   return [uk.auction.rent(dice(now)), ...(whole > now ? [all(dice(whole))] : [])].join(', ');
-});
+};
 // A phone has no room for the rent: a press on the name puts it in the place of the line.
 const phone = new MediaQuery(PHONE);
 let more = $state(false);
@@ -94,9 +96,9 @@ const focusTitle = (question: number, ready: boolean) => (node: HTMLElement) => 
   {#snippet lower()}
     <div class="lot">
       {#if result}
-        <p class="result" data-seat={result.seat}>{result.title}{#if result.note}<small>{result.note}</small>{/if}</p>
+        <p class="result" data-seat={result.seat}><Sum say={(sum) => (sum === money ? result.title : (result.full ?? result.title))} />{#if result.note}<small>{result.note}</small>{/if}</p>
       {:else}
-        <p class="say">{phone.current && more ? rent : line}</p>
+        <p class="say"><Sum say={phone.current && more ? rent : line} /></p>
         <div class="bid">
           {#if leader}
             <span>{uk.auction.bid}</span>
@@ -113,16 +115,23 @@ const focusTitle = (question: number, ready: boolean) => (node: HTMLElement) => 
           <li class={{ asked: seat.id === asked, out: !lot.in.includes(seat.id) }} aria-current={seat.id === asked || undefined}>
             <Token seat={seat.id} piece={seat.piece} />
             <span class="who">{seat.name}</span>
-            <span class="state">{bidderState(shown, view.bids, seat.id, view.yourSeat, seat.id === asked && !mayPass ? time : '')}</span>
+            <span class="state">
+              <Sum
+                short={bare}
+                say={(sum) => bidderState(shown, view.bids, seat.id, view.yourSeat, seat.id === asked && !mayPass ? time : '', sum)}
+              />
+            </span>
           </li>
         {/each}
       </ol>
-      {#if !phone.current}<p class="rent">{rent}</p>{/if}
+      {#if !phone.current}<p class="rent"><Sum say={rent} /></p>{/if}
       {#if me && still}
-        <p class="left">{left < 0 ? uk.auction.youShort(money(-left)) : uk.card.cashLeft(money(left, true))}</p>
+        <p class="left">
+          {#if left < 0}<Sum say={(sum) => uk.auction.youShort(sum(-left))} />{:else}{uk.card.cashLeft(money(left, true))}{/if}
+        </p>
         <div class="act" {@attach settling(ask, SETTLES_IN)} {@attach focusTitle(question, view.ready)}>
           <button class="primary" type="button" disabled={!mayBid || !view.ready} onclick={() => view.act({ type: 'bid' })}>
-            {leader ? uk.auction.raise(money(next)) : uk.auction.open(money(next))}
+            <Sum say={(sum) => (leader ? uk.auction.raise : uk.auction.open)(sum(next))} />
             {#if time && mayBid}<small><TimeLeft {view} /></small>{/if}
           </button>
           <button class="quiet" type="button" disabled={!mayPass || !view.ready} onclick={() => view.act({ type: 'pass' })}>

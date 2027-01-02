@@ -3,9 +3,9 @@
 <script lang="ts">
 import { type GameState, JAIL_FINE } from '@game/rules';
 import type { GameView } from '../game/view.js';
-import { money } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
 import { settling } from './press.js';
+import Sum from './Sum.svelte';
 
 let { view, shown }: { view: GameView; shown: GameState } = $props();
 
@@ -16,7 +16,7 @@ const cash = $derived(view.yourSeat === null ? 0 : (shown.seats[view.yourSeat]?.
 </script>
 
 {#if waits}
-  <p class="pound plate">{pays ? uk.cards.waitFree : uk.cards.poor(money(JAIL_FINE), money(cash))}</p>
+  <p class="pound plate" id="pound"><Sum say={(sum) => (pays ? uk.cards.waitFree : uk.cards.poor(sum(JAIL_FINE), sum(cash)))} /></p>
   {#if pays}
     <button
       class="quiet"
