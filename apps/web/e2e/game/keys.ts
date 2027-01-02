@@ -81,6 +81,9 @@ export async function keyboard(page: Page) {
   // The windows a screen reader has been through, by their titles.
   const trees = new Set<string>();
   let moving = 0;
+  // Who has not used Tab at the table has no focus to lose (design-spec.md section 14): Enter closes the gift, and the
+  // tour that takes the focus comes only with the 3D board.
+  let tabbed = false;
   let now: Look = { window: '', focus: '', asks: '', round: '', wrong: [], moving: 0 };
 
   await page.addInitScript(() => {
@@ -101,11 +104,13 @@ export async function keyboard(page: Page) {
     moving = Math.max(moving, now.moving);
     // Behind the last thing of a modal window are the buttons of the browser, then the first thing again.
     if (after === TAB && !now.focus) return now;
-    const lost = before.round && before.focus && !now.focus ? [`the focus is lost, it was on: ${before.focus}`] : [];
+    const lost =
+      tabbed && before.round && before.focus && !now.focus ? [`the focus is lost, it was on: ${before.focus}`] : [];
     wrong.push(...[...now.wrong, ...lost].map((what) => `${what} («${now.window || now.round}», after ${after})`));
     return now;
   }
   async function key(name: string) {
+    if (name === TAB && now.round) tabbed = true;
     await page.keyboard.press(name);
     return see(name);
   }
