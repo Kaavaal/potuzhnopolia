@@ -11,6 +11,7 @@ import { createBubble } from './bubble.js';
 import { createLabels } from './labels.js';
 import { type Around, boxOf, createNotes } from './notes.js';
 import type { Box } from './spot.js';
+import { createTown } from './town.js';
 import { createValues, type End } from './values.js';
 
 export interface OverOptions {
@@ -73,6 +74,8 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     head: (seat) => (labels.placed() && !state?.seats[seat]?.bankrupt ? (scene()?.head(seat) ?? null) : null),
     row: (seat) => row?.(seat) ?? null,
   });
+
+  const town = createTown(document.body, around);
 
   let touched = performance.now();
   const touch = () => {
@@ -182,6 +185,8 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
     // A bot's line: listen/talk.ts says when, and when it is over.
     say: bubble.say,
     hush: bubble.hush,
+    // A thing of the town speaks: listen/town.ts says what.
+    tell: town.say,
     heard: (text: string) => notes.heard(text),
     // The name of the person while they may throw, else null.
     turn: (name: string | null) => notes.turn(name),
@@ -196,6 +201,7 @@ export function mountOver({ stage, pace, scene, row, card, plates }: OverOptions
       removeEventListener('click', pressed, true);
       removeEventListener('keydown', pressed, true);
       values.dispose();
+      town.dispose();
       bubble.dispose();
       notes.dispose();
       labels.dispose();

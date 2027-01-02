@@ -12,9 +12,9 @@ const NARROW = 0.82;
 // Left free on both sides together, a share of the space: for a row, for a side with its bar, for a corner.
 const AIR = [0.115, 0.16, 0.115, 0.16];
 const CORNER_AIR = 0.1;
-// What is written for one space: the matrix, the size of the tag, the width of the name, the opacity.
+// What is written for one space: the matrix, the size of the tag, the width of the name, whether a building hides it.
 const WRITTEN = 9;
-// The share of the words no building may hide before they are not shown.
+// The share of the words no building may hide before they need a ground of their own.
 const OPEN = 0.55;
 
 const NBSP = '\u00a0';
@@ -145,7 +145,7 @@ export function createLabels(stage: Element) {
       const f = round(y, 100);
       const t = round(tag / px, 1000);
       const s = round(sx, 1000);
-      const o = open < OPEN ? 0 : 1;
+      const o = open < OPEN ? 1 : 0;
 
       const was = i * WRITTEN;
       const { style } = labs[i] as HTMLElement;
@@ -175,7 +175,7 @@ export function createLabels(stage: Element) {
       }
       if (written[was + 8] !== o) {
         written[was + 8] = o;
-        style.opacity = String(o);
+        (labs[i] as HTMLElement).classList.toggle('behind', o === 1);
       }
     }
   }
