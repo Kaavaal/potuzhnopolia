@@ -19,6 +19,6 @@ describe('the town', () => {
     const said: TownLine[] = [];
     const press = town((line) => said.push(line));
     for (const id of ['cat', 'floor', 'towJob', 'end', 'nobody']) press({ id, at });
-    expect(said.map(({ news }) => news)).toEqual([false, true, true, true]);
+    expect(said.map(({ news }) => news)).toEqual([false, true, true]);
   });
 });

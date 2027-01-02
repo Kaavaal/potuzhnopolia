@@ -128,8 +128,7 @@ apps/web/                       @game/web
   src/over/                     the layer over the scene, one imperative module: labels, toasts, bubble, hint, flying coins,
                                 the line of the town, the stamp «Продано!»
   src/listen/                   the subscribers: scene.ts, toasts.ts, auction.ts, journal.ts, talk.ts, sound.ts, book.ts,
-                                finale.ts; town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck,
-                                the end
+                                finale.ts; town.ts picks the line of a thing of the town: a pressed one, a floor, the tow truck
   src/talk/                     the look's talk/: when.js decides when, talk.js, places.js and town.js are texts; the rule is in its README.md
   src/sound/                    the sounds made in code, the desk with its volumes, page.ts: first press, hidden page, town
   src/finale/                   the rows of the result and who is first (two or more in a draw), the facts of this game, the line of
@@ -443,7 +442,7 @@ so the list is checked against the folder first.
 | `brands/brands.js` | the models of 28 businesses and 12 other spaces, floors 1 to 5 |
 | `pieces/` | the four pieces, their walk, gestures and the tow truck |
 | `world/` | the world "Вся Україна", its light and events |
-| `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. Changed on the way: they are modules, the caller gives the clock and the randomness, `careful` is `cautious`, the lines of places and cards are keyed by the ids of the engine |
+| `talk/when.js`, `talk/talk.js`, `talk/places.js`, `talk/town.js` | when bots speak and what; lines of places, cards, fees and the town. Changed on the way: they are modules, the caller gives the clock and the randomness, `careful` is `cautious`, the lines of places and cards are keyed by the ids of the engine; the town has no lines for the end of the game, nothing is said over the finale |
 | `soundKit` and `soundDesk` of `src/table-sound.js` | the sounds, made in code without files, and the volumes |
 | `icons/`, `src/table-poster.json` | `icons.js`, and the result saved as **separate compressed image files**: inside the page they were 0.97 of 1.25 MB. `build.mjs` and `poster.mjs` need the mock-up's page: `apps/web/dev/pictures.mjs` draws the pictures in their place |
 | `vendor/fonts/` | Unbounded, Golos Text and Oswald only; the other families are not used by the look |
