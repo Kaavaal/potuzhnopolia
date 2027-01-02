@@ -7,10 +7,18 @@ import type { GameView } from '../game/view.js';
 import { uk } from '../i18n/uk.js';
 import { go } from './go.js';
 
-let { view, children }: { view: GameView; children: Snippet } = $props();
+let {
+  view,
+  late = $bindable(false),
+  children,
+}: {
+  view: GameView;
+  // The line is away for longer than a short break, which is not said.
+  late?: boolean;
+  children: Snippet;
+} = $props();
 
-// A short break is not said; after a minute the person may reload.
-let late = $state(false);
+// After a minute the person may reload.
 let long = $state(false);
 const lost = $derived(view.connection === 'lost');
 const needed = $derived(!view.playing && view.shown?.status !== 'finished');

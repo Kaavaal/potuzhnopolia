@@ -117,6 +117,8 @@ $effect(() => {
   if (view.ready && !view.playing) pressed = null;
 });
 
+let late = $state(false);
+const cutOff = $derived(late || view.connection === 'gone' || view.connection === 'outdated');
 const offer = $derived(view.choices().some((c) => c.type === 'declineTrade') ? (shown?.trade ?? null) : null);
 
 // The person's own offer: why it is closed, null when it is open, undefined for who does not play.
@@ -197,7 +199,7 @@ const windows = $derived([
   { open: view.sale !== null, show: sale, holds: true },
   { open: buying !== null, show: purchase },
   { open: lot !== null, show: bidding },
-  { open: offer !== null, show: offering },
+  { open: offer !== null && !cutOff, show: offering },
   { open: finished && !dismissed, show: result },
 ]);
 const asking = $derived(windows.find((window) => window.open));
@@ -417,7 +419,7 @@ export const room = () => ({ pad, cover, bar: barRoom, zoom });
 
   <div class="controls" bind:this={controls}>
     <div>
-      <ConnectionBar {view}>
+      <ConnectionBar {view} bind:late>
         {#if (!asking || asking.show === bidding) && main}
           {#if shown}<Pound {view} {shown} />{/if}
           {#if building.length}<BuildBar {view} offers={building} bind:height={buildHeight} />{/if}
