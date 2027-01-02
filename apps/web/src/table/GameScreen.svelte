@@ -234,7 +234,7 @@ function key(event: KeyboardEvent) {
 }
 
 // The person may throw the dice, by a press on them too: their name for the hint.
-const throws = $derived(!asking && selected === null && main?.action?.type === 'roll' && !main.off);
+const throws = $derived(!away && !asking && selected === null && main?.action?.type === 'roll' && !main.off);
 export const thrower = () => (throws && view.yourSeat !== null ? (shown?.seats[view.yourSeat]?.name ?? null) : null);
 export const toss = pressMain;
 

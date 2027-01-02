@@ -495,6 +495,17 @@ test('«Я тут» takes the seat back', async ({ page }) => {
   await expect(page.locator('.roll')).toContainText('0:45');
 });
 
+test('nobody is invited to throw the dice before they have taken their seat back', async ({ page }) => {
+  const { say } = await room(page, snapshot(game()), table([0, 45]));
+  const hint = page.locator('.over-hint');
+  await expect(hint).toBeVisible();
+  say(table(null, { 0: AWAY }));
+  await expect(page.locator('.bar')).toContainText(uk.friends.standIn);
+  await expect(hint).toBeHidden();
+  say(table([0, 45]));
+  await expect(hint).toBeVisible();
+});
+
 test('a bankrupt friend watches on and is asked nothing', async ({ page }) => {
   await page.clock.install();
   const { say } = await room(page, snapshot(game({ deeds: {} }, { cash: 100_000 })), table([0, 45]));
