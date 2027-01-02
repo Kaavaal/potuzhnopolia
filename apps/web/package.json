@@ -8,6 +8,7 @@
     "build": "vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test:browser": "playwright test",
+    "walk": "playwright test -c playwright.walk.config.ts",
     "test:game": "playwright test -c playwright.game.config.ts"
   },
   "dependencies": {

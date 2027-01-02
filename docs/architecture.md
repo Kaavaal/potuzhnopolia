@@ -145,7 +145,9 @@ apps/web/                       @game/web
                                 started again, an auction won, a floor built, trades with a bot and between two people, no internet,
                                 no sound, ten games left, a lost graphics card.
                                 world.spec.ts holds the camera, the flight, the town, the view settings, the scene that rests and
-                                the words over the whole range of the camera
+                                the words over the whole range of the camera; states.spec.ts the measured lines of design-spec.md
+                                section 16. states.walk.ts draws every state into docs/design/screens/states/, by hand:
+                                `pnpm --filter @game/web walk`
   src/i18n/uk.ts                every other text; names of spaces and groups by id
   src/i18n/names.ts             the forms of the bots' names; a person's name has one form
   src/i18n/money.ts             the one function that writes a sum, short and in full
