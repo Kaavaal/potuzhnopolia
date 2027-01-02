@@ -13,6 +13,7 @@ change here first.
 | [protocol.md](protocol.md), [openapi.yaml](../openapi.yaml) | the socket and the HTTP contract |
 | [data-model.md](data-model.md) | storage |
 | [tasks.md](tasks.md) | slices in order |
+| [release.md](release.md) | for the owner: how to publish, go back and switch off |
 | [user/how-to-play.md](user/how-to-play.md) | for the person who plays, in Ukrainian |
 | [proposals/](../proposals/) | the balance simulation and its numbers |
 

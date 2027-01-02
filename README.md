@@ -46,6 +46,7 @@ pnpm lint:api    # контракт openapi.yaml
 | `packages/rules`, `packages/protocol` | правила гри та повідомлення між браузером і сервером                    |
 | `apps/web`, `apps/server`             | сторінка гри та сервер                                                  |
 | `openapi.yaml`                        | HTTP-контракт                                                           |
+| [docs/release.md](docs/release.md)    | як опублікувати гру (англійською)                                       |
 | `monitoring/`                         | Prometheus і Grafana з показниками ігор, потрібен Docker                |
 | `proposals/`                          | симуляція балансу та її числа                                           |
 
