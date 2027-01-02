@@ -1,9 +1,15 @@
+// The measured lines of design-spec.md section 16 that no other file has: the contrast morning and evening, the largest
+// tables of the standings and the places at every width, the auction beside the person's piece, the narrowest phone.
+// The pictures of the same states are made by states.walk.ts.
+import type { ServerMessage } from '@game/protocol';
 import { BOARD, type GameState, type SeatId } from '@game/rules';
 import { expect, type Page, test } from '@playwright/test';
 import type { Scene } from '../src/scene/index.js';
 import { GAME, ENDS as LOTS, table as lot, open, still } from './auctions.js';
+import { pale } from './contrast.js';
 import { faults } from './faults.js';
-import { game, TABLES } from './friends.states.js';
+import { ENDS, finished } from './finales.js';
+import { game, MOMENTS, snapshot, TABLES, table } from './friends.states.js';
 import { misfits } from './misfits.js';
 import { moment, showing } from './windows.helpers.js';
 
@@ -12,6 +18,27 @@ declare const opened: { scene: Scene; view: { shown: GameState } };
 test.describe.configure({ mode: 'parallel' });
 test.use({ actionTimeout: 5000 });
 const ready = (page: Page) => expect(page.locator('.stage.ready canvas')).toBeVisible({ timeout: 30_000 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`every word reads in the morning and in the evening at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const room = await open(page, { state: moment({ round: 1 }) });
+    await ready(page);
+    for (const round of [1, 40]) {
+      const state = moment({ round });
+      room.draw({ state });
+      await expect(page.locator('.round')).toHaveText(round === 1 ? 'Коло 1 з 40' : 'Останнє коло!');
+      await page.waitForTimeout(300);
+      const { pale: found, words, worst } = await pale(page);
+      test.info().annotations.push({ type: 'contrast', description: `round ${round}: ${words} words, ${worst}` });
+      expect(words).toBeGreaterThan(width > 1000 ? 100 : 30);
+      expect(found, `round ${round}`).toEqual([]);
+    }
+  });
+}
 
 // The person holds `count` places, the others the rest, all with the longest names and five floors where they may be.
 function holding(count: number): GameState {
@@ -129,6 +156,39 @@ for (const [width, height] of [
       found.push(...under.map((what) => `lot ${space}, piece ${stands}: ${what}`));
     }
     expect(found).toEqual([]);
+  });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [844, 390],
+] as const) {
+  test(`every window fits a phone of ${width}x${height} and nothing scrolls sideways`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await still(page);
+    let say = (..._: ServerMessage[]) => {};
+    await page.routeWebSocket(/\/socket$/, (ws) => {
+      say = (...messages) => {
+        for (const message of messages) ws.send(JSON.stringify(message));
+      };
+      ws.onMessage((text) => String(text).includes('"hello"') && say(...Object.values(TABLES).slice(0, 1)));
+    });
+    await page.goto(`/g/${GAME}`);
+    await expect(page.locator('.gathering')).toBeVisible();
+    for (const [name, message] of Object.entries(TABLES)) {
+      say(message);
+      await expect.soft.poll(() => misfits(page, true), name).toEqual([]);
+    }
+    for (const [name, { say: messages, text }] of Object.entries(MOMENTS)) {
+      say(snapshot(game()), table(null), ...messages);
+      await expect(page.locator('body'), name).toContainText(text);
+      await expect.soft.poll(() => misfits(page, true), name).toEqual([]);
+    }
+    say(snapshot(finished(ENDS.draw).state), table(null));
+    await expect(page.locator('#result-title')).toBeVisible();
+    await expect.soft.poll(() => misfits(page, true), 'the result').toEqual([]);
+    await page.goto('/');
+    expect(await misfits(page, true), 'the start').toEqual([]);
   });
 }
 

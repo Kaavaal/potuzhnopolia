@@ -12,7 +12,7 @@ export const misfits = (page: Page, phone: boolean) =>
     for (const part of scope.querySelectorAll<HTMLElement>('button, .card, .plate, [role="alert"]')) {
       const box = part.getBoundingClientRect();
       if (!box.width || !part.checkVisibility({ visibilityProperty: true })) continue;
-      const scrolls = part.closest('.pane, .goods, .build, dialog, main');
+      const scrolls = part.closest('.pane, .goods, .build ul, dialog, main');
       const low = scrolls ? scrolls.scrollHeight > scrolls.clientHeight + 1 : false;
       if (box.left < -0.5 || box.right > innerWidth + 0.5) found.push(`out at the side: ${name(part)}`);
       if (!low && (box.top < -0.5 || box.bottom > innerHeight + 0.5)) found.push(`out of the window: ${name(part)}`);
