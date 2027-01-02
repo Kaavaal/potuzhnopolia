@@ -144,12 +144,15 @@ export function openGame(gameId: string, target: HTMLElement, open?: SessionOpti
     // The page has taken its place first: the room of the board ends a flight.
     const placed = new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
     const flown = placed.then(() => land && board.intro(FLIGHT));
-    await Promise.race([landed, flown]);
-    land = null;
-    release();
-    if (left) return;
-    void board.skipIntro();
-    board.worldEvent('start');
+    try {
+      await Promise.race([landed, flown]);
+    } finally {
+      // A flight that fails opens the screen and brings the camera home too; its error goes on to the console.
+      land = null;
+      release();
+      if (!left) void board.skipIntro();
+    }
+    if (!left) board.worldEvent('start');
   }
 
   const page = pageSound();

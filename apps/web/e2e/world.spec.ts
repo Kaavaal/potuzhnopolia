@@ -417,6 +417,30 @@ test('a press ends the flight, left alone it ends by itself', async ({ page, con
   await expect(other.locator('.roll')).toBeEnabled();
 });
 
+test('a flight that fails leaves the screen open and the game going, and the console says why', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route(/\/table-scene\.js/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('async intro(ms = 9500) {', "$& throw new Error('no wings');");
+    await route.fulfill({ response, body });
+  });
+  const said = page.waitForEvent('console', {
+    predicate: (message) => message.text().startsWith('the flight failed'),
+    timeout: 30_000,
+  });
+  // The turn is a bot's: what it does is shown only when the playback is let go.
+  const say = await showing(page, fresh({ turn: 2 }));
+  expect((await said).text()).toContain('no wings');
+  await expect(flight(page)).toHaveCount(0);
+  await expect(page.locator('.head')).toBeVisible();
+  say([
+    { type: 'rolled', seat: 2, dice: [4, 6] },
+    { type: 'moved', seat: 2, from: 0, to: 10 },
+    { type: 'turnStarted', seat: 3, round: 1 },
+  ]);
+  await expect(page.locator('li[data-seat="3"]', { hasText: 'хід' })).toBeAttached({ timeout: 15_000 });
+});
+
 // The settings are open when the 3D board comes.
 async function settingsFirst(page: Page, state: GameState) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
