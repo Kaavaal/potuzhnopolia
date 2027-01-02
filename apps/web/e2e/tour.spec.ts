@@ -152,6 +152,8 @@ for (const [width, height] of [
     const room = await open(page, alone({}, true), { still: false });
     await expect(count(page)).toHaveText('1 з 5');
     await check(page, 'Поле');
+    // «Далі» has settled.
+    await page.waitForTimeout(500);
     await next(page).click();
     await check(page, 'Гравці');
     await next(page).click();

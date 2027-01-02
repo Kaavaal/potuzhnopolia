@@ -212,6 +212,9 @@ test('a browser that blocks storage plays its own game and sits down at a table'
     await page.clock.runFor(PAUSE);
     await page.locator('.go[value="long"]').click();
     await expect(page.locator('.roll.move')).toBeEnabled();
+    // Nothing remembers that the tour was seen.
+    await page.clock.runFor(PAUSE);
+    await button(page, uk.tour.skip).click();
     await page.clock.runFor(PAUSE);
     await page.locator('.roll.move').click();
     await expect(page.locator('.roll.move:enabled')).toHaveCount(0);

@@ -148,6 +148,8 @@ test('a browser that blocks storage has the settings for as long as the page', a
   await page.keyboard.press('Escape');
   await page.clock.runFor(1000);
   await expect(main(page)).toHaveText('Кинути кубики');
+  // Nor is it known that the tour was seen: it comes, once as long as the page.
+  await button(page, 'Пропустити').click();
   await openSettings(page);
   await expect(speed(page)).toHaveValue('3');
   await expect(page.getByRole('switch')).toBeChecked();
