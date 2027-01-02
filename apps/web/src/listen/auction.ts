@@ -7,6 +7,7 @@ import type { Subscriber } from '../game/subscribers.js';
 import type { Bids } from '../game/view.js';
 import { inWords } from '../i18n/money.js';
 import { uk } from '../i18n/uk.js';
+import { spoken } from './spoken.js';
 
 export function bidsAfter(bids: Bids, event: GameEvent): Bids {
   switch (event.type) {
@@ -21,7 +22,13 @@ export function bidsAfter(bids: Bids, event: GameEvent): Bids {
   }
 }
 
-export function auction(store: Store, pace: Pick<Pace, 'hurried'>): Subscriber {
+export function auction(store: Store, pace: Pick<Pace, 'hurried' | 'quick'>): Subscriber {
+  // What the seats have just done. The next seat is asked at the same moment, so it is said then, in one piece: a
+  // region that changes twice at once is read twice or not at all.
+  let news: string[] = [];
+  // The last bid that was said.
+  let heard = 0;
+
   function said(event: GameEvent, after: GameState): string | null {
     const name = 'seat' in event ? (after.seats[event.seat]?.name ?? '') : '';
     const mine = 'seat' in event && event.seat === store.yourSeat;
@@ -33,14 +40,6 @@ export function auction(store: Store, pace: Pick<Pace, 'hurried'>): Subscriber {
         if (event.reason === 'choice') return uk.auction.youPassed;
         return uk.auction.youShort(inWords(nextBid(after) - (after.seats[event.seat]?.cash ?? 0)));
       }
-      case 'bidAsked': {
-        if (!mine) return null;
-        // The bid before it was said a moment ago, or hurried past: the region keeps only its last text.
-        const { leader, price } = after.auction as NonNullable<GameState['auction']>;
-        const turn = uk.auction.yourTurn(inWords(nextBid(after)), leader === null);
-        if (leader === null) return turn;
-        return `${uk.auction.bids(after.seats[leader]?.name ?? '', inWords(price))}. ${turn}`;
-      }
       default:
         return null;
     }
@@ -50,9 +49,28 @@ export function auction(store: Store, pace: Pick<Pace, 'hurried'>): Subscriber {
     name: 'auction',
     hear(event, _shown, after) {
       store.bids = bidsAfter(store.bids, event);
-      const text = said(event, after);
-      // The person's own decision is said however fast the bids before it went.
-      if (text && (!pace.hurried || event.type === 'bidAsked')) store.heard = text;
+      if (event.type !== 'bidAsked') {
+        // How it ended toasts.ts has just said; what the seats did before it goes in front of that.
+        if (!pace.hurried && (event.type === 'auctionWon' || event.type === 'auctionUnsold'))
+          store.heard = [...news, store.heard].join('. ');
+        if (event.type !== 'bidPlaced' && event.type !== 'bidPassed') news = [];
+        else if (spoken(event, pace, store.yourSeat)) news.push(said(event, after) as string);
+        else return;
+        if (event.type === 'auctionStarted') heard = 0;
+        if (event.type === 'bidPlaced') heard = event.amount;
+        return;
+      }
+      // The bot answers in the same moment then.
+      if ((pace.quick || pace.hurried) && event.seat !== store.yourSeat) return;
+      if (event.seat === store.yourSeat) {
+        const { leader, price } = after.auction as NonNullable<GameState['auction']>;
+        // The person's own decision is said however fast the bids before it went, with the bid they missed.
+        if (leader !== null && price !== heard)
+          news = [uk.auction.bids(after.seats[leader]?.name ?? '', inWords(price))];
+        news.push(uk.auction.yourTurn(inWords(nextBid(after)), leader === null));
+      }
+      if (news.length > 0) store.heard = news.join('. ');
+      news = [];
     },
     snapshot(_state, recent) {
       store.bids = recent.reduce(bidsAfter, {});

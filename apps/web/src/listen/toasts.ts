@@ -5,13 +5,13 @@ import { endsTurn, type Pace, waitsAfterTurn } from '../game/playback.js';
 import type { Store } from '../game/store.svelte.js';
 import type { Subscriber } from '../game/subscribers.js';
 import type { Sale, Toast } from '../game/view.js';
-import { cardEffect } from '../i18n/cards.js';
 import { inFull, money } from '../i18n/money.js';
 import { who } from '../i18n/names.js';
 import { uk } from '../i18n/uk.js';
 import { CARD_TEXT, TAX_TEXT } from '../talk/places.js';
-import { collectedBy, districtName, placeAcc, placeId, placeName, placeShort, sideText } from './board.js';
+import { collectedBy, districtName, placeAcc, placeId, placeShort, sideText } from './board.js';
 import { journalLine } from './journal.js';
+import { spoken } from './spoken.js';
 
 type Sum = (amount: number) => string;
 
@@ -183,12 +183,18 @@ export function toastFor(
   }
 }
 
+// «Тепер ваше: JYSK!» ends by itself.
+const sentences = (title: string, note?: string) =>
+  note ? `${title}${/[!?.…]$/.test(title) ? '' : '.'} ${note}` : title;
+
 // `settled`: when the dice of the last throw lie, where they are seen to roll.
 export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown>): Subscriber {
   // The forced sales of one payment, until the payment itself comes.
   let sold: { seat: SeatId; rows: Sale['rows']; cash: number } | null = null;
   // The last payment of the person, until the next event tells whether it was enough.
   let paid: Sale | null = null;
+  // The person's own throw: a region that changes twice in a moment is not heard, so it is said with where it led.
+  let thrown: string | null = null;
   // The refusal that is being read.
   let refusal: Toast | null = null;
 
@@ -203,13 +209,15 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   // The last message of this turn is there until the person goes on, in a hurried turn too.
   const stays = () => waitsAfterTurn(store, pace);
 
-  function show(type: GameEvent['type'], said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>) {
+  function show(event: GameEvent, said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>, type = event.type) {
     // The play-out is not announced, the recap says what happened.
     if (pace.hurried && !(pace.rushing && stays())) return;
-    const toast: Toast = { ...said, at: AT[type] ?? 'board' };
+    const at = AT[type] ?? 'board';
+    const toast: Toast = { ...said, ...(at === 'auction' && { full: live.title }), at };
     if (!refusal) {
       store.toast = toast;
-      store.heard = live.note ? `${live.title}. ${live.note}` : live.title;
+      if (event.type === 'rolled' && event.seat === store.yourSeat) thrown = live.title;
+      else if (spoken(event, pace, store.yourSeat)) store.heard = sentences(live.title, live.note);
     }
     const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
@@ -234,7 +242,9 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
       const deal = journalLine(event, after, store.yourSeat);
       live.note = [deal, ...collectedBy(event.trade, after, store.yourSeat)].join('. ');
     }
-    return said && live ? show(event.type, said, live) : undefined;
+    // The window of the auction has the name of the place, and nobody is in it yet.
+    if (live && event.type === 'purchaseDeclined') live.title = journalLine(event, after, store.yourSeat) as string;
+    return said && live ? show(event, said, live) : undefined;
   }
 
   return {
@@ -273,9 +283,10 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
             const total = sales.rows.reduce((all, row) => all + row.amount, 0);
             const seller = who(after.seats[sales.seat] as GameState['seats'][number], store.yourSeat);
             const first = show(
-              'deedSold',
+              event,
               { title: uk.toast.sold(seller, money(total)) },
               { title: uk.toast.sold(seller, inFull(total)) },
+              'deedSold',
             );
             return first && later(first, () => say(event, after));
           }
@@ -292,7 +303,14 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
           if (event.seat !== store.yourSeat) return say(event, after);
           // Playback stands until the window is closed, so a forced sale that pays the card comes after it.
           store.drawn = { card: event.card, space: event.space };
-          store.heard = `${placeName(event.space)}. ${CARD_TEXT[event.card]} ${cardEffect(event.card, inFull).text}`;
+          return;
+        case 'moved':
+          // Seen on the board only: the next thing may be somebody else's throw.
+          if (event.seat === store.yourSeat && !pace.hurried) {
+            const where = journalLine(event, after, store.yourSeat) as string;
+            store.heard = thrown ? `${thrown}. ${where}` : where;
+          }
+          thrown = null;
           return;
         case 'turnStarted':
           return pace.sleep(BREATH);
@@ -305,6 +323,7 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
     snapshot() {
       sold = null;
       paid = null;
+      thrown = null;
       refusal = null;
       store.toast = null;
       store.heard = '';

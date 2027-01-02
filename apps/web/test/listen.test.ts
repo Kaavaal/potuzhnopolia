@@ -39,7 +39,7 @@ function page(state: GameState = recording.start) {
   const store = new Store();
   store.receive({ type: 'snapshot', yourSeat: ME, host: ME, version: 0, state, recent: [] });
   const pace = new Pace();
-  return { store, pace, toasts: toasts(store, pace), journal: journal(store) };
+  return { store, pace, toasts: toasts(store, pace), journal: journal(store, pace) };
 }
 
 // Plays events into one subscriber as playback would, the clock run to the end of each.
@@ -211,6 +211,40 @@ describe('toasts', () => {
     expect(store.toast).toBeNull();
   });
 
+  it('says the throw of the person with where it led, in one piece', async () => {
+    const { store, toasts } = page();
+    const said: string[] = [];
+    const list: GameEvent[] = [
+      { type: 'rolled', seat: ME, dice: [2, 3] },
+      { type: 'moved', seat: ME, from: 0, to: 5 },
+    ];
+    await play(toasts, list, recording.start, () => said.push(store.heard));
+    expect(said).toEqual(['', '2 + 3 = 5. Ви стаєте на Укрпошту']);
+  });
+
+  it('names the place an auction is opened for', () => {
+    const { store, toasts } = page();
+    const declined: GameEvent = { type: 'purchaseDeclined', seat: 1, space: 3 };
+    void toasts.hear(declined, recording.start, evolve(recording.start, declined));
+    expect(store.heard).toBe('Бублик не купує Аврору. Хто дасть більше?');
+  });
+
+  it('says of quick bots only what the person is a part of', () => {
+    const { store, pace, toasts } = page();
+    pace.choose(2, false);
+    pace.botsTurn = true;
+    const { start } = recording;
+    const hear = (event: GameEvent) => {
+      store.heard = '';
+      void toasts.hear(event, start, evolve(start, event));
+      return plain(store.heard);
+    };
+    expect(hear({ type: 'rolled', seat: 0, dice: [2, 3] })).toBe('');
+    expect(hear({ type: 'taxPaid', seat: 0, space: 4, amount: 1_500_000 })).toBe('');
+    expect(hear({ type: 'auctionWon', seat: 0, space: 3, amount: 400_000 })).toMatch(/^Гречка забирає Аврору/);
+    expect(hear({ type: 'rentPaid', seat: 3, to: ME, space: 5, amount: 250_000 })).toMatch(/^Калач платить 250 000/);
+  });
+
   it('tells how an auction opens and ends', () => {
     const { start } = recording;
     const said = (event: GameEvent, state = start) => plain(JSON.stringify(toastFor(event, state, ME, money)));
@@ -246,20 +280,19 @@ describe('toasts', () => {
     );
   });
 
-  it('gives the own card to its window, with the effect in full for the live region and no toast', () => {
+  it('gives the own card to its window, which says it, with no toast and no news', () => {
     const { store, pace, toasts } = page();
     // Also in a hurry: the window waits for the person whatever the pace is.
     pace.hurry();
     const card = { type: 'cardDrawn', seat: ME, space: 7, card: 'to-start' } as const;
     expect(toasts.hear(card, recording.start, evolve(recording.start, card))).toBeUndefined();
     expect([store.drawn, store.toast]).toEqual([{ card: 'to-start', space: 7 }, null]);
-    expect(store.heard).toBe(`Сповіщення. ${CARD_TEXT['to-start']} Ідемо на Старт`);
+    expect(store.heard).toBe('');
     toasts.snapshot?.(recording.start, []);
     expect(store.drawn).toBeNull();
 
     const paid = { ...card, card: 'cat-vase' } as const;
     void toasts.hear(paid, recording.start, evolve(recording.start, paid));
-    expect(store.heard).toContain(`−${inFull(600_000)}`);
     // Another player's card stays a toast.
     store.closeDrawn();
     pace.hurried = false;
@@ -486,7 +519,9 @@ describe('journal', () => {
   });
 
   it('opens the recap when the turn comes back and closes it at the next roll', async () => {
-    const { store, journal } = page();
+    const { store, pace, journal } = page();
+    // Nothing of it was heard when it happened.
+    pace.hurry();
     const list: GameEvent[] = [
       { type: 'deedBought', seat: ME, space: 5, price: 2_000_000 },
       { type: 'rentPaid', seat: 3, to: ME, space: 5, amount: 250_000 },
@@ -500,7 +535,7 @@ describe('journal', () => {
       { type: 'turnStarted', seat: ME, round: 2 },
     ];
     const state = await play(journal, list, recording.start, () => {});
-    expect(store.recap?.map((row) => ({ ...row, text: plain(row.text) }))).toEqual([
+    expect(store.recap?.map(({ seat, text, sum }) => ({ seat, text: plain(text), sum }))).toEqual([
       { seat: 3, text: 'Калач платить вам за Укрпошту', sum: 250_000 },
       { seat: 0, text: 'Гречка купує Aroma Kava за 1 млн ₴', sum: 0 },
       { seat: 0, text: 'Гречка забирає Аврору за 400 тис ₴', sum: 0 },
@@ -519,6 +554,23 @@ describe('journal', () => {
     );
     await play(journal, [{ type: 'rolled', seat: ME, dice: [1, 2] }], state, () => {});
     expect(store.recap).toBeNull();
+  });
+
+  it('does not say again in the recap what was heard when it happened', async () => {
+    const { store, pace, journal } = page();
+    const aroma: GameEvent = { type: 'deedBought', seat: 0, space: 6, price: 1_000_000 };
+    const state = await play(journal, [aroma], recording.start, () => {});
+    // «Швидко»: what a bot buys is left to the recap, what it pays to the person is said at once.
+    pace.choose(2, false);
+    pace.botsTurn = true;
+    const list: GameEvent[] = [
+      { type: 'deedBought', seat: 1, space: 5, price: 2_000_000 },
+      { type: 'rentPaid', seat: 3, to: ME, space: 8, amount: 250_000 },
+      { type: 'turnStarted', seat: ME, round: 2 },
+    ];
+    await play(journal, list, state, () => {});
+    expect(store.recap).toHaveLength(3);
+    expect(plain(store.heard)).toBe('Оля, ваш хід. Бублик купує Укрпошту за 2 000 000 ₴.');
   });
 
   it('closes the recap at a turn waited in the pound, and collects the next one', async () => {
