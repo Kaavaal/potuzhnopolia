@@ -466,7 +466,7 @@ board:
 **In the game.** Colours belong to seats, so everybody sees the same red, blue, magenta and black. In the row of the one who must
 decide and on the main button stands the time that is left, «Ходить Оля · 0:32»; the last 15 seconds are bold. Under the person's
 own button the time has a line of its own where it does not fit beside the words; in a purchase and an auction it is on the yellow
-button, in the gift, the sale and a window of the menu a line «Ваш хід · 0:32». A lost friend: «не
+button, in the gift, the sale, a drawn card and a window of the menu a line «Ваш хід · 0:32». A lost friend: «не
 на зв’язку»; after a missed deadline «грає бот» and the toast «{Name}: далі грає бот, доки гравець не повернеться». Back: «{Name}
 знову за столом».
 
