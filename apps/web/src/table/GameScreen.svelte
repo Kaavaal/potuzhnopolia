@@ -136,7 +136,10 @@ $effect(() => {
 });
 
 let late = $state(false);
-const cutOff = $derived(late || view.connection === 'gone' || view.connection === 'outdated');
+// There is no game to go on with, and the plate that says so stands alone. The end of a game stays: it
+// asks nothing of the room.
+const over = $derived(view.connection === 'gone' || view.connection === 'outdated');
+const cutOff = $derived(late || over);
 const offer = $derived(view.choices().some((c) => c.type === 'declineTrade') ? (shown?.trade ?? null) : null);
 
 // The person's own offer: why it is closed, null when it is open, undefined for who does not play.
@@ -220,7 +223,9 @@ const windows = $derived([
   { open: offer !== null && !cutOff, show: offering },
   { open: finished && !dismissed, show: result },
 ]);
-const asking = $derived(windows.find((window) => window.open));
+const asking = $derived(
+  windows.find((window) => window.open && (!over || window.show === parade || window.show === result)),
+);
 export const asks = () => asking !== undefined || opened !== null;
 const holds = $derived(asking?.holds === true);
 $effect(() => {
@@ -246,7 +251,7 @@ $effect(() => {
 });
 const away = $derived(view.away);
 $effect(() => {
-  if (!away) return;
+  if (!away && !over) return;
   opened = null;
   select(null);
 });

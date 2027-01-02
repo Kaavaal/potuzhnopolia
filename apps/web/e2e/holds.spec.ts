@@ -10,10 +10,12 @@ import {
   type GameEvent,
   type GameState,
   runBots,
+  type SeatId,
 } from '@game/rules';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { uk } from '../src/i18n/uk.js';
-import { still } from './engine.js';
+import { still, WHOLE } from './engine.js';
+import { faults } from './faultsOf.js';
 import { game } from './friends.states.js';
 
 test.describe.configure({ mode: 'parallel' });
@@ -36,6 +38,9 @@ async function room(context: BrowserContext, start: GameState, yourSeat: 0 | nul
     silent: false,
     // Batches are written and not yet on their way.
     late: false,
+    // Its rules are newer than the page's.
+    newer: false,
+    refused: 0,
   };
   const say = (ws: WebSocketRoute, message: object) => {
     if (!is.silent) ws.send(JSON.stringify(message));
@@ -60,6 +65,8 @@ async function room(context: BrowserContext, start: GameState, yourSeat: 0 | nul
       if (String(raw) === 'ping') return is.silent ? undefined : ws.send('pong');
       const message = JSON.parse(String(raw));
       if (message.type === 'hello') {
+        if (is.newer) is.refused++;
+        if (is.newer) return say(ws, { type: 'refused', code: 'outdated', message: 'reload' });
         lines.add(ws);
         const at = [0, ...batches.map(({ version }) => version)].indexOf(message.after ?? -1);
         const recent = batches.flatMap(({ events }) => events).slice(-40);
@@ -95,7 +102,7 @@ async function open(page: Page) {
 
 // What acts for the person, awake.
 const ACTS =
-  '.roll.move:enabled, .card .act button:enabled, .controls :not(.bar) > button.quiet:enabled:not([aria-disabled="true"])';
+  'dialog .act button:enabled, .roll.move:enabled, .card .act button:enabled, .controls :not(.bar) > button.quiet:enabled:not([aria-disabled="true"])';
 
 // The whole screen in words, and where the focus is.
 const screen = (page: Page) =>
@@ -117,7 +124,7 @@ const screen = (page: Page) =>
     };
   }, ACTS);
 
-const bar = (page: Page) => page.locator('.bar');
+const bar = (page: Page) => page.locator('.controls .bar');
 
 // Plays what the room has said to its end; a window that waits for the person is left open.
 async function settled(page: Page) {
@@ -140,15 +147,15 @@ const back = (page: Page) =>
   }).toPass({ intervals: [0], timeout: 15_000 });
 
 // What is told of an event: nothing of it comes again with a state.
-const told = (page: Page) => page.locator('.over-toast:visible, .recap, dialog[open]').count();
+const told = (page: Page) => page.locator('.over-toast:visible, .recap').count();
 
 const home = { 1: { owner: ME, floors: 0 }, 3: { owner: ME, floors: 0 } } as const;
-const offer: Action = {
+const offer = {
   type: 'proposeTrade',
-  to: ME,
+  to: ME as SeatId,
   give: { deeds: [25], cash: 0 },
   take: { deeds: [5], cash: 0 },
-};
+} satisfies Action;
 
 interface Phase {
   from: GameState;
@@ -198,20 +205,27 @@ const PHASES: Record<string, Phase> = {
     told: uk.sale.title,
     rests: true,
   },
-  'an offer of a friend': { from: game({ turn: 1 }), moves: [[1, offer]] },
+  'an offer of a friend': { from: game({ turn: 1 }), moves: [[1, offer]], focus: /пропонує обмін$/ },
+  'an offer to a friend': {
+    from: game(),
+    moves: [[ME, { ...offer, to: 1, give: offer.take, take: offer.give }]],
+    rests: true,
+  },
 };
-for (const [name, { from, moves, focus, told: window, rests }] of Object.entries(PHASES)) {
-  const arrive = async (page: Page, context: BrowserContext, yourSeat: 0 | null = ME) => {
-    await still(context);
-    const served = await room(context, from, yourSeat);
-    await open(page);
-    for (const move of moves) served.play(move);
-    await settled(page);
-    return served;
-  };
+async function arrive(page: Page, context: BrowserContext, { from, moves }: Phase, yourSeat: 0 | null = ME) {
+  await still(context);
+  const served = await room(context, from, yourSeat);
+  await open(page);
+  for (const move of moves) served.play(move);
+  await settled(page);
+  return served;
+}
+
+for (const [name, phase] of Object.entries(PHASES)) {
+  const { focus, told: window, rests } = phase;
 
   test(`${name}: a reload and a lost line bring the same screen`, async ({ page, context }) => {
-    const served = await arrive(page, context);
+    const served = await arrive(page, context, phase);
     const before = await screen(page);
     if (window) expect(before.windows.join()).toContain(window);
     await page.reload();
@@ -236,7 +250,7 @@ for (const [name, { from, moves, focus, told: window, rests }] of Object.entries
   });
 
   test(`${name}: a viewer sees it and is asked nothing`, async ({ page, context }) => {
-    await arrive(page, context, null);
+    await arrive(page, context, phase, null);
     await expect(bar(page)).toContainText(uk.connection.viewer);
     expect(await page.locator(ACTS).count()).toBe(0);
     await page.reload();
@@ -247,7 +261,7 @@ for (const [name, { from, moves, focus, told: window, rests }] of Object.entries
   if (rests) continue;
 
   test(`${name}: what is pressed on a silent line is not lost for the person`, async ({ page, context }) => {
-    const served = await arrive(page, context);
+    const served = await arrive(page, context, phase);
     const before = await screen(page);
     served.is.silent = true;
     await page.locator(ACTS).first().click();
@@ -265,7 +279,7 @@ for (const [name, { from, moves, focus, told: window, rests }] of Object.entries
   });
 
   test(`${name}: two tabs of one person, a press in both`, async ({ page, context }) => {
-    const served = await arrive(page, context);
+    const served = await arrive(page, context, phase);
     const other = await context.newPage();
     await open(other);
     await settled(other);
@@ -284,5 +298,87 @@ for (const [name, { from, moves, focus, told: window, rests }] of Object.entries
     await page.reload();
     await settled(page);
     expect(await screen(page)).toMatchObject({ ...seen, windows: [] });
+  });
+}
+
+// What the page says when there is no line or no game, over every window that asks, with the longest names and sums.
+// `PICTURES=<folder>` keeps a picture of each.
+const pictures = process.env.PICTURES;
+for (const [width, height] of [
+  [1440, 900],
+  [868, 1070],
+  [390, 844],
+  [844, 390],
+] as const) {
+  const phone = Math.min(width, height) < 500;
+  const whole = async (page: Page, name: string) => {
+    await page.evaluate(() => document.fonts.ready);
+    if (pictures) await page.screenshot({ path: `${pictures}/${width}x${height}-${name}.png` });
+    expect(await faults(page, phone), name).toEqual([]);
+  };
+  const LOST = ['the own throw', 'an open purchase', 'an auction that asks the person', 'building', 'the pound'];
+  for (const name of [...LOST, 'an offer of a friend']) {
+    test(`a line lost for a minute covers nothing at ${width}x${height}: ${name}`, async ({ page, context }) => {
+      await page.setViewportSize({ width, height });
+      const served = await arrive(page, context, PHASES[name] as Phase);
+      await page.clock.runFor(4000);
+      await served.cut();
+      await page.clock.runFor(61_000);
+      await expect(bar(page).getByRole('button', { name: uk.connection.reload })).toBeVisible();
+      await whole(page, `lost-${Object.keys(PHASES).indexOf(name)}`);
+    });
+  }
+
+  test(`what stands instead of the game is whole at ${width}x${height}`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height });
+    await still(context);
+    const served = await room(context, game());
+    // Nothing is said yet, then nothing for too long.
+    served.is.silent = true;
+    await page.clock.install();
+    await page.goto(`/g/${GAME}`);
+    await expect(page.getByText(uk.connection.loading)).toBeVisible();
+    await expect(page.locator('button')).toHaveCount(0);
+    await whole(page, 'loading');
+    await page.clock.runFor(13_000);
+    await expect(bar(page)).toContainText(uk.connection.lost);
+    await whole(page, 'loading-lost');
+    served.is.silent = false;
+    await expect(async () => {
+      await page.clock.runFor(500);
+      expect(await page.locator('.roll').count()).toBe(1);
+    }).toPass({ intervals: [0], timeout: 15_000 });
+
+    // Another tab was faster.
+    served.is.late = true;
+    served.play([ME, { type: 'roll' }]);
+    await page.clock.runFor(700);
+    await page.locator('.roll').click();
+    await expect(page.locator('.over-toast')).toContainText(uk.toast.conflict);
+    await whole(page, 'conflict');
+
+    // The room has newer rules: one reload, then the word of it.
+    served.is.newer = true;
+    await page.reload();
+    await expect.poll(() => served.is.refused).toBe(2);
+    await expect(page.getByText(uk.connection.outdated)).toBeVisible();
+    await whole(page, 'outdated');
+    served.is.newer = false;
+    await page.getByRole('button', { name: uk.connection.reload }).click();
+    await expect(page.locator('.players')).toBeVisible();
+
+    // There is no such game any more: nothing of it asks the person.
+    await expect(page.locator('.card')).toBeVisible();
+    await page.route(/\/socket$/, (route) => route.fulfill({ status: 404, json: {} }));
+    await served.cut();
+    await expect(async () => {
+      await page.clock.runFor(1000);
+      expect(await page.getByText(uk.connection.gone).count()).toBe(1);
+    }).toPass({ intervals: [0], timeout: 15_000 });
+    await expect(page.locator('.card')).toHaveCount(0);
+    if (pictures) await page.screenshot({ path: `${pictures}/${width}x${height}-gone.png` });
+    await expect(page.locator('.middle[role="alert"]')).toBeInViewport({ ratio: WHOLE });
+    await page.getByRole('button', { name: uk.connection.home }).click();
+    await expect(page.locator('.go[value="long"]')).toBeVisible();
   });
 }
