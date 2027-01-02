@@ -220,6 +220,19 @@ test.describe('a guest', () => {
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   });
 
+  test.describe('by touch', () => {
+    test.use({ hasTouch: true });
+    // A focus there opens the keyboard of a phone over the window.
+    test('sits down without the focus in the name field while the answer is on its way', async ({ page }) => {
+      await seats(page, later().promise);
+      await room(page, gathering(null, 2));
+      await sit(page).tap();
+      await expect(page.getByRole('button', { name: uk.friends.sitting })).toBeDisabled();
+      await expect(page.getByLabel(uk.start.nameLabel)).not.toBeFocused();
+      expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    });
+  });
+
   for (const people of [2, 3] as const) {
     test(`is not told that their own seat is somebody else's, with ${people} before them`, async ({ page }) => {
       const answer = later();

@@ -383,8 +383,10 @@ Pictures of a lost line, of loading and of what stands instead of a game are in 
 - news go to one polite live region, bot talk to its own; both in full sums. Where the screen has a short sum a screen reader gets
   the full one. What happens at one moment is said in one piece, because a region that changes twice at once is read twice or not
   at all: the throw with the place it led to, what the seats did in an auction with the next question or the result
-- at «Швидко» the live region says only what concerns the person, how an auction ended and who went bankrupt; the rest comes with
-  the recap. The recap repeats nothing that was already said
+- at «Швидко» the live region says only what concerns the person, how an auction ended and who went bankrupt. Of the rest the
+  recap tells what it has a line for (section 3); the taxes, cards and salary of others are in the journal alone. With «Чекати на
+  мене» the message that stays after a bot's turn is said too, however fast the turn went. The recap repeats nothing that was
+  already said
 - a window that asks takes focus and keeps Tab inside. What it is about is its description, so it is heard when it opens and not
   once more in the live region. When a lost line is back, a purchase gives the focus to the button that had it and an auction to
   its title, but neither takes it from what the person has opened meanwhile

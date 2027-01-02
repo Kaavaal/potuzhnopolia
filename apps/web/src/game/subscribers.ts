@@ -10,6 +10,8 @@ export interface Subscriber {
   snapshot?(state: GameState, recent: GameEvent[]): void;
   // Playback is in a hurry: end what moves now.
   hurry?(): void;
+  // Playback stands after a bot's turn until the person goes on.
+  stopped?(): void;
   refused?(code: RefusalCode): void;
   // Who is here, when that may have changed.
   table?(seats: TableSeat[], before: TableSeat[]): void;

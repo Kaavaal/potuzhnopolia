@@ -1,4 +1,5 @@
-// What the live region says at once. What it leaves out the recap says when the turn is the person's again.
+// What the live region says at once. Of the rest the recap tells only what it has a row for (journal.ts), and toasts.ts says
+// the message that stays when playback stops for the person.
 import type { GameEvent, SeatId } from '@game/rules';
 import type { Pace } from '../game/playback.js';
 

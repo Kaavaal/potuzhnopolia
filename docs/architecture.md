@@ -304,7 +304,7 @@ them to `listen/sound.ts`: the footsteps, from the scene's `onStep`, so they kee
 | Subscriber | Does | Waited for |
 | --- | --- | --- |
 | `listen/scene.ts` | the scene calls of the table below | yes |
-| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes, an auction opens or the person goes on; what an auction came to moves there from its window), the live region; what the windows of the own card and of a forced sale show | only its reading time |
+| `listen/toasts.ts` | the toast over the board, gone when it is read (the sum over the dice, when the piece has come; with «Чекати на мене» a message of a bot's turn, when the next one comes, an auction opens or the person goes on; what an auction came to moves there from its window), the live region, which at such a stop says the message that stays if it was not said; what the windows of the own card and of a forced sale show | only its reading time |
 | `listen/auction.ts` | the last answer of each seat for the auction window, the live region: collected until the next seat is asked or the auction ends, so that it is said in one piece. It comes after `toasts.ts` | no |
 | `listen/journal.ts` | one line in the journal, the recap; the live region gets the lines of it that were not said before | no |
 | `listen/talk.ts` | asks `talk/when.js`, shows a bubble | no |

@@ -197,6 +197,13 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
   let thrown: string | null = null;
   // The refusal that is being read.
   let refusal: Toast | null = null;
+  // The last message, when the live region has not said it.
+  let unsaid: { toast: Toast; text: string; events: GameEvent[] } | null = null;
+
+  function announce(text: string, events: GameEvent[]) {
+    store.heard = text;
+    for (const event of events) store.said.add(event);
+  }
 
   // The window of a forced sale or of the bankruptcy, which always follows its payment at once.
   function settle(event: GameEvent, shown: GameState) {
@@ -211,18 +218,19 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
 
   // `sales`: the events the message tells of, when it is not the payment itself.
   function show(event: GameEvent, said: Omit<Toast, 'at'>, live: Omit<Toast, 'at'>, sales?: GameEvent[]) {
-    // The play-out is not announced, the recap says what happened.
+    // The play-out is not announced.
     if (pace.hurried && !(pace.rushing && stays())) return;
     const type = sales ? 'deedSold' : event.type;
     const at = AT[type] ?? 'board';
     const toast: Toast = { ...said, ...(at === 'auction' && { full: live.title }), at };
     if (!refusal) {
       store.toast = toast;
+      const text = sentences(live.title, live.note);
+      const events = sales ?? [event];
+      unsaid = null;
       if (event.type === 'rolled' && event.seat === store.yourSeat) thrown = live.title;
-      else if (spoken(event, pace, store.yourSeat)) {
-        store.heard = sentences(live.title, live.note);
-        for (const told of sales ?? [event]) store.said.add(told);
-      }
+      else if (spoken(event, pace, store.yourSeat)) announce(text, events);
+      else unsaid = { toast, text, events };
     }
     const [bot, person] = TIMES[type];
     const ms = pace.botsTurn ? bot : person;
@@ -325,6 +333,11 @@ export function toasts(store: Store, pace: Pace, settled?: () => Promise<unknown
         default:
           return say(event, after);
       }
+    },
+    // What stays on the screen for the person is said, however fast the turn went.
+    stopped() {
+      if (unsaid && store.toast === unsaid.toast) announce(unsaid.text, unsaid.events);
+      unsaid = null;
     },
     snapshot() {
       sold = null;
