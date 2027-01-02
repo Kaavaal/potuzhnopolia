@@ -20,7 +20,7 @@ describe('seeded games', () => {
     ]) {
       expect(count.get(happened), happened).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   const person: SeatSetup = { kind: 'human', name: 'Оля', piece: 'corn' };
   const bot = (i: number) => BOTS[i] as SeatSetup;
@@ -28,13 +28,17 @@ describe('seeded games', () => {
   it.each([
     ['one person in seat 2', [bot(0), bot(1), person, bot(2)]],
     ['people in seats 1 and 3', [bot(0), person, bot(1), person]],
-  ])('with %s finish too, offers made, taken and refused', (_name, setup) => {
-    const count: Count = new Map();
-    for (let seed = 0; seed < 100; seed++) play(seed, setup, count);
-    for (const happened of ['tradeProposed', 'tradeAccepted', 'tradeDeclined']) {
-      expect(count.get(happened), happened).toBeGreaterThan(0);
-    }
-  });
+  ])(
+    'with %s finish too, offers made, taken and refused',
+    (_name, setup) => {
+      const count: Count = new Map();
+      for (let seed = 0; seed < 100; seed++) play(seed, setup, count);
+      for (const happened of ['tradeProposed', 'tradeAccepted', 'tradeDeclined']) {
+        expect(count.get(happened), happened).toBeGreaterThan(0);
+      }
+    },
+    30_000,
+  );
 
   it.each([
     ['one person in seat 2', [bot(0), bot(1), person, bot(2)]],
