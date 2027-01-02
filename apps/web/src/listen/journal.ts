@@ -107,6 +107,8 @@ const STAND_IN: readonly GameEvent['type'][] = [
   'cardPaid',
   'sentToJail',
   'deedSold',
+  'floorBuilt',
+  'floorSold',
 ];
 
 export function journal(store: Store): Subscriber {

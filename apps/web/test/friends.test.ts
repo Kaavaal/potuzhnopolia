@@ -1,7 +1,7 @@
 // A game with a friend as one page hears it: the time that is left, who is here, and what the stand-in did. Seat 2 is the
 // person of this browser, seat 0 a friend; the clock is fake, the room follows docs/protocol.md.
 import type { Deadline, ServerMessage, TableSeat } from '@game/protocol';
-import type { GameEvent, GameState, SeatId } from '@game/rules';
+import type { Action, GameEvent, GameState, SeatId } from '@game/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Pace } from '../src/game/playback.js';
 import { createSession } from '../src/game/session.js';
@@ -264,15 +264,18 @@ describe('the recap after a stand-in', () => {
   });
 
   // The person presses, the line is lost, and the next hello brings the batch that began where they pressed.
-  async function pressedAndLost(type: 'roll' | 'buy' | 'decline', ...batch: GameEvent[]) {
+  async function pressedAndLost(pressed: 'roll' | 'buy' | 'decline' | 'endTurn' | Action, ...batch: GameEvent[]) {
+    const action = typeof pressed === 'string' ? ({ type: pressed } as Action) : pressed;
     const { room, store, table, events, played, hello } = page(ME, (state) => {
-      if (type === 'roll') return;
-      state.phase = 'buy';
+      if (action.type === 'roll') return;
+      const builds = action.type === 'build' || action.type === 'endTurn';
+      state.phase = builds ? 'build' : 'buy';
       Object.assign(state.seats[ME] as object, { position: 3 });
+      if (builds) for (const space of [1, 3]) state.deeds[space] = { owner: ME, floors: 0 };
     });
     table({ seat: ME, leftMs: 45_000 });
-    store.act({ type });
-    expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toMatchObject({ type: 'act', action: { type } });
+    store.act(action);
+    expect(JSON.parse(room.socket.sent.at(-1) ?? '')).toMatchObject({ type: 'act', action });
     room.socket.drop();
     await vi.advanceTimersByTimeAsync(1000);
     hello();
@@ -307,6 +310,31 @@ describe('the recap after a stand-in', () => {
 
   it('has nothing of a place the person bought before the line was lost', async () => {
     expect(await pressedAndLost('buy', DEED)).toEqual([]);
+  });
+
+  const FLOOR: GameEvent = { type: 'floorBuilt', seat: ME, space: 3, cost: 500_000 };
+
+  it('has the floor the bot built when the press that ended the turn was lost', async () => {
+    const recap = await pressedAndLost('endTurn', FLOOR);
+    expect(recap).toMatchObject([{ seat: ME, text: expect.stringMatching(/^Ви добудовуєте поверх за 500\sтис/) }]);
+  });
+
+  it('has nothing of a floor the person built before the line was lost', async () => {
+    expect(await pressedAndLost({ type: 'build', space: 3 }, FLOOR)).toEqual([]);
+  });
+
+  it('has the floor the bank took back while the bot played', async () => {
+    const recap = await pressedAndLost(
+      'endTurn',
+      FLOOR,
+      { type: 'turnStarted', seat: ME, round: 2 },
+      { type: 'rolled', seat: ME, dice: [1, 2] },
+      { type: 'floorSold', seat: ME, space: 3, amount: 250_000 },
+    );
+    expect(recap).toMatchObject([
+      { seat: ME, text: expect.stringMatching(/^Ви добудовуєте поверх/) },
+      { seat: ME, text: expect.stringMatching(/^Ви продаєте банку поверх за 250\sтис/) },
+    ]);
   });
 });
 
