@@ -5,12 +5,13 @@ Worker, the classes of the rooms and of the counter, and the built page, at `htt
 
 ## Once
 
-1. A Cloudflare account on the **Workers Free** plan. No domain is needed.
-2. In the dashboard open Workers & Pages and choose the `workers.dev` subdomain: a run in GitHub cannot ask for it. Note the
+1. Decide whether the names of real companies stay at a public address ([prd.md](prd.md) section 3).
+2. A Cloudflare account on the **Workers Free** plan. No domain is needed.
+3. In the dashboard open Workers & Pages and choose the `workers.dev` subdomain: a run in GitHub cannot ask for it. Note the
    account ID shown there.
-3. Manage account → Account API tokens → Create Token, with Cloudflare's template **Edit Cloudflare Workers**, limited to this
+4. Manage account → Account API tokens → Create Token, with Cloudflare's template **Edit Cloudflare Workers**, limited to this
    one account. It is more than the game takes: a token with only Account → Workers Scripts → Edit should do, not tried.
-4. In the GitHub repository, Settings → Environments → New environment **`production`**. Deployment branches and tags:
+5. In the GitHub repository, Settings → Environments → New environment **`production`**. Deployment branches and tags:
    selected, only `main`. Environment secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Do this before the first
    run: GitHub creates a missing environment by itself, open to every branch. A required reviewer may be added; the run then
    asks twice.
