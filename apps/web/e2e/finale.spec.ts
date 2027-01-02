@@ -508,6 +508,21 @@ test('the result by keyboard alone: every button in its turn, nothing under them
   await expect(page.locator('.roll')).toHaveText('Зіграти ще раз');
 });
 
+test('the next game asked for with the first Enter leaves the focus beside its button', async ({ page }) => {
+  await still(page);
+  await open(page, finished(ENDS.wins));
+  // The room is slow to answer.
+  await page.route('**/api/games', () => {});
+  const again = page.locator('dialog .primary');
+  const save = page.getByRole('button', { name: 'Зберегти картку' });
+  await expect(again).toBeFocused();
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(again).toBeDisabled();
+  await expect(save).toBeFocused();
+});
+
 test.describe('on the still board, with its motion', () => {
   moving();
   const choose = (page: Page, chosen: object) =>

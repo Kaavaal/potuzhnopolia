@@ -97,6 +97,8 @@ test('a long game to the result, with every window of the menu and a trade on th
     const { seats, status } = await sameMoney(page);
     expect(status).toBe('finished');
     await expect(page.getByRole('dialog')).toContainText(seats[0]?.name ?? '');
+    // A window that has just come is not closed yet.
+    await keys.wait();
     await keys.key('Escape');
     await keys.to(new RegExp(uk.button.again));
     expect(keys.wrong).toEqual([]);
