@@ -179,7 +179,7 @@ because two shells and the tests stand behind it.
 apps/web  ->  packages/protocol  <-  apps/server
     \_________  packages/rules  _________/          protocol -> rules (types only)
 inside the server:   shell  ->  http, limit, room, stats;   http  ->  room/incoming;   stats  ->  room/ports;   room  ->  ports, @game/rules, @game/protocol
-inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame  ->  api/client;   finale  ->  scene, talk, listen/board (the names of places);   i18n is open to all but scene and sound
+inside the web:      table, listen  ->  game, over, scene, talk, sound, finale;   game  ->  api;   table/newGame, table/Gathering  ->  api/client;   finale  ->  scene, talk, listen/board (the names of places);   i18n is open to all but scene and sound
 ```
 
 | Rule | Enforced by |
@@ -402,8 +402,8 @@ effects, the sounds, the talk and the layer, unmounts the table and disposes the
 
 ## 10. Who may act without accounts
 
-Taking a seat returns a `playerToken` (32 random bytes, base64url) once. The room keeps only its SHA-256. The browser stores it in
-`localStorage` under the game id and sends it in `hello` ([ADR-0004](adr/0004-a-player-token-per-seat-instead-of-accounts.md)).
+Taking a seat returns a `playerToken` (32 random bytes, base64url) once. The room keeps only its SHA-256. The browser keeps it
+([protocol.md](protocol.md) section 1) and sends it in `hello` ([ADR-0004](adr/0004-a-player-token-per-seat-instead-of-accounts.md)).
 
 - the `gameId` is a random UUID in the address: before the start it lets a friend sit down, after it anyone may watch, nobody act
 - the token never appears in an address or a log
